@@ -191,7 +191,7 @@ describe('ScreenOverlay: cuando no pudo mirar la pantalla', () => {
   });
 });
 
-// Spec 2026-10-18: mientras la estela mira, se nota en Daimon (brilla del color de la estela) y
+// mientras la estela mira, se nota en Daimon (brilla del color de la estela) y
 // ya no hay un recuadro que dibujar en la pantallita.
 describe('ScreenOverlay con la estela prendida', () => {
   // /optimus: hablando, la capa puede irse (la espera) antes de soltar Alt+Z. Daimon deja de

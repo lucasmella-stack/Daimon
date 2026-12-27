@@ -785,7 +785,7 @@ def create_app(
             )
         )
     app.include_router(build_d_control_router(config_path=state.config_path))
-    # Los Ajustes compartidos por el escritorio y el teléfono, junto a `host.json` (spec 2026-11-26).
+    # Los Ajustes compartidos por el escritorio y el teléfono, junto a `host.json`.
     from .user_settings import UserSettingsStore, build_user_settings_router, settings_path
 
     settings_file = state.config_path.with_name("user-settings.json") if state.config_path else settings_path()

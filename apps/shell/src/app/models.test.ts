@@ -130,7 +130,7 @@ describe('modelLabel', () => {
   });
 });
 
-describe('localCatalogEntries · quién programa (16/11, hallazgo #17)', () => {
+describe('localCatalogEntries · quién programa (16/11)', () => {
   const gemma = {
     id: 'gemma4-e4b',
     label: 'gemma4-e4b',

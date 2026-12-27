@@ -12,7 +12,7 @@ import { logger } from "../../app/logger";
 /**
  * La ventana que hace falta para lo que hay a la vista: la compacta o la ancha (la caja de
  * escribir o un aviso, al costado de Daimon). Señalar ya no la agranda: la estela la dibuja
- * otra capa (spec 2026-10-18).
+ * otra capa.
  */
 export type ScreenView = "compact" | "wide";
 

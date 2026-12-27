@@ -1,4 +1,4 @@
-"""Seguir una sesión de código, como el segundo mensaje de una sesión de Claude (#19, 16/11).
+"""Seguir una sesión de código (16/11).
 
 Antes cada pedido de Work armaba una sesión y una copia nuevas: el segundo «reemplazaba» al
 primero y no veía sus cambios. Con `session_id`, la corrida nueva va en la misma sesión, sobre la
@@ -99,7 +99,7 @@ def test_en_otra_carpeta_arranca_una_sesion_nueva(service):
 
 
 # Prueba en la app del 17/11: después de Integrar, el pedido siguiente arrancaba otra sesión y el
-# hilo desaparecía de la pantalla. Como en Claude, la sesión sigue: con una copia nueva de la carpeta.
+# hilo desaparecía de la pantalla. La sesión sigue: con una copia nueva de la carpeta.
 def test_despues_de_integrar_sigue_la_misma_sesion_con_una_copia_nueva(service, tmp_path):
     store, flow = service
     first = flow.start(_pedido("pedido-uno-0001", "Agregá la función doble"))

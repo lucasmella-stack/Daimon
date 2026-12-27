@@ -8,7 +8,7 @@ import { ShortcutsSection } from "./ShortcutsSection";
 
 afterEach(cleanup);
 
-// Alt+C con Daimon afuera prende la estela; ya no lo guarda (spec 2026-10-18).
+// Alt+C con Daimon afuera prende la estela; ya no lo guarda.
 describe("ShortcutsSection", () => {
   it("Alt+C es para señalar, no para traerlo o guardarlo", () => {
     render(<ShortcutsSection keys={{ talk: "Alt+Z", write: "Alt+X", toggle: "Alt+C", failed: null }} />);

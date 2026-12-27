@@ -203,8 +203,8 @@ export interface AgentKernelApi {
   phaseLabel: string;
   selectSession: (id: string) => void;
   /**
-   * «Nuevo», como en Claude: deja el cuadro vacío en esa carpeta, sin crear nada. La sesión nace
-   * con el primer pedido; antes cada «Nuevo» dejaba una «Nueva sesión» vacía en la lista (#4).
+   * «Nuevo»: deja el cuadro vacío en esa carpeta, sin crear nada. La sesión nace
+   * con el primer pedido; antes cada «Nuevo» dejaba una «Nueva sesión» vacía en la lista.
    */
   newSession: (workspace?: string) => void;
   /** La carpeta del borrador de «Nuevo» mientras no hay sesión elegida (`null` si no hay borrador). */
@@ -231,7 +231,7 @@ export interface AgentKernelApi {
   runCommand: (command: AgentInputCommand) => Promise<string>;
   /** Lo mismo que `runCommand`, para la corrida de cualquier chat (el derecho de la vista dividida). */
   runCommandFor: (run: AgentRunSummary | null, command: AgentInputCommand) => Promise<string>;
-  /** Las sesiones abiertas al lado de la activa, en orden (varias, como Claude). */
+  /** Las sesiones abiertas al lado de la activa, en orden (varias). */
   sideSessionIds: string[];
   /** La primera de al lado; `null` sin columnas. Lo de cuando había una sola. */
   splitSessionId: string | null;
@@ -692,7 +692,7 @@ export function useAgentKernel(options: AgentKernelOptions = {}): AgentKernelApi
         attachment_ids: attachmentIds,
         // Sin modo (el chat en Work), el host pide el permiso de siempre.
         ...(runMode ? { run_mode: runMode } : {}),
-        // Seguir la sesión (#19): el pedido nuevo va en la misma copia y sabe lo de antes. El host
+        // Seguir la sesión: el pedido nuevo va en la misma copia y sabe lo de antes. El host
         // arranca una nueva si esa copia ya no está o la carpeta es otra.
         ...(options.sessionId ? { session_id: options.sessionId } : {}),
         // Bifurcada: el primer pedido de la sesión nueva lleva la respuesta de la que salió.

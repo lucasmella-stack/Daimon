@@ -1,7 +1,7 @@
 import { IconX } from "@tabler/icons-react";
 
 /**
- * La foto adjunta, arriba del texto del input, como en Claude: tocarla abre el editor
+ * La foto adjunta, arriba del texto del input: tocarla abre el editor
  * para marcarla y la cruz la saca. Sin `onEdit` (la charla de un bot) es sólo la miniatura.
  */
 export function PhotoThumb({ src, onEdit, onRemove }: { src: string; onEdit?: () => void; onRemove: () => void }) {

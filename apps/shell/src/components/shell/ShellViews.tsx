@@ -443,7 +443,7 @@ function ActiveView({
       };
     };
     const activeSession = agentKernel.sessions.find((session) => session.id === agentKernel.activeSessionId) ?? null;
-    // Las de al lado que existen, en orden (varias, como Claude).
+    // Las de al lado que existen, en orden (varias).
     const sideSessions = agentKernel.sideSessionIds
       .map((id) => agentKernel.sessions.find((session) => session.id === id))
       .filter((session): session is AgentSessionSummary => session !== undefined);

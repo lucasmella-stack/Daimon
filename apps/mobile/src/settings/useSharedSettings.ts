@@ -10,8 +10,7 @@ import { setEyeStyle } from "./eyeStyleStore";
 const THEME_KEYS = ["editorTheme", "uiHue", "nightStartHour", "nightEndHour"] as const;
 
 /**
- * Los Ajustes compartidos con el escritorio, leídos y guardados en el host (spec
- * 2026-11-26-ajustes-compartidos). Un cambio se ve al toque y se guarda; si el host no lo toma,
+ * Los Ajustes compartidos con el escritorio, leídos y guardados en el host. Un cambio se ve al toque y se guarda; si el host no lo toma,
  * vuelve a lo que tenía y se dice por qué. `null` mientras se lee.
  */
 export function useSharedSettings() {

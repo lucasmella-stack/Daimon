@@ -6,7 +6,7 @@ import type { PhotoAttachment } from "../../app/photoAttachment";
 import { ChatPanel } from "./ChatPanel";
 
 /**
- * La foto del chat, como en Claude: «Foto» la deja en el input, se puede
+ * La foto del chat: «Foto» la deja en el input, se puede
  * marcar, y sale con el mensaje. Antes se mandaba en el acto con «Mirá esta foto».
  */
 

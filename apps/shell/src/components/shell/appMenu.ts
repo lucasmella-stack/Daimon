@@ -3,7 +3,7 @@ import type { ShellView } from "../ShellSidebar.js";
 import { activeSectionOf, sectionOptions } from "./sections.js";
 
 /**
- * El ☰ de la barra de la ventana, como el menú de la app de Claude (el de antes repetía
+ * El ☰ de la barra de la ventana (el de antes repetía
  * lo que ya está a la vista). Archivo, Edición, Ver, Ir y Ayuda, cada uno con su submenú; los atajos
  * se muestran a la derecha y son los mismos que andan con el teclado.
  */

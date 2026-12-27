@@ -11,7 +11,7 @@ const workspaces = [
   { id: 'repos/tienda', label: 'tienda', hint: 'repo clonado' },
 ];
 
-describe('ProjectChip: en qué carpeta nace la sesión (#4)', () => {
+describe('ProjectChip: en qué carpeta nace la sesión', () => {
   it('dice la carpeta y deja elegir otra o abrir una de la computadora', () => {
     const onSelect = vi.fn();
     const onOpenLocalFolder = vi.fn();

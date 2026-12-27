@@ -61,7 +61,7 @@ export function useWorkMode(
   // Runs started from this composer, with the chat they belong to: they stay visible after
   // finishing. A run that was already over before (yesterday's cancelled test) is not "active".
   const startedHere = useRef(new Map<string, number>());
-  // El hilo de Work de este chat (#19): la sesión de código en la que siguen los pedidos, como
+  // El hilo de Work de este chat: la sesión de código en la que siguen los pedidos, como
   // en Claude. Un chat nuevo o elegido (`threadEpoch`) empieza otro.
   const [thread, setThread] = useState<{ epoch: number; sessionId: string | null }>({ epoch: threadEpoch, sessionId: null });
   const threadSession = thread.epoch === threadEpoch ? thread.sessionId : null;
@@ -78,7 +78,7 @@ export function useWorkMode(
     saveWorkFolder(picked);
   };
 
-  // El pedido que espera el permiso (#20): se pregunta al mandarlo, no minutos después.
+  // El pedido que espera el permiso: se pregunta al mandarlo, no minutos después.
   const [permissionRequest, setPermissionRequest] = useState<WorkPermissionRequest | null>(null);
   // La foto de cada pedido, para dibujarla arriba de su globo (16/12: se mandaba pero no se veía).
   // Vive mientras la app esté abierta: el host guarda el adjunto, no una vista previa.

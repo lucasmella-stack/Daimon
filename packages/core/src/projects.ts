@@ -1,7 +1,6 @@
 /**
  * Los proyectos documentales (`/v1/projects`, el RAG): el contrato del host, el mismo para el
- * escritorio (`apps/shell/src/app/projectsApi.ts` lo envuelve) y el teléfono. Spec
- * 2026-11-24-movil-daimon §7 bis: desde el teléfono se ven, se crean, se pregunta y se suben archivos.
+ * escritorio (`apps/shell/src/app/projectsApi.ts` lo envuelve) y el teléfono. desde el teléfono se ven, se crean, se pregunta y se suben archivos.
  */
 
 import { failure, type BotsClientOptions } from "./bots";

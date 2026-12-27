@@ -29,7 +29,7 @@ export interface SessionMenuActions {
 
 /**
  * Las opciones de una sesión de Código, iguales en el "…" de la lista y en el
- * ⋮ de la barra del chat, en el orden de Claude Code, sin íconos (8/11). Eliminar
+ * ⋮ de la barra del chat, sin íconos (8/11). Eliminar
  * va al pie, en rojo; la confirmación no vive en el menú, porque cerrarlo
  * durante la ventana de deshacer cancelaba un borrado ya confirmado.
  */
@@ -40,7 +40,7 @@ export function sessionMenuItems(session: AgentSessionSummary, actions: SessionM
   if (actions.argos && !session.archived) {
     items.push({ id: 'argos', label: actions.argos.active ? 'Salir del modo Argos' : 'Modo Argos', onSelect: actions.argos.toggle });
   }
-  // Todo lo de abrir va en un submenú, como "Abrir en" de Claude: el desplegable
+  // Todo lo de abrir va en un submenú: el desplegable
   // queda corto.
   const open: MenuItem[] = [];
   if (actions.openSplit) {

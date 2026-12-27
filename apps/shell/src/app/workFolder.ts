@@ -59,7 +59,7 @@ export async function isPersonalWorkFolder(folder: string): Promise<boolean> {
 
 /**
  * La carpeta de la persona que nombra el pedido, si es otra que la elegida («buscame una imagen en
- * descargas» con tienda elegida → Descargas). Ahí va el pedido, como haría Claude. Lo
+ * descargas» con tienda elegida → Descargas). Ahí va el pedido. Lo
  * decide el host (`work_folders.named_folder`); sin host que conteste, va a la elegida.
  */
 export async function namedWorkFolder(folder: string, text: string): Promise<string | null> {

@@ -64,7 +64,7 @@ const SHAPE_ICONS: Record<ShapeTool, ReactNode> = {
 };
 
 /**
- * Marcar una foto antes de mandarla, con la barrita de Claude: lápiz, formas (línea,
+ * Marcar una foto antes de mandarla: lápiz, formas (línea,
  * flecha, rectángulo, elipse, paso, ocultar), texto, color, grosor, Guardar y cerrar. Lo dibujado se ve en un SVG del tamaño de la foto
  * original y se pega en la imagen recién al guardar.
  */

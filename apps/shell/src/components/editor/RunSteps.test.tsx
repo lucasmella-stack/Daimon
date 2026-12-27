@@ -97,7 +97,7 @@ describe("RunSteps", () => {
     expect(screen.queryByRole("button", { name: "Ver en la terminal" })).toBeNull();
   });
 
-  // 20/11, Lucas con una captura de Claude: «lo de la foto también ponéselo a Daimon». Un grupo
+  // 20/11: un grupo
   // «Ejecutó 2 comandos» en un recuadro; adentro, cada comando en su bloque y la salida debajo.
   it("si sólo corrió comandos, el encabezado lo dice así", () => {
     render(<RunSteps steps={[COMMAND, { ...COMMAND, detail: "ruff check ." }]} live />);

@@ -121,7 +121,7 @@ def test_detect_returns_none_without_checkout(tmp_path, monkeypatch):
     assert module._detect_monkeygrab_root("") is None
 
 
-# --- RAG ligero (issue #170): --rag-profile + autodetección por VRAM libre ---
+# --- RAG ligero: --rag-profile + autodetección por VRAM libre ---
 
 
 def _nvidia_smi_falso(tmp_path: Path, monkeypatch, salida: str) -> None:

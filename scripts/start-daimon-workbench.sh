@@ -39,7 +39,7 @@ export DAIMON_HOST_BIND="${DAIMON_HOST_BIND:-127.0.0.1}"
 export DAIMON_HOST_PORT="${DAIMON_HOST_PORT:-8180}"
 export DAIMON_HOST_PYTHON_PORT="${DAIMON_HOST_PYTHON_PORT:-8082}"
 # El preview vive hasta que lo paren: en el 5173 (default de Vite) le robaba el
-# puerto a cualquier otro proyecto de la máquina (issue #265).
+# puerto a cualquier otro proyecto de la máquina.
 shell_port="${DAIMON_SHELL_PORT:-5273}"
 
 cargo_bin="${CARGO_BIN:-$HOME/.cargo/bin/cargo}"

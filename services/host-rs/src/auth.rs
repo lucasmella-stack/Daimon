@@ -47,7 +47,7 @@ pub(crate) fn local_browser_origin(origin: &str) -> bool {
     const EXACT: [&str; 14] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
-        // Puerto del preview del shell servido por el lanzador (issue #265):
+        // Puerto del preview del shell servido por el lanzador:
         // movido fuera del 5173, el default de Vite.
         "http://localhost:5273",
         "http://127.0.0.1:5273",
@@ -191,7 +191,7 @@ fn is_exempt(path: &str) -> bool {
 /// al construir la URL del proxy. Así `/api/auth/%2e%2e/%2e%2e/v1/editor/terminal`
 /// pasaba la exención y Python recibía `/v1/editor/terminal` por loopback: con
 /// `DAIMON_API_KEY` puesta y bind a LAN, cualquiera ejecutaba comandos sin key
-/// (issue #175). Por eso se rechaza ANTES de decidir la exención.
+///. Por eso se rechaza ANTES de decidir la exención.
 fn has_dot_segment(path: &str) -> bool {
     // `%2f` se decodifica a `/` aguas abajo, así que cuenta como separador: sin
     // esto, `..%2f..%2f` esquiva el chequeo por segmento.

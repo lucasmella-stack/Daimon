@@ -20,7 +20,7 @@ const RETRY = 'Reintentá: ';
 
 /**
  * Qué se le puede contestar a la corrida del chat, para mostrarlo en gris en el
- * cuadro de texto vacío, como Claude: reemplaza los botones de la
+ * cuadro de texto vacío: reemplaza los botones de la
  * tarjeta de la corrida. El cuadro muestra la primera. Cada pedido arranca una
  * sesión nueva, así que una sugerencia de texto tiene que valer sola (lleva el
  * pedido entero). El host no integra un diff que nadie vio: con cambios sin

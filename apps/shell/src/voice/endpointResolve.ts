@@ -38,7 +38,7 @@ export function pwaOriginOrNull(location: Pick<Location, 'hostname' | 'port' | '
   if (!location) return null;
   if (LOCAL_DAIMON_HOSTS.has(location.hostname)) return location.origin;
   // 5173: vite dev (interactive). 5273: the launcher's preview, moved off the
-  // Vite default so it stops squatting other projects' ports (issue #265).
+  // Vite default so it stops squatting other projects' ports.
   if (location.port === '5173' || location.port === '5273') return location.origin;
   return null;
 }

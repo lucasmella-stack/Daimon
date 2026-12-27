@@ -35,7 +35,7 @@ describe('ChatToolbar', () => {
     expect(folder.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('los íconos van en el orden de Claude', () => {
+  it('los íconos van siempre en el mismo orden', () => {
     render(<Harness title="x" />);
     const labels = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')).filter((l) => l !== 'Opciones de la sesión' && l !== 'Cerrar este chat');
     expect(labels).toEqual(['Resumen', 'Terminal', 'Cambios', 'Navegador', 'Carpeta', 'Git']);

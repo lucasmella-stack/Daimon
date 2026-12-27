@@ -23,7 +23,7 @@
 #            shell :5273 (la app en el navegador, servida desde el build). NO
 #            es el 5173: ese es el default de Vite, y este preview vive suelto
 #            tras `up` — en el 5173 le robaba el puerto a cualquier otro
-#            proyecto Vite de la máquina (issue #265). El `vite dev` interactivo
+#            proyecto Vite de la máquina. El `vite dev` interactivo
 #            (pnpm dev:shell) sí usa el 5173, pero ese muere con su terminal.
 #
 # Los puertos de los dos hosts NO se hardcodean: los elige setup-workbench.py
@@ -261,7 +261,7 @@ owner_pid() { ss -tlnp 2>/dev/null | grep ":$1 " | grep -oE 'pid=[0-9]+' | head 
 # pudo mirar (sin PID o sin /proc legible). Con el puerto ocupado por otro
 # proyecto, reportar el servicio "arriba" es el "caído" mentiroso del
 # CONTRIBUTING al revés: era exactamente lo que pasaba con el preview del shell
-# en el 5173, el default de Vite (issue #265).
+# en el 5173, el default de Vite.
 port_owner_is_ours() {
   local svc="$1" pid="$2" cmd
   [ -n "$pid" ] && [ -r "/proc/$pid/cmdline" ] || return 2
@@ -314,7 +314,7 @@ clean_env() {
 # up`), el archivo no la pisa.
 # La ventana del modelo local, de la misma fuente que `scripts/start-llm.sh`
 # (`.daimon-runtime/local-model.env`, default 16384). El host la necesita para
-# recortar la conversación del agente antes de pasarse (#261) y para el
+# recortar la conversación del agente antes de pasarse y para el
 # Resumen del editor; antes sólo la recibía llama-server. El entorno manda.
 resolve_model_ctx() {
   local ctx="${DAIMON_CTX:-}" mconfig="${DAIMON_LOCAL_MODEL_CONFIG:-$REPO/.daimon-runtime/local-model.env}"
@@ -1025,13 +1025,19 @@ is_service_proc() {
 
 pids_of() {
   local svc="$1"
-  local self=$$ pid cmd
-  for pid in $(ls /proc 2>/dev/null | grep -E '^[0-9]+$'); do
+  local self=$$ pid cmd patron args
+  patron="$(pattern_of "$svc")"
+  for pid in /proc/[0-9]*; do
+    pid="${pid#/proc/}"
     [ "$pid" = "$self" ] && continue
     # El proceso puede morir entre listar /proc y leerlo: no es un error.
-    [ -r "/proc/$pid/cmdline" ] || continue
-    cmd="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)" || continue
-    [ -z "$cmd" ] && continue
+    args=()
+    { mapfile -d '' -t args < "/proc/$pid/cmdline"; } 2>/dev/null || continue
+    [ "${#args[@]}" -gt 0 ] || continue
+    cmd="${args[*]} "
+    # Sin abrir ningún programa: con uno por proceso y por servicio, `pids` tardaba 26 s con 474
+    # procesos y `down` otro tanto (27/12). El control completo queda para los que pasan.
+    [[ "$cmd" =~ $patron ]] || continue
     case "$cmd" in *daimon" "up*|*daimon" "down*|*daimon" "restart*) continue ;; esac
     is_service_proc "$svc" "$pid" "$cmd" && echo "$pid"
   done
@@ -1161,7 +1167,7 @@ except Exception: pass" 2>/dev/null
   fi
   echo "  modelo de oído: $(resolve_whisper_model)"
   # Con el shell en manos de un proceso ajeno, la URL señalaría la web de otro
-  # proyecto: no imprimirla (issue #265).
+  # proyecto: no imprimirla.
   if [ "$shell_ajeno" != 1 ]; then
     listening "$(port_of shell)" && { echo; echo "  la app: http://127.0.0.1:$(port_of shell)/"; }
   fi

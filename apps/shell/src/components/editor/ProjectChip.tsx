@@ -10,8 +10,8 @@ import type { WorkspaceChoice } from './FolderPane';
 import { SearchField } from '../ui/SearchField';
 
 /**
- * En qué carpeta va a nacer la sesión, abajo del cuadro, como el selector de carpeta de Claude:
- * antes «Nuevo» la creaba en la última usada sin decirlo (#4, experimento del 16/11). Se toca para
+ * En qué carpeta va a nacer la sesión, abajo del cuadro:
+ * antes «Nuevo» la creaba en la última usada sin decirlo (experimento del 16/11). Se toca para
  * elegir otra de la lista o abrir una carpeta de la computadora.
  *
  * Se abría enorme: buscador arriba y una línea por carpeta; la descripción sólo en

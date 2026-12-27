@@ -95,7 +95,7 @@ const helper = (event: object) =>
 const drawn = () => helper({ ev: 'stroke', points: [[10, 10], [20, 20]] });
 const commands = () => tauri.invoke.mock.calls.map(([name]) => name);
 
-// Spec 2026-10-18: señalar ya no cuenta ni marca un recuadro. Prende la estela; lo que se
+// señalar ya no cuenta ni marca un recuadro. Prende la estela; lo que se
 // dibuja con el mouse va marcado y Daimon pregunta qué pasa con eso.
 describe('señalar con la estela', () => {
   it('un toque en señalar prende la estela para escribir', async () => {

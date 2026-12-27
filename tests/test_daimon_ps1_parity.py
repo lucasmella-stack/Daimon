@@ -262,7 +262,7 @@ def test_el_shell_preview_corre_en_apps_shell_en_los_dos() -> None:
 # El preview del shell vive detachado tras `up` y sobrevive al cierre del
 # terminal: si ocupa uno de estos, cualquier otro proyecto de la máquina pierde
 # su puerto en silencio (Vite se muda con un aviso que nadie lee) y la URL de
-# siempre responde con la web de Daimon (issue #265).
+# siempre responde con la web de Daimon.
 PUERTOS_DEFAULT_DE_FRAMEWORK = {3000, 3001, 3333, 4000, 4200, 5000, 5173, 5174, 7860, 8000, 8080, 8888}
 
 
@@ -272,7 +272,7 @@ def test_el_shell_no_ocupa_un_puerto_default_de_framework() -> None:
         assert puerto not in PUERTOS_DEFAULT_DE_FRAMEWORK, (
             f"{nombre}: el shell del stack vuelve a ocupar el {puerto}, un puerto "
             "default de framework — el preview detachado le roba el puerto a "
-            "cualquier otro proyecto (issue #265)"
+            "cualquier otro proyecto"
         )
 
 

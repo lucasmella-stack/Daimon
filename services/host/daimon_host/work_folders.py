@@ -189,7 +189,7 @@ def named_folder(text: str, personal: frozenset[Path], *, home: Path | None = No
     """La carpeta de la persona que nombra el pedido («buscá en descargas…»), o `None`.
 
     Lucas, 9/12: si el pedido dice «en descargas» y la carpeta elegida es otra, Daimon va a la que se
-    le dijo, como haría Claude. Vale una ruta escrita (`~/Descargas`, `/home/…`) que exista (la de un
+    le dijo. Vale una ruta escrita (`~/Descargas`, `/home/…`) que exista (la de un
     archivo vale por su carpeta), o el
     nombre de una carpeta suya de siempre (en castellano o en inglés) después de «en», «de»…
     Nunca la carpeta de la persona entera.

@@ -1,4 +1,4 @@
-"""Tests del RAG ligero (issue #170): `scripts/start-embed.sh` y
+"""Tests del RAG ligero: `scripts/start-embed.sh` y
 `scripts/setup-rag-lite.sh`.
 
 Nada de esto arranca un proceso real ni baja nada por red: el embedder y el

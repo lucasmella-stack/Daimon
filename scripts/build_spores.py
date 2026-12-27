@@ -88,7 +88,7 @@ def main() -> int:
             print(f"  FALLO  {domain:<22} rc={r.returncode}")
             # Un compilador que muere por señal/OOM puede no imprimir nada: sin
             # líneas no hay última línea que indexar. Contamos el fallo y seguimos
-            # en vez de abortar con IndexError (#180).
+            # en vez de abortar con IndexError.
             lines = (r.stderr or r.stdout).strip().splitlines()
             print("         " + (lines[-1][:100] if lines else "sin salida"))
             continue

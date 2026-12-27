@@ -141,9 +141,9 @@ export interface WorkMode {
   intentOverride: WorkIntent | null;
   onIntentOverride: (intent: WorkIntent | null) => void;
   activeRun: AgentRunSummary | null;
-  /** Los pedidos anteriores del hilo de Work de este chat, arriba del activo (#19). */
+  /** Los pedidos anteriores del hilo de Work de este chat, arriba del activo. */
   earlierRuns?: readonly AgentRunSummary[];
-  /** El pedido que espera permiso para cambiar archivos: se pregunta al mandarlo (#20). */
+  /** El pedido que espera permiso para cambiar archivos: se pregunta al mandarlo. */
   permissionRequest?: WorkPermissionRequest | null;
   onAnswerPermission?: (answer: "once" | "always" | "no") => Promise<void>;
   /** La carpeta con «permitir siempre» dado mientras la app esté abierta, o null. */
@@ -206,7 +206,7 @@ export function ChatPanel({
   handsOn = false,
 }: ChatPanelProps) {
   const [draft, setDraft] = useDraft("composer");
-  // La foto espera en el input hasta que se manda el mensaje, como en Claude (28/10).
+  // La foto espera en el input hasta que se manda el mensaje (28/10).
   const [photo, setPhoto] = useState<PhotoAttachment | null>(null);
   const [markingPhoto, setMarkingPhoto] = useState(false);
   const attachPhoto = (next: PhotoAttachment | null) => {
@@ -353,7 +353,7 @@ export function ChatPanel({
       restoreDraft(trimmed); // restaurar para reintentar
     }
   };
-  // Mientras piensa o trabaja, lo que se escribe espera su turno y sale solo, como en Claude
+  // Mientras piensa o trabaja, lo que se escribe espera su turno y sale solo
   //: antes, Enter cortaba la respuesta en curso, y en Work no había cómo mandarlo.
   const workBusy = (!!work?.activeRun && !isFinished(work.activeRun.status)) || !!work?.permissionRequest;
   const messageQueue = useMessageQueue(

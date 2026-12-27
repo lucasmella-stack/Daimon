@@ -23,7 +23,7 @@ pub fn set_screen_chat_open(open: bool, webview: tauri::Webview, app: AppHandle)
     Ok(())
 }
 
-/// La caja que abre la estela al terminar (spec 2026-10-18, §2.2) quiere el teclado, como la de
+/// La caja que abre la estela al terminar quiere el teclado, como la de
 /// Alt+X. Sólo la pantallita lo pide.
 #[tauri::command]
 pub fn screen_want_keyboard(webview: tauri::Webview, app: AppHandle) -> Result<(), String> {

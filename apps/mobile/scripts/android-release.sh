@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compila la app de Android de Daimon (APK firmado) con el SDK local. Spec 2026-11-24-movil-daimon, 5d.
+# Compila la app de Android de Daimon (APK firmado) con el SDK local.
 #
 #   apps/mobile/scripts/android-release.sh            # compila
 #   apps/mobile/scripts/android-release.sh --install  # compila e instala por USB (adb)

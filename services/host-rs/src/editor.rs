@@ -124,7 +124,7 @@ fn get_file_tree(dir: &Path, root: &Path) -> Vec<FileNode> {
             .replace('\\', "/");
         // `file_type()` es `lstat`: NO sigue el symlink. Antes se usaba
         // `path.is_dir()`, así que un `link -> /` dentro del root se recorría
-        // entero y listaba fuera de la jaula (issue #207). Los symlinks se
+        // entero y listaba fuera de la jaula. Los symlinks se
         // listan como entradas, pero nunca se desciende por ellos.
         let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());
 

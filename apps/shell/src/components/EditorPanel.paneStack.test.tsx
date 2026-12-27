@@ -251,7 +251,7 @@ describe("EditorPanel · el badge de las tareas", () => {
   });
 });
 
-// «el cuadro de tareas no es el último en el editor» — Work ya abría la columna (#718).
+// «el cuadro de tareas no es el último en el editor» — Work ya abría la columna.
 describe("EditorPanel · las tareas al costado, como en Work", () => {
   const tasks = [
     { id: "t1", runId: "run_1", title: "Investigar", agentId: "a", status: "completed", dependsOn: [], writeScopes: [], mandatory: true },
@@ -690,7 +690,7 @@ describe("EditorPanel · la corrida sin tarjeta, con sugerencias en el cuadro", 
   });
 });
 
-describe("EditorPanel · la barra de íconos sigue al panel, como en Claude", () => {
+describe("EditorPanel · la barra de íconos sigue al panel", () => {
   it("los íconos quedan en el chat; cada panel abierto es una pestaña con su ✕ (17/12)", () => {
     render(
       <EditorPanel models={[]} modelId="" onSelectModel={() => {}} modelMode="local" onModeChange={() => {}} activeRun={null} />,
@@ -704,7 +704,7 @@ describe("EditorPanel · la barra de íconos sigue al panel, como en Claude", ()
     expect(screen.queryByRole("tab", { name: /Resumen/ })).toBeNull();
 
     // Abrir la Terminal la pone al frente con sus propias pestañas, una por terminal, y sin repetir
-    // «Terminal» arriba (Lucas, 17/12, como Claude); el Resumen sigue abierto y elegido, aparte.
+    // «Terminal» arriba; el Resumen sigue abierto y elegido, aparte.
     fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
     // (Las de cada terminal las dibuja TerminalView en el encabezado: ver TerminalView.test.tsx.)
     expect(screen.queryByRole("tab", { name: "Terminal" })).toBeNull();
@@ -723,7 +723,7 @@ describe("EditorPanel · la barra de íconos sigue al panel, como en Claude", ()
     // La × cierra el panel al frente y queda el otro; con el último se va la columna.
     fireEvent.click(screen.getByRole("button", { name: "Cerrar Carpeta" }));
     expect(screen.queryByRole("tab", { name: "Terminal" })).toBeNull();
-    // La × de la única terminal (en TerminalView) cierra el panel, como en Claude.
+    // La × de la única terminal (en TerminalView) cierra el panel.
     act(() => capturedProps.onClosePane!("terminal"));
     expect(document.querySelector("[data-pane-column]")).toBeNull();
   });

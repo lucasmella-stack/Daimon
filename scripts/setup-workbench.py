@@ -347,8 +347,8 @@ def _detect_vram_mib() -> int | None:
     return None
 
 
-# Por debajo de esto el RAG completo no entra junto al modelo de chat (issue
-# #170): el embedder + el reranker se comen la VRAM y el generador hace OOM. Es
+# Por debajo de esto el RAG completo no entra junto al modelo de chat:
+# el embedder + el reranker se comen la VRAM y el generador hace OOM. Es
 # VRAM LIBRE, no total: el modelo de chat arranca antes que el RAG y se queda su
 # parte. Espeja el default de DAIMON_RAG_MIN_FREE_MIB en scripts/daimon; si uno
 # cambia, el otro también.
