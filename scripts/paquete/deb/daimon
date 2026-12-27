@@ -127,6 +127,8 @@ if [ "$estado" != 0 ]; then
   avisar "Daimon no se pudo preparar: ${detalle##*$'\n'}"
   exit 1
 fi
+# Los motores heredan esta carpeta: por ella el desinstalador sabe que son de la app.
+cd "$REPO"
 case "${1:-}" in
   up|down|status|logs|restart|pids) exec bash "$REPO/scripts/daimon" "$@" ;;
   *) abrir "$@" ;;

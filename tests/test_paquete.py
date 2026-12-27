@@ -35,7 +35,7 @@ class App:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("v1", encoding="utf-8")
         (program / "scripts").mkdir()
-        (program / "scripts/daimon").write_text(f'echo "$*" >> "{self.calls}"\necho "$DAIMON_PIPER_MODELS_DIR" > "{self.home}/voces.txt"\n', encoding="utf-8")
+        (program / "scripts/daimon").write_text(f'echo "$*" >> "{self.calls}"\necho "$DAIMON_PIPER_MODELS_DIR" > "{self.home}/voces.txt"\npwd > "{self.home}/carpeta.txt"\n', encoding="utf-8")
         shutil.copy(ROOT / "scripts/setup-workbench.py", program / "scripts")
         (self.app / "bin").mkdir()
         window = self.app / "bin/daimon-desktop"
@@ -86,6 +86,7 @@ def test_la_primera_vez_deja_todo_listo_en_la_carpeta_de_la_persona_y_abre(app: 
     assert values["DAIMON_API_KEY"]
     assert app.env_file.stat().st_mode & 0o077 == 0
     assert app.home.stat().st_mode & 0o077 == 0
+    assert (app.home / "carpeta.txt").read_text().strip() == str(app.repo), "por la carpeta el desinstalador reconoce los motores"
 
 
 def test_actualizar_apaga_lo_viejo_cambia_el_programa_y_respeta_lo_de_la_persona(app: App) -> None:
@@ -135,3 +136,27 @@ def test_con_un_puerto_ocupado_se_mudan_todos_juntos(app: App) -> None:
     assert whisper != 18001
     assert int(values["DAIMON_HOST_PORT"]) - whisper == 18180 - 18001
     assert values["DAIMON_WHISPER_URL"].endswith(f":{whisper}")
+
+
+def test_al_desinstalar_apaga_la_app_y_sus_motores_y_no_los_de_otro_daimon(tmp_path) -> None:
+    # El motor corre desde ~/models: quedaba prendido, con el modelo en memoria, después de desinstalar.
+    motor, programa = "/home/ana/models/daimon/motor/llama-server", "/home/ana/.local/share/daimon-app/programa"
+    procesos = {
+        "11": ("/usr/lib/daimon/bin/host-rs", "/"),
+        "12": (motor, programa),
+        "13": (motor, "/home/ana/daimon"),
+        "14": ("/usr/bin/bash", programa),
+    }
+    for pid, (exe, cwd) in procesos.items():
+        carpeta = tmp_path / "proc" / pid
+        carpeta.mkdir(parents=True)
+        (carpeta / "exe").symlink_to(exe)
+        (carpeta / "cwd").symlink_to(cwd)
+    guion = (LAUNCHER.parent / "prerm").read_text(encoding="utf-8").replace("/proc/", f"{tmp_path}/proc/").replace("/etc/", f"{tmp_path}/etc/")
+    apagar = 'kill() { echo "$1"; }\n'
+
+    def corrida(paso: str) -> list[str]:
+        return subprocess.run(["sh", "-c", apagar + guion, "prerm", paso], capture_output=True, text=True, check=True).stdout.split()
+
+    assert sorted(corrida("remove")) == ["11", "12"]
+    assert corrida("upgrade") == []
