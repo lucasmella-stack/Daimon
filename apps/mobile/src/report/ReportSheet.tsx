@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput } from "react-native";
 import {
   canSendReport,
-  prepareReport,
   REPORT_MAX_CHARS,
-  reportDetails,
+  reportHelp,
   reportIssueUrl,
   sendReport,
   type Report,
@@ -15,6 +14,7 @@ import Constants from "expo-constants";
 import { IconTool } from "@tabler/icons-react-native";
 
 import { Segmented } from "../components/controls";
+import { HelpButton, HelpText } from "../components/HelpHint";
 import { SlidePanel } from "../components/SlidePanel";
 import { KeyButton, T } from "../components/ui";
 import { colors, font, ICON_STROKE, radius } from "../theme";
@@ -45,7 +45,7 @@ export function ReportKey() {
 
 /**
  * Contar qué falla desde el teléfono, sin cuenta de GitHub y sin pasar por la PC: justo lo que falla puede
- * ser la conexión con ella. Se ve lo mismo que se manda, ya tapado, porque queda publicado.
+ * ser la conexión con ella. Qué queda público lo dice el «?».
  */
 export function ReportSheet({ onClosed }: { onClosed: () => void }) {
   const [kind, setKind] = useState<ReportKind>("falla");
@@ -54,8 +54,7 @@ export function ReportSheet({ onClosed }: { onClosed: () => void }) {
   const [result, setResult] = useState<ReportResult | null>(null);
 
   const report: Report = { kind, text, app: "móvil", version: Constants.expoConfig?.version ?? "", system: SYSTEM };
-  const shown = prepareReport(report);
-  const hidden = shown.text !== text.trim();
+  const [help, setHelp] = useState(false);
   const canSend = canSendReport(text) && !sending;
 
   const send = async () => {
@@ -66,19 +65,24 @@ export function ReportSheet({ onClosed }: { onClosed: () => void }) {
   };
 
   return (
-    <SlidePanel title="Contanos qué pasó" onClosed={onClosed}>
+    <SlidePanel
+      title="Contanos qué pasó"
+      onClosed={onClosed}
+      action={() => (result?.ok ? null : <HelpButton label="Contanos qué pasó" open={help} onPress={() => setHelp((value) => !value)} />)}
+    >
       {(close) => (
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           {result?.ok ? (
             <>
               <T accessibilityLiveRegion="polite" style={styles.done}>
-                Llegó. Gracias: lo leemos y te queda el seguimiento en GitHub.
+                Llegó. Gracias.
               </T>
               {result.url && <Action label="Verlo" onPress={() => openLink(result.url!)} />}
               <Action label="Listo" main onPress={close} />
             </>
           ) : (
             <>
+              {help && <HelpText>{reportHelp(report)}</HelpText>}
               <Segmented value={kind} options={KINDS} onChange={setKind} label="Qué es" />
               <TextInput
                 value={text}
@@ -90,15 +94,6 @@ export function ReportSheet({ onClosed }: { onClosed: () => void }) {
                 placeholderTextColor={colors.inkFaint}
                 style={styles.input}
               />
-              {hidden && (
-                <View>
-                  <T style={styles.hint}>Tapamos algo que parecía privado. Sale así:</T>
-                  <T style={styles.shown}>{shown.text}</T>
-                </View>
-              )}
-              <T style={styles.hint}>
-                Queda a la vista de todos en GitHub, junto con: {reportDetails(shown)}. Tus charlas y archivos no se mandan.
-              </T>
               {result && !result.ok && (
                 <>
                   <T accessibilityLiveRegion="polite" style={styles.error}>
@@ -145,8 +140,6 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     textAlignVertical: "top",
   },
-  hint: { fontSize: 12.5, lineHeight: 18, color: colors.inkMuted },
-  shown: { marginTop: 4, fontSize: 13, lineHeight: 19, color: colors.inkSoft },
   error: { fontSize: 13, lineHeight: 19, color: colors.danger },
   done: { fontSize: 15, lineHeight: 22, color: colors.inkSoft },
   action: { height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.key, backgroundColor: colors.field },
