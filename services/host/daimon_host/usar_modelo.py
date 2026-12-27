@@ -194,6 +194,12 @@ def install_engine(layout: Layout) -> int:
         ).returncode  # fmt: skip
 
 
+def engine_threads(cores: int) -> int:
+    """Los hilos del motor. Con 4 núcleos deja uno libre y no dos: con 3 hilos lee un 40 % más rápido que con 2."""
+    spare = 1 if cores <= 4 else 2
+    return max(2, min(10, cores - spare))
+
+
 def plain_profile(model_id: str, paths: dict[str, Path], engine: Path, *, cores: int, models: Path) -> dict[str, str]:
     """Las variables de `local-model.env` para un modelo de un solo motor."""
     spec = _PLAIN[model_id]
@@ -203,7 +209,7 @@ def plain_profile(model_id: str, paths: dict[str, Path], engine: Path, *, cores:
         "DAIMON_LLM_MMPROJ": str(paths[str(spec["mmproj"])]) if spec["mmproj"] else "none",
         "DAIMON_LLM_ALIAS": str(spec["alias"]),
         "DAIMON_SLOT_PATH": str(models / f"slots_{spec['alias']}"),
-        "DAIMON_THREADS": str(max(2, min(10, cores - 2))),
+        "DAIMON_THREADS": str(engine_threads(cores)),
         "DAIMON_GPU_LAYERS": "99",
         "DAIMON_CTX": str(spec["ctx"]),
         "DAIMON_UBATCH": "512",

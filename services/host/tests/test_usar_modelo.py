@@ -358,3 +358,8 @@ def test_instalar_el_motor_corre_el_script_y_con_uno_puesto_no_hace_nada(layout:
     (layout.models / "motor" / "bin" / "llama-server").unlink()
     assert usar_modelo.install_engine(layout) == 3
     assert (layout.root / "pedido").read_text(encoding="utf-8") == f"motor {layout.models}\n"
+
+
+@pytest.mark.parametrize(("cores", "threads"), [(2, 2), (4, 3), (6, 4), (8, 6), (12, 10), (32, 10)])
+def test_el_motor_deja_un_nucleo_libre_en_una_pc_chica_y_dos_en_el_resto(cores, threads):
+    assert usar_modelo.engine_threads(cores) == threads
