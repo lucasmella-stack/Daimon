@@ -93,7 +93,7 @@ Copyright (c) 2025 Taylor Wilsdon.
 
 - **Qué es**: un modelo de [Piper](https://github.com/OHF-Voice/piper1-gpl) entrenado por Lucas Mella.
 - **Con qué se entrenó**: con audio sintetizado por XTTS-v2, de Coqui, cuya licencia
-  ([Coqui Public Model License](https://coqui.ai/cpml)) limita el modelo **y lo que produce** a usos no comerciales.
+  ([Coqui Public Model License](https://huggingface.co/coqui/XTTS-v2/blob/main/LICENSE.txt)) limita el modelo **y lo que produce** a usos no comerciales.
 - **Por eso no va bajo la AGPL**: esta voz se comparte sólo para **uso no comercial**. Quien quiera un uso comercial de
   Daimon tiene que cambiarla por otra (Cerebro → Modelos → Voz).
 
