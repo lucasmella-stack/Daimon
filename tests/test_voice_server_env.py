@@ -29,6 +29,7 @@ from scripts import voice_engines as ve
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE_JSON = ROOT / "package.json"
+PACKAGE_BUILD = PACKAGE_JSON.parent / "scripts" / "paquete" / "compilar.sh"
 VOICE_REQUIREMENTS = ROOT / "scripts" / "voice-requirements.txt"
 
 # Distribucion pip que provee el `import` de cada engine en runtime.
@@ -43,6 +44,13 @@ def _voice_serve_scripts() -> dict[str, str]:
     found = {name: cmd for name, cmd in scripts.items() if name.startswith("voice:serve")}
     assert found, "package.json no tiene ningun script voice:serve*"
     return found
+
+
+def _pins_of(script_name: str) -> dict[str, str | None]:
+    """Lo que instala cada script. `voice:serve:paquete` no instala nada: corre con lo que trae el .deb."""
+    if script_name.endswith(":paquete"):
+        return dict(re.findall(r'^PIPER="([^="]+)==([^"]+)"$', PACKAGE_BUILD.read_text(encoding="utf-8"), re.MULTILINE))
+    return _with_pins(_voice_serve_scripts()[script_name])
 
 
 def _with_pins(command: str) -> dict[str, str | None]:
@@ -72,9 +80,9 @@ def _requirements_pin(distribution: str) -> str:
 
 @pytest.mark.parametrize("script_name", sorted(_voice_serve_scripts()))
 def test_voice_serve_script_installs_every_listed_engine(script_name: str) -> None:
-    pins = _with_pins(_voice_serve_scripts()[script_name])
-    # `voice:serve:piper` es la liviana del instalador: no trae XTTS y el servidor no ofrece esas voces.
-    engines_in_use = ["piper"] if script_name.endswith(":piper") else sorted({pack.engine for pack in _listed_packs()})
+    pins = _pins_of(script_name)
+    # `voice:serve:piper` y la del .deb son las livianas: no traen XTTS y el servidor no ofrece esas voces.
+    engines_in_use = ["piper"] if script_name.endswith((":piper", ":paquete")) else sorted({pack.engine for pack in _listed_packs()})
 
     missing = [
         engine
@@ -90,7 +98,7 @@ def test_voice_serve_script_installs_every_listed_engine(script_name: str) -> No
 @pytest.mark.parametrize("script_name", sorted(_voice_serve_scripts()))
 def test_piper_pin_in_scripts_matches_voice_requirements(script_name: str) -> None:
     expected = _requirements_pin("piper-tts")
-    pins = _with_pins(_voice_serve_scripts()[script_name])
+    pins = _pins_of(script_name)
 
     assert pins.get("piper-tts") == expected, (
         f"`{script_name}` lleva piper-tts=={pins.get('piper-tts')} pero "

@@ -283,3 +283,43 @@ def test_si_chromium_no_arranca_no_queda_playwright_prendido(monkeypatch):
     with pytest.raises(RuntimeError, match="falta chromium"):
         asyncio.run(session.navigate("  http://example.com "))
     assert stopped == [True] and session._pw is None
+
+
+def test_sin_chromium_lo_baja_una_vez_y_abre_y_otro_error_no_baja_nada(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from daimon_host import browser_session
+
+    bajadas: list[int] = []
+
+    async def install() -> None:
+        bajadas.append(1)
+
+    monkeypatch.setattr(browser_session, "_install_chromium", install)
+
+    def with_errors(*errors: str) -> BrowserSession:
+        pending = list(errors)
+
+        async def launch(**_: object) -> str:
+            if pending:
+                raise RuntimeError(pending.pop(0))
+            return "navegador"
+
+        session = BrowserSession()
+        session._pw = SimpleNamespace(chromium=SimpleNamespace(launch=launch))
+        return session
+
+    falta = "BrowserType.launch: Executable doesn't exist at /x/chrome-headless-shell"
+    assert asyncio.run(with_errors(falta)._launch()) == "navegador"
+    assert bajadas == [1]
+    with pytest.raises(RuntimeError, match="librería"):
+        asyncio.run(with_errors("falta una librería")._launch())
+    assert bajadas == [1]
+
+
+def test_si_la_bajada_del_navegador_falla_lo_dice(monkeypatch: pytest.MonkeyPatch) -> None:
+    from daimon_host import browser_session
+
+    monkeypatch.setattr(browser_session.sys, "executable", "/bin/false")
+    with pytest.raises(RuntimeError, match="revisá la conexión"):
+        asyncio.run(browser_session._install_chromium())

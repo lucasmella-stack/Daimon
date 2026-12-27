@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Daimon instalado con el .deb. Sin argumentos abre la app; con `up`, `down`, `status`, `logs` o `restart`
+# maneja sus servicios.
+#
+# En /usr/lib/daimon está lo pesado, que no cambia: la ventana, el host, Python, el oído y las voces. En
+# ~/.local/share/daimon-app va lo de cada persona: una copia liviana del programa (lo que sus scripts
+# necesitan tener al lado y escribible), sus datos y su configuración.
+set -euo pipefail
+
+APP="${DAIMON_APP_DIR:-/usr/lib/daimon}"
+CASA="${DAIMON_APP_HOME:-$HOME/.local/share/daimon-app}"
+REPO="$CASA/programa"
+RUN="$REPO/.daimon-runtime/run"
+ENV_FILE="$REPO/services/host/.env"
+# Lo que se reemplaza entero en cada versión. Lo de la persona (.daimon-runtime y services/host/.env) no está.
+PARTES=(scripts corpora package.json LICENSE services/bot-computer services/host/daimon_host
+  services/host/pyproject.toml services/host/monkeygrab.pin services/host/monkeygrab-lite.pin services/host-rs/spores)
+
+# Las voces que se bajan al elegirlas: afuera del programa, que se reemplaza entero al actualizar.
+export DAIMON_PIPER_MODELS_DIR="$CASA/voces"
+# El bubblewrap que Ubuntu 24.04 deja encerrar, si postinst lo puso.
+export PATH="$APP/encierro:$PATH"
+
+enlazar() { mkdir -p "$(dirname "$REPO/$2")"; ln -sfnT "$APP/$1" "$REPO/$2"; }
+
+# La primera vez, los puertos: los de Daimon o, si alguno está ocupado, el primer juego libre.
+crear_env() {
+  mkdir -p "$CASA/datos" "$CASA/config"
+  chmod 700 "$CASA" "$CASA/datos" "$CASA/config"
+  python3 - "$ENV_FILE" "$CASA" "$APP" <<'PY'
+import os, shlex, socket, sys
+from pathlib import Path
+
+target, home, app = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+BASE = {
+    "DAIMON_LLM_PORT": 18000, "DAIMON_WHISPER_PORT": 18001, "DAIMON_HELPER_PORT": 18002, "DAIMON_NUCLEO_PORT": 18005,
+    "DAIMON_O_PORT": 18010, "DAIMON_HOST_PYTHON_PORT": 18082, "DAIMON_EMBED_PORT": 18091, "DAIMON_HOST_PORT": 18180,
+    "DAIMON_MISMEM_VIEWER_PORT": 18183, "DAIMON_D_CONTROL_PORT": 18184, "DAIMON_PHONE_PORT": 18190,
+    "DAIMON_VOICE_PORT": 17869,
+}
+
+
+def free(port: int) -> bool:
+    with socket.socket() as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+        return True
+
+
+shift = next((n for n in range(0, 10_000, 1000) if all(free(port + n) for port in BASE.values())), 0)
+values = {key: str(port + shift) for key, port in BASE.items()}
+values |= {
+    "DAIMON_VOICE_URL": f"http://127.0.0.1:{values['DAIMON_VOICE_PORT']}",
+    "DAIMON_WHISPER_URL": f"http://127.0.0.1:{values['DAIMON_WHISPER_PORT']}",
+    "DAIMON_EMBED_URL": f"http://127.0.0.1:{values['DAIMON_EMBED_PORT']}/v1/embeddings",
+    "DAIMON_WHISPER_BIN": f"{app}/oido/whisper-server",
+    "DAIMON_DATA_DIR": f"{home}/datos",
+    "DAIMON_CONFIG_DIR": f"{home}/config",
+    "DAIMON_AUTH_DB": f"{home}/datos/auth.sqlite3",
+}
+target.parent.mkdir(parents=True, exist_ok=True)
+partial = target.with_suffix(".parcial")
+partial.write_text("".join(f"{key}={shlex.quote(value)}\n" for key, value in values.items()), encoding="utf-8")
+os.chmod(partial, 0o600)
+partial.replace(target)
+PY
+}
+
+# Deja el programa de esta persona en la versión instalada. La marca de versión se escribe al final: si se
+# corta en el medio, la próxima vez empieza de nuevo.
+preparar() {
+  mkdir -p "$RUN"
+  exec 9> "$CASA/.candado"
+  flock -w 120 9 || { echo "otra ventana de Daimon se está preparando y no termina" >&2; return 1; }
+  if ! cmp -s "$APP/VERSION" "$REPO/VERSION"; then
+    # Los servicios de la versión anterior siguen corriendo con sus archivos: se apagan antes de cambiarlos.
+    if [ -f "$REPO/VERSION" ]; then bash "$REPO/scripts/daimon" down 9>&- > "$RUN/actualizar.log" 2>&1 || true; fi
+    rm -f "$REPO/VERSION"
+    local parte
+    for parte in "${PARTES[@]}"; do
+      rm -rf "${REPO:?}/$parte"
+      mkdir -p "$(dirname "$REPO/$parte")"
+      cp -r --preserve=mode,timestamps "$APP/programa/$parte" "$REPO/$parte"
+    done
+    enlazar python services/host/.venv
+    enlazar bin/host-rs services/host-rs/target/release/host-rs
+    enlazar voice-packs voice-packs
+    : > "$REPO/PAQUETE"
+    [ -f "$REPO/.daimon-runtime/voice.env" ] || echo 'DAIMON_VOICE_SCRIPT=voice:serve:paquete' > "$REPO/.daimon-runtime/voice.env"
+    [ -f "$ENV_FILE" ] || crear_env
+    python3 "$REPO/scripts/setup-workbench.py" --no-prompt 9>&- > /dev/null
+    cp "$APP/VERSION" "$REPO/VERSION.parcial"
+    mv -f "$REPO/VERSION.parcial" "$REPO/VERSION"
+  fi
+  exec 9>&-
+}
+
+abrir() {
+  # `-o`: los servicios no heredan el candado (ver scripts/desktop/launch-workbench.sh).
+  nohup flock -n -o "$RUN/desktop-start.lock" bash "$REPO/scripts/daimon" up \
+    > "$RUN/desktop-start.log" 2>&1 < /dev/null &
+  local linea
+  while IFS= read -r linea; do export "${linea?}"; done < <(grep -E '^DAIMON_[A-Z_]+_PORT=[0-9]+$' "$ENV_FILE")
+  exec "$APP/bin/daimon-desktop" "$@"
+}
+
+# Abierta desde el menú no hay terminal: el error se muestra en una ventana.
+avisar() {
+  echo "$1" >&2
+  if [ ! -t 2 ] && command -v zenity > /dev/null; then zenity --error --title=Daimon --text="$1" || true; fi
+}
+
+if [ "$(id -u)" = 0 ]; then avisar "Daimon se abre con tu usuario, sin sudo."; exit 1; fi
+case "${1:-}" in
+  --version) cat "$APP/VERSION"; exit 0 ;;
+  -h|--help) echo "daimon                abre la app"; echo "daimon status|logs|up|down|restart"; exit 0 ;;
+esac
+# Fuera de un `if`: adentro bash ignora los errores de la función y seguiría con el programa a medio copiar.
+set +e
+detalle="$(set -e; preparar 2>&1)"
+estado=$?
+set -e
+if [ "$estado" != 0 ]; then
+  avisar "Daimon no se pudo preparar: ${detalle##*$'\n'}"
+  exit 1
+fi
+# Los motores heredan esta carpeta: por ella el desinstalador sabe que son de la app.
+cd "$REPO"
+case "${1:-}" in
+  up|down|status|logs|restart|pids) exec bash "$REPO/scripts/daimon" "$@" ;;
+  *) abrir "$@" ;;
+esac

@@ -383,7 +383,7 @@ describe('PersonalSettingsSheet · primer arranque (etapa 4)', () => {
 
   it('recorre los cinco pasos con Siguiente y Atrás, y Listo termina', () => {
     const onFinish = vi.fn();
-    open({ guided: { onFinish, localBrain: { modelLabel: 'Gemma 4 E4B' } } });
+    open({ guided: { onFinish } });
     expect(within(nav()).getAllByRole('button')[0]?.textContent).toBe('1Tu compañero');
 
     expect(stepTitle()).toBe('Paso 1 de 5');
@@ -399,11 +399,13 @@ describe('PersonalSettingsSheet · primer arranque (etapa 4)', () => {
     expect(onFinish).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
     expect(onFinish).toHaveBeenCalledTimes(1);
+    // Nube es lo que se ve elegido de entrada: aceptarlo así también lleva a poner la clave.
+    expect(onFinish).toHaveBeenLastCalledWith({ cloud: true });
   });
 
   it('se puede saltar desde cualquier paso', () => {
     const onFinish = vi.fn();
-    open({ guided: { onFinish, localBrain: { modelLabel: 'Gemma 4 E4B' } } });
+    open({ guided: { onFinish } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
     fireEvent.click(screen.getByRole('button', { name: 'Saltar por ahora' }));
@@ -411,14 +413,26 @@ describe('PersonalSettingsSheet · primer arranque (etapa 4)', () => {
     expect(onFinish).toHaveBeenCalledTimes(1);
   });
 
-  it('el cerebro local aparece en Tu compañero sólo en el primer arranque', () => {
-    const { unmount } = open({ guided: { onFinish: vi.fn(), localBrain: { modelLabel: 'Gemma 4 E4B' } } });
-    expect(screen.getByText('Tu cerebro local')).toBeTruthy();
-    expect(screen.getByText('Gemma 4 E4B')).toBeTruthy();
+  it('elegir Nube lo dice al terminar, para llevar a poner la clave; sin elegir, no', () => {
+    const onFinish = vi.fn();
+    const { unmount } = open({ guided: { onFinish } });
+    fireEvent.click(screen.getByRole('button', { name: 'Saltar por ahora' }));
+    expect(onFinish).toHaveBeenLastCalledWith({ cloud: false });
+    unmount();
+
+    open({ guided: { onFinish } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Nube' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Saltar por ahora' }));
+    expect(onFinish).toHaveBeenLastCalledWith({ cloud: true });
+  });
+
+  it('con qué piensa se elige en Tu compañero sólo en el primer arranque', () => {
+    const { unmount } = open({ guided: { onFinish: vi.fn() } });
+    expect(screen.getByRole('radiogroup', { name: 'Con qué piensa' })).toBeTruthy();
     unmount();
 
     open();
-    expect(screen.queryByText('Tu cerebro local')).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Con qué piensa' })).toBeNull();
     expect(screen.queryByText(/^Paso \d de 5$/)).toBeNull();
   });
 });

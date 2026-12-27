@@ -1,0 +1,17 @@
+#!/bin/sh
+# Donde Ubuntu no deja a bubblewrap encerrar (24.04), una copia propia con su perfil: ver encierro/apparmor.
+set -e
+ENCIERRO=/usr/lib/daimon/encierro
+PERFIL=/etc/apparmor.d/soy.daimon.encierro
+if [ "$1" = configure ]; then
+  rm -f "$ENCIERRO/bwrap"
+  if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] && [ -d /etc/apparmor.d ] \
+    && [ ! -e /etc/apparmor.d/bwrap-userns-restrict ] && command -v apparmor_parser > /dev/null; then
+    cp "$ENCIERRO/apparmor" "$PERFIL"
+    # Sin el perfil cargado la copia no sirve de nada: la app usa el bubblewrap del sistema y dice qué falta.
+    if apparmor_parser -r "$PERFIL"; then cp /usr/bin/bwrap "$ENCIERRO/bwrap"; else rm -f "$PERFIL"; fi
+  elif [ -e "$PERFIL" ]; then
+    apparmor_parser -R "$PERFIL" 2> /dev/null || true
+    rm -f "$PERFIL"
+  fi
+fi

@@ -18,7 +18,6 @@ import { AccountSection, type AccountApi } from './AccountSection';
 import { AudioCachePanel } from './AudioCachePanel';
 import { IdeasSection } from './IdeasSection';
 import { IdentitySection } from './IdentitySection';
-import { LocalBrainInfo } from './LocalBrainInfo';
 import { PendingTasksSection } from './PendingTasksSection';
 import { ProactiveSection } from './ProactiveSection';
 import { ProfileInterview, type InterviewListening } from './ProfileInterview';
@@ -26,6 +25,7 @@ import { ProfileSection } from './ProfileSection';
 import { useShortcutsState } from '../../hooks/useShortcutsState';
 import { RadarSection } from './RadarSection';
 import { SETTINGS_STEPS, type SettingsStep } from './settingsSteps';
+import { ThinkWith, type Thinks } from './ThinkWith';
 import { ShortcutsSection } from './ShortcutsSection';
 import { ThemeSection } from './ThemeSection';
 import { WeekSection } from './WeekSection';
@@ -59,9 +59,8 @@ interface PersonalSettingsSheetProps {
    * Atrás, "Listo" al final y "Saltar por ahora" en cualquiera. Cerrar es saltar.
    */
   guided?: {
-    onFinish: () => void;
-    /** "Tu cerebro local", sólo en el primer arranque. */
-    localBrain: { modelLabel: string };
+    /** `cloud`: eligió pensar con la nube, y le falta poner su clave. */
+    onFinish: (thinks: { cloud: boolean }) => void;
   };
   /** "Daimon pregunta" (paso Vos): la voz para preguntar y escuchar, y el modelo local para resumir. */
   interview?: {
@@ -99,6 +98,10 @@ export function PersonalSettingsSheet({
   const keys = useShortcutsState();
   const profileHasText = Object.values(settings.profile.entries).some((entry) => entry.text.trim().length > 0);
   const [step, setStep] = useState<SettingsStep>('companion');
+  const [thinks, setThinks] = useState<Thinks | null>(null);
+  // «Listo» acepta lo que se ve elegido (Nube, de entrada); saltar sólo cuenta lo que se tocó.
+  const finish = () => guided?.onFinish({ cloud: thinks !== 'pc' });
+  const skip = () => guided?.onFinish({ cloud: thinks === 'cloud' });
 
   useEffect(() => {
     if (!open) {
@@ -112,7 +115,7 @@ export function PersonalSettingsSheet({
     companion: (
       <div className="space-y-6">
         <IdentitySection settings={settings} onUpdateSettings={onUpdateSettings} />
-        {guided && <LocalBrainInfo modelLabel={guided.localBrain.modelLabel} />}
+        {guided && <ThinkWith value={thinks} onChange={setThinks} />}
         <Group label="Aspecto">
           <CharacterSection
             eyeStyle={settings.eyeStyle}
@@ -282,9 +285,9 @@ export function PersonalSettingsSheet({
       variant="center"
       size="xl"
       bleed
-      onClose={guided ? guided.onFinish : onClose}
+      onClose={guided ? skip : onClose}
       closeOnOverlay={!guided}
-      footer={guided ? <GuidedFooter step={step} onStep={setStep} onFinish={guided.onFinish} /> : undefined}
+      footer={guided ? <GuidedFooter step={step} onStep={setStep} onFinish={finish} onSkip={skip} /> : undefined}
     >
       {/* Los pasos a la izquierda (numerados sólo en el primer arranque); el elegido a la derecha. */}
       <div className="flex min-h-0 w-full flex-col sm:flex-row">
@@ -325,17 +328,19 @@ function GuidedFooter({
   step,
   onStep,
   onFinish,
+  onSkip,
 }: {
   step: SettingsStep;
   onStep: (step: SettingsStep) => void;
   onFinish: () => void;
+  onSkip: () => void;
 }) {
   const index = SETTINGS_STEPS.findIndex((item) => item.id === step);
   const previous = SETTINGS_STEPS[index - 1];
   const next = SETTINGS_STEPS[index + 1];
   return (
     <div className="flex w-full items-center justify-between gap-3">
-      <Button variant="ghost" onClick={onFinish}>
+      <Button variant="ghost" onClick={onSkip}>
         Saltar por ahora
       </Button>
       <div className="flex items-center gap-3">

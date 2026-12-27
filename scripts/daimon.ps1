@@ -84,8 +84,8 @@ $SERVICE_PORTS = @(
     @{ Name = "hostrs"; Port = 8180; Env = "DAIMON_HOST_PORT" },
     @{ Name = "host"; Port = 8082; Env = "DAIMON_HOST_PYTHON_PORT" },
     @{ Name = "rag"; Port = 5050; Env = "DAIMON_MONKEYGRAB_PORT" },
-    @{ Name = "voice"; Port = 7869; Env = "" },
-    @{ Name = "whisper"; Port = 8001; Env = "" },
+    @{ Name = "voice"; Port = 7869; Env = "DAIMON_VOICE_PORT" },
+    @{ Name = "whisper"; Port = 8001; Env = "DAIMON_WHISPER_PORT" },
     # NO es el 5173: ese es el default de Vite, y este preview vive detachado
     # tras `up` — en el 5173 le robaba el puerto a cualquier otro proyecto Vite
     # de la máquina.
@@ -1127,7 +1127,7 @@ function Start-One {
                 # se ejecuta el script npm, se invoca el server directo.
                 $py = Join-Path $repo "scripts/.venv-voice/Scripts/python.exe"
                 $server = Join-Path $repo "scripts/local_voice_server.py"
-                $ok = Start-Background "voice" $py @(('"' + $server + '"')) (Join-Path $repo "scripts") @{}
+                $ok = Start-Background "voice" $py @(('"' + $server + '"')) (Join-Path $repo "scripts") @{ DAIMON_VOICE_PORT = [string]$port }
             }
             "whisper" {
                 # whisper.cpp en CPU. El shell manda WAV 16k mono con language=es

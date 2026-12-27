@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import re
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,29 @@ async def _settle(page: Any) -> None:
     # Se cumplió el tope: se sigue con lo que hay.
     with contextlib.suppress(Exception):
         await page.wait_for_load_state("networkidle", timeout=SETTLE_TIMEOUT_MS)
+
+
+#: Lo que puede tardar la bajada del navegador (unos 100 MB) antes de darla por perdida.
+CHROMIUM_INSTALL_SECS = 600
+
+
+async def _install_chromium() -> None:
+    """Baja el Chromium de Playwright. Pasa una sola vez, la primera que Daimon abre una página: así el
+    instalador no lo trae y quien no navega no lo baja."""
+    logger.info("navegador: bajando Chromium")
+    process = await asyncio.create_subprocess_exec(
+        sys.executable, "-m", "playwright", "install", "chromium-headless-shell",
+        stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
+    )  # fmt: skip
+    try:
+        _, detail = await asyncio.wait_for(process.communicate(), CHROMIUM_INSTALL_SECS)
+    except TimeoutError:
+        process.kill()
+        await process.wait()
+        raise RuntimeError("el navegador tardó demasiado en bajarse: probá de nuevo") from None
+    if process.returncode != 0:
+        logger.warning("navegador: no se pudo bajar Chromium: %s", detail.decode(errors="replace")[-300:])
+        raise RuntimeError("no se pudo bajar el navegador: revisá la conexión y probá de nuevo")
 
 
 #: El contenido principal si lo hay (el más largo), si no el cuerpo entero.
@@ -153,13 +177,23 @@ class BrowserSession:
 
         self._pw = await async_playwright().start()
         try:
-            self._browser = await self._pw.chromium.launch(headless=True, args=[_own_services_unreachable()])
+            self._browser = await self._launch()
         except BaseException:
             # Sin esto, cada intento fallido dejaba vivo el proceso de Playwright.
             await self._pw.stop()
             self._pw = None
             raise
         return self._browser
+
+    async def _launch(self) -> Any:
+        options = {"headless": True, "args": [_own_services_unreachable()]}
+        try:
+            return await self._pw.chromium.launch(**options)
+        except Exception as exc:  # noqa: BLE001 - Playwright no da un tipo propio para «no está bajado»
+            if "Executable doesn't exist" not in str(exc):
+                raise
+        await _install_chromium()
+        return await self._pw.chromium.launch(**options)
 
     async def _ensure(self) -> Any:
         if self._page is not None:

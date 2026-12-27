@@ -227,6 +227,59 @@ fn declare_dpi_awareness() {
     }
 }
 
+/// Los puertos de los servicios, dichos por quien abre la ventana. Una app ya compilada no puede
+/// llevarlos adentro: la instalada usa otros si los suyos están ocupados. Sólo para las páginas
+/// propias: el navegador incrustado abre sitios ajenos y no tienen por qué saberlos.
+fn ports_script(read: impl Fn(&str) -> Option<String>) -> String {
+    const PORTS: [(&str, &str); 7] = [
+        ("host", "DAIMON_HOST_PORT"),
+        ("python", "DAIMON_HOST_PYTHON_PORT"),
+        ("tts", "DAIMON_VOICE_PORT"),
+        ("whisper", "DAIMON_WHISPER_PORT"),
+        ("llm", "DAIMON_LLM_PORT"),
+        ("mismemViewer", "DAIMON_MISMEM_VIEWER_PORT"),
+        ("dControl", "DAIMON_D_CONTROL_PORT"),
+    ];
+    let known: Vec<String> = PORTS
+        .iter()
+        .filter_map(|(name, key)| {
+            let port = read(key)?.trim().parse::<u16>().ok().filter(|port| *port != 0)?;
+            Some(format!("{name}:{port}"))
+        })
+        .collect();
+    if known.is_empty() {
+        return String::new();
+    }
+    format!(
+        "if(location.protocol==='tauri:'||location.hostname==='tauri.localhost')window.__DAIMON_PORTS__={{{}}};",
+        known.join(",")
+    )
+}
+
+fn ports_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    let script = ports_script(|key| std::env::var(key).ok());
+    tauri::plugin::Builder::new("puertos").js_init_script(script).build()
+}
+
+#[cfg(test)]
+mod ports_tests {
+    use super::ports_script;
+
+    #[test]
+    fn solo_entran_puertos_y_solo_en_las_paginas_propias() {
+        let script = ports_script(|key| match key {
+            "DAIMON_HOST_PORT" => Some("18180".into()),
+            "DAIMON_VOICE_PORT" => Some(" 17869 ".into()),
+            "DAIMON_LLM_PORT" => Some("8000};alert(1)//".into()),
+            "DAIMON_WHISPER_PORT" => Some("0".into()),
+            _ => None,
+        });
+        assert!(script.ends_with("window.__DAIMON_PORTS__={host:18180,tts:17869};"));
+        assert!(script.starts_with("if(location.protocol==='tauri:'"));
+        assert_eq!(ports_script(|_| None), "");
+    }
+}
+
 fn main() {
     #[cfg(target_os = "linux")]
     linux_env_defaults();
@@ -246,6 +299,7 @@ fn main() {
                 screen::show_main(app);
             }
         }))
+        .plugin(ports_plugin())
         .manage(ScreenOverlayState::new())
         .manage(ScreenCenter::new())
         .manage(ScreenParked::new())

@@ -119,7 +119,7 @@ describe('KernelSidebarStatus', () => {
     });
     render(<KernelSidebarStatus health={health()} cloud={cloud()} harband={HARBAND} />);
 
-    expect(await screen.findByText('nvidia-smi no está instalado')).toBeTruthy();
+    expect(await screen.findByTitle('nvidia-smi no está instalado')).toBeTruthy();
     expect(line('Salud del equipo', 'GPU').textContent).toContain('sin GPU');
     expect(screen.getByText('25 %')).toBeTruthy();
   });
@@ -203,6 +203,17 @@ describe('KernelSidebarStatus', () => {
     expect(nube.textContent).toContain('sin nube');
     expect(nube.querySelector('[data-status]')?.getAttribute('data-status')).toBe('off');
     expect(line('Conectado', 'Local').textContent).toContain('caído');
+  });
+
+  it('el local sin prender es una falla sólo si la charla lo usa', () => {
+    const cases = [[true, 'apagado', 'off'], [false, 'caído', 'down']] as const;
+    for (const [inCloud, value, dot] of cases) {
+      render(<KernelSidebarStatus health={health({ llm: 'down' })} cloud={cloud()} harband={HARBAND} chatModel={{ label: 'x', cloud: inCloud }} />);
+      const local = line('Conectado', 'Local');
+      expect(local.textContent).toContain(value);
+      expect(local.querySelector('[data-status]')?.getAttribute('data-status')).toBe(dot);
+      cleanup();
+    }
   });
 
   it('dispositivos: el hårband con su ícono de línea y el estado del dispositivo', () => {

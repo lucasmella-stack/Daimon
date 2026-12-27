@@ -128,6 +128,18 @@ def test_sin_bubblewrap_y_exigido_no_corre(workspace, monkeypatch):
     assert "encierro" in out
 
 
+def test_si_el_sistema_prohibe_el_encierro_no_corre_y_dice_como_habilitarlo(workspace, tmp_path, monkeypatch):
+    """Ubuntu 24.04: bubblewrap está, pero AppArmor no lo deja. Ni corre suelto ni muere con un error de namespaces."""
+    bwrap = tmp_path / "bwrap"
+    bwrap.write_text("#!/bin/sh\necho 'bwrap: No permissions to create new namespace' >&2; exit 1\n", encoding="utf-8")
+    bwrap.chmod(0o755)
+    monkeypatch.setattr(sandbox.shutil, "which", lambda name: str(bwrap))
+    with pytest.raises(sandbox.SandboxUnavailable, match="bwrap-userns-restrict"):
+        sandbox.sandbox_prefix(workspace, allow_writes=True)
+    bwrap.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")  # habilitado: anda sin reiniciar
+    assert sandbox.sandbox_prefix(workspace, allow_writes=True)[0] == str(bwrap)
+
+
 def test_apagado_a_propósito_corre_como_antes(workspace, monkeypatch):
     monkeypatch.setenv("DAIMON_AGENT_SANDBOX", "off")
 
@@ -250,6 +262,17 @@ def test_la_carpeta_de_datos_fuera_del_clon_es_secreta_entera(tmp_path, monkeypa
 
     assert datos in rutas
     assert datos / "agent-kernel.db" in rutas
+
+
+def test_la_configuracion_en_otra_carpeta_tambien_es_secreta(tmp_path, monkeypatch):
+    # La app instalada guarda ahí las claves de proveedor y la llave de las aprobaciones: con ella, el agente se
+    # aprobaba solo lo que pedía.
+    monkeypatch.setenv("DAIMON_CONFIG_DIR", str(tmp_path / "config"))
+
+    rutas = sandbox.secret_paths()
+
+    assert tmp_path / "config" in rutas
+    assert Path.home() / ".local/share/soy.daimon.app" in rutas
 
 
 def test_con_los_datos_en_el_clon_no_se_tapa_la_carpeta_de_las_copias_de_trabajo(monkeypatch):

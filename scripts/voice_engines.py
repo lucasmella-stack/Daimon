@@ -15,6 +15,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import re
+import tempfile
 import threading
 import wave
 from dataclasses import dataclass
@@ -135,6 +136,7 @@ class PiperEngine:
     def __init__(self) -> None:
         self._voices: dict[str, Any] = {}
         self._lock = threading.Lock()
+        self._download_lock = threading.Lock()
         self._models_dir = Path(
             os.environ.get("DAIMON_PIPER_MODELS_DIR", ROOT / "scripts" / "voice-models" / "piper")
         )
@@ -180,14 +182,24 @@ class PiperEngine:
                 "descargable de rhasspy/piper-voices (formato lang_REGION-nombre-calidad, "
                 "p. ej. es_AR-daniela-high). Copia el .onnx + .onnx.json a esa carpeta."
             )
+        # La app pide varias frases a la vez: la primera la baja y las demás la esperan.
+        with self._download_lock:
+            if not model_path.exists():
+                self._download(voice_name)
+        return model_path
+
+    def _download(self, voice_name: str) -> None:
         self._models_dir.mkdir(parents=True, exist_ok=True)
         from piper.download_voices import download_voice
 
         print(f"[piper] downloading voice {voice_name} -> {self._models_dir}")
-        download_voice(voice_name, self._models_dir)
-        if not model_path.exists():
-            raise FileNotFoundError(f"piper voice download did not produce {model_path}")
-        return model_path
+        # Aparte y al final a su lugar, el modelo último: una descarga cortada no queda como una voz lista.
+        with tempfile.TemporaryDirectory(prefix=".bajando-", dir=self._models_dir) as partial:
+            download_voice(voice_name, Path(partial))
+            for name in (f"{voice_name}.onnx.json", f"{voice_name}.onnx"):
+                if not (Path(partial) / name).is_file():
+                    raise FileNotFoundError(f"piper voice download did not produce {name}")
+                os.replace(Path(partial) / name, self._models_dir / name)
 
     def _load(self, voice: VoicePack) -> Any:
         model_path = self._ensure_model(voice)
@@ -438,8 +450,6 @@ class XttsEngine:
             self._lock.release()
 
     def synthesize_wav(self, *, text: str, language: str, voice: VoicePack) -> bytes:
-        import tempfile
-
         model = self._high_level_model()
         with tempfile.TemporaryDirectory(prefix="daimon-voice-") as tmp:
             output = Path(tmp) / "speech.wav"

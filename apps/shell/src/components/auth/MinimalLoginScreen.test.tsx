@@ -301,3 +301,31 @@ describe('MinimalLoginScreen: el poll retoma cuando volvés a la ventana', () =>
     expect(onPollGithub).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('MinimalLoginScreen: la cuenta es opcional en la propia PC', () => {
+  const show = (config: Partial<AuthConfig>) => render(
+    <MinimalLoginScreen
+      config={{ ...CONFIG, ...config }}
+      error={null}
+      checking={false}
+      onSignIn={async () => {}}
+      onSignUp={async () => {}}
+      onStartGithub={async () => DEVICE}
+      onPollGithub={async () => ({ status: 'pending' }) as GithubDevicePollResult}
+      onContinueLocal={() => {}}
+      onClearError={() => {}}
+    />,
+  );
+
+  it.each([['http://127.0.0.1:18180', true], ['http://localhost:8180', true], ['', true], ['http://100.64.0.7:8180', false], ['https://127.0.0.1.otro.com', false]])(
+    'con el host en «%s», entrar sin cuenta: %s', (baseUrl, offered) => {
+      show({ baseUrl, serverEnabled: baseUrl.length > 0 });
+      expect(screen.queryByRole('button', { name: 'Continuar sin cuenta' }) !== null).toBe(offered);
+    },
+  );
+
+  it.each([false, null])('si GitHub no está configurado (%s), no se lo nombra', (githubEnabled) => {
+    show({ githubEnabled });
+    expect(screen.queryByText(/GitHub/)).toBeNull();
+  });
+});

@@ -19,6 +19,9 @@ from .private_files import private_json_write
 
 def default_config_path() -> Path:
     """Return the default host config file path for this OS."""
+    own = os.environ.get("DAIMON_CONFIG_DIR", "").strip()
+    if own:
+        return Path(own).expanduser() / "host.json"
     base = os.environ.get("APPDATA") or os.path.expanduser("~/.config")
     return Path(base) / "daimon" / "host.json"
 

@@ -321,3 +321,45 @@ def test_el_host_de_una_rama_no_reinicia_los_motores_de_la_maquina(
     with pytest.raises(UseError, match="rama de prueba"):
         usar_modelo.start_detached("qwen3-1.7b", layout)
     assert usar_modelo.read_status(layout) is None
+
+
+def test_sin_motor_el_cambio_lo_baja_antes_de_apagar_nada(layout: Layout) -> None:
+    _install(layout, "qwen3-1.7b")
+    engine = layout.models / "motor" / "bin" / "llama-server"
+    engine.unlink()
+    layout.engine_installer.parent.mkdir(parents=True)
+    layout.engine_installer.write_text("#!/bin/sh\n", encoding="utf-8")
+    launcher, calls = _spy(layout, [0])
+    pedidos: list[str] = []
+
+    # Si no se pudo bajar, lo que estaba andando sigue andando y se dice por qué.
+    assert switch("qwen3-1.7b", layout, launcher=launcher, installer=lambda _: 1) is False
+    assert calls == []
+    assert "No se pudo bajar el motor" in usar_modelo.read_status(layout)["error"]
+
+    def installer(where: Layout) -> int:
+        assert calls == []
+        pedidos.append(str(where.engine_installer))
+        engine.write_text("#!/bin/sh\n", encoding="utf-8")
+        return 0
+
+    assert switch("qwen3-1.7b", layout, launcher=launcher, installer=installer) is True
+    assert len(pedidos) == 1
+    assert str(engine) in layout.plain_config.read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="el instalador del motor es un script de bash")
+def test_instalar_el_motor_corre_el_script_y_con_uno_puesto_no_hace_nada(layout: Layout) -> None:
+    layout.engine_installer.parent.mkdir(parents=True)
+    layout.engine_installer.write_text('echo "$1 $DAIMON_MODELS_ROOT" >> pedido\nexit 3\n', encoding="utf-8")
+    assert usar_modelo.install_engine(layout) == 0
+    assert not (layout.root / "pedido").exists()
+
+    (layout.models / "motor" / "bin" / "llama-server").unlink()
+    assert usar_modelo.install_engine(layout) == 3
+    assert (layout.root / "pedido").read_text(encoding="utf-8") == f"motor {layout.models}\n"
+
+
+@pytest.mark.parametrize(("cores", "threads"), [(2, 2), (4, 3), (6, 4), (8, 6), (12, 10), (32, 10)])
+def test_el_motor_deja_un_nucleo_libre_en_una_pc_chica_y_dos_en_el_resto(cores, threads):
+    assert usar_modelo.engine_threads(cores) == threads

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Daimon
+Comment=Tu asistente, en tu computadora
+Exec=/usr/bin/daimon %U
+Icon=soy.daimon.app
+Terminal=false
+Categories=Utility;
+StartupWMClass=daimon-desktop

@@ -24,6 +24,12 @@ from daimon_host.backends import StubBackend
 from daimon_host.paths import DAIMON_ROOT
 
 
+@pytest.fixture(autouse=True)
+def _el_encierro_anda(monkeypatch):
+    # `which` contesta un programa de mentira: sin esto se lo intentaría correr para ver si encierra.
+    monkeypatch.setattr("daimon_host.agents.sandbox._can_enclose", lambda _bwrap: True)
+
+
 def _use(tool_id: str, name: str, **tool_input: Any) -> str:
     block = {"type": "tool_use", "id": tool_id, "name": name, "input": tool_input}
     return json.dumps({"type": "assistant", "session_id": "s-1", "message": {"content": [block]}})

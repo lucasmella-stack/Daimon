@@ -16,6 +16,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -84,6 +85,8 @@ _lock = threading.Lock()
 _status: dict[str, DownloadStatus] = {}
 _stops: dict[str, threading.Event] = {}
 _threads: dict[str, threading.Thread] = {}
+#: Qué hacer al completarse cada descarga (ponerla en uso). Puede pedirse con la descarga ya en curso.
+_after: dict[str, Callable[[], None]] = {}
 #: Cuánto se espera a que una descarga pausada o cancelada suelte su archivo.
 _SETTLE_SECS = 10.0
 
@@ -171,6 +174,9 @@ def _worker(model: CatalogModel, st: DownloadStatus, stop: threading.Event) -> N
                 st.done_bytes += file.size
                 continue
             _fetch(file, dest, st, stop)
+        after = _after.pop(model.id, None)
+        if after is not None:
+            after()
         st.status = "complete"
     except _Stop:
         st.status = "paused"
@@ -191,8 +197,16 @@ def _worker(model: CatalogModel, st: DownloadStatus, stop: threading.Event) -> N
             st.error = str(exc) if isinstance(exc, OSError) else f"No se pudo bajar {st.current_file}: {exc}"
 
 
-def start_download(model_id: str) -> DownloadStatus:
-    """Arranca (o reanuda) la descarga de un modelo. Si ya está bajando, devuelve la que hay."""
+def _remember(model_id: str, after: Callable[[], None] | None) -> None:
+    """Anota lo pedido para el final. Sólo con la descarga en marcha: una que no arrancó no deja nada pendiente."""
+    if after is not None:
+        _after[model_id] = after
+
+
+def start_download(model_id: str, *, after: Callable[[], None] | None = None) -> DownloadStatus:
+    """Arranca (o reanuda) la descarga de un modelo. Si ya está bajando, devuelve la que hay.
+
+    `after` se llama una vez, al quedar completa. Pausarla no lo olvida; cancelarla, sí."""
     model = catalog_model(model_id)
     if model is None:
         raise KeyError(model_id)
@@ -210,6 +224,7 @@ def start_download(model_id: str) -> DownloadStatus:
         current = _status.get(model_id)
         stopping = model_id in _stops and _stops[model_id].is_set()
         if current is not None and current.status == "running" and not stopping:
+            _remember(model_id, after)
             return current
         previous.join(max(0.0, deadline - time.monotonic()))
         if previous.is_alive():
@@ -219,6 +234,7 @@ def start_download(model_id: str) -> DownloadStatus:
         active = _threads.get(model_id)
         if current is not None and current.status == "running" and active is not None and active.is_alive():
             # Otro pedido arrancó la misma descarga mientras se esperaba.
+            _remember(model_id, after)
             return current
         total = sum(file.size for file in model.files)
         target = download_dir() / model_id
@@ -241,6 +257,7 @@ def start_download(model_id: str) -> DownloadStatus:
         stop = threading.Event()
         _status[model_id] = st
         _stops[model_id] = stop
+        _remember(model_id, after)
         thread = threading.Thread(target=_worker, args=(model, st, stop), daemon=True, name=f"descarga-{model_id}")
         _threads[model_id] = thread
         thread.start()
@@ -267,6 +284,7 @@ def cancel_download(model_id: str) -> None:
         if stop is not None:
             stop.set()
         _status.pop(model_id, None)
+        _after.pop(model_id, None)
         # El hilo sigue anotado hasta que termina: sacarlo ya dejaba que otro pedido arrancara una
         # descarga nueva sobre el mismo `.part` mientras este todavía escribía.
         thread = _threads.get(model_id)

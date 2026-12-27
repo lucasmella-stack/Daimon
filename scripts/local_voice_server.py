@@ -388,35 +388,25 @@ def chunk_pcm_bytes(body: bytes) -> Iterator[bytes]:
 
 #: Motores que no se precargan al arrancar: XTTS ocupa 2,8–3,8 GB en el procesador y pasa los 4 GB
 #: mientras carga (medido el 14/11/2026, con Mellum y el núcleo arriba llenaba el swap). La voz por
-#: defecto es Piper; una voz XTTS se carga en su primer pedido. `DAIMON_TTS_WARMUP_HEAVY=1` las
-#: precarga como antes.
+#: defecto es Piper; una voz XTTS se carga en su primer pedido. Para precargar una
+#: de XTTS: `DAIMON_TTS_WARMUP_VOICE` con su id y `DAIMON_TTS_WARMUP_HEAVY=1`.
 HEAVY_ENGINES = frozenset({"xtts-v2"})
 
 
 def warmup() -> None:
-    """Pre-load each voice pack's engine so the first request is not cold (sólo los livianos; ver HEAVY_ENGINES)."""
-    heavy_too = os.environ.get("DAIMON_TTS_WARMUP_HEAVY") == "1"
-    packs = sorted(VOICE_PACKS_DIR.glob("*/manifest.json"))
-    if not packs:
-        print("[voice] warmup: no voice packs found")
-        return
-
-    preferred = VOICE_PACKS_DIR / WARMUP_VOICE / "manifest.json"
-    ordered = [preferred] + [p for p in packs if p != preferred] if preferred.exists() else packs
-
-    for manifest_path in ordered:
-        voice_id = manifest_path.parent.name
-        try:
-            voice = load_voice_pack(voice_id)
-            if voice.engine in HEAVY_ENGINES and not heavy_too:
-                print(f"[voice] warmup {voice_id}: {voice.engine} se carga en su primer pedido")
-                continue
-            print(f"[voice] warmup {voice_id} (engine={voice.engine})")
-            REGISTRY.for_voice(voice).warmup(voice)
-            with _warm_lock:
-                _warm_voices.add(voice_id)
-        except Exception as exc:
-            print(f"[voice] warmup failed for {voice_id}: {exc}")
+    """Carga la voz con que arranca Daimon, para que lo primero que diga no espere. Las demás se cargan (y se
+    bajan, si hace falta) al usarlas: precargarlas todas bajaba voces que nadie había elegido."""
+    try:
+        voice = load_voice_pack(WARMUP_VOICE)
+        if voice.engine in HEAVY_ENGINES and os.environ.get("DAIMON_TTS_WARMUP_HEAVY") != "1":
+            print(f"[voice] warmup {voice.id}: {voice.engine} se carga en su primer pedido")
+            return
+        print(f"[voice] warmup {voice.id} (engine={voice.engine})")
+        REGISTRY.for_voice(voice).warmup(voice)
+        with _warm_lock:
+            _warm_voices.add(voice.id)
+    except Exception as exc:
+        print(f"[voice] warmup failed for {WARMUP_VOICE}: {exc}")
 
 
 # --- request parsing helpers ------------------------------------------------ #
@@ -449,9 +439,9 @@ def normalize_voice_id(value: str) -> str:
 def main() -> None:
     VOICE_PACKS_DIR.mkdir(parents=True, exist_ok=True)
     print(f"[voice] engines available: {REGISTRY.supported()}")
-    if os.environ.get("DAIMON_TTS_SKIP_WARMUP") != "1":
-        warmup()
     server = ThreadingHTTPServer((HOST, PORT), VoiceServerHandler)
+    if os.environ.get("DAIMON_TTS_SKIP_WARMUP") != "1":
+        threading.Thread(target=warmup, daemon=True).start()
     print(f"Daimon local voice server listening on http://{HOST}:{PORT}")
     server.serve_forever()
 
