@@ -11,6 +11,23 @@ con doble clic, o:
 sudo apt install ./daimon-amd64.deb
 ```
 
+### En Windows 11, con WSL
+
+**Todavía no se probó en Windows.** En PowerShell, como administrador:
+
+```powershell
+wsl --install -d Ubuntu-24.04
+```
+
+Abrí Ubuntu, creá tu usuario y corré ahí adentro:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/lucasmella-stack/Daimon/main/scripts/paquete/probar-wsl.sh && bash probar-wsl.sh
+```
+
+Instala Daimon, lo abre, te hace cuatro preguntas y deja un informe copiado para pegarlo en un issue. No lleva tu nombre
+ni tus charlas. Los atajos Alt+Z, Alt+X y Alt+C no andan ahí. Para volver a abrirlo: `daimon`.
+
 ## Los primeros pasos
 
 1. Abrí **Daimon** desde el menú de aplicaciones. No hace falta cuenta: **Continuar sin cuenta**.
