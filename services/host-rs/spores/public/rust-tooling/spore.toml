@@ -1,0 +1,17 @@
+# Reference spore: the deterministic Rust quality gate.
+# Routes here for any rust/cargo tooling request; runs clippy/fmt/test/audit
+# as a SOP with no model involved.
+
+[manifest]
+name = "rust-tooling"
+domain = "code/rust/tooling"
+version = "0.1.0"
+visibility = "public"
+needs_neural = false
+
+[routing]
+trie_path = "code/rust"
+keywords = ["rust", "cargo", "clippy", "rustfmt", "fmt", "crate", "audit"]
+
+[execution]
+mode = "deterministic"

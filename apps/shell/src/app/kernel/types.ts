@@ -1,0 +1,21 @@
+// Los tipos del kernel viven en el core: el Cerebro del teléfono los usa igual.
+export type {
+  KernelApi,
+  KernelContent,
+  KernelEngineKind,
+  KernelEngineState,
+  KernelFact,
+  KernelModule,
+  KernelModuleStatus,
+  KernelPointer,
+  KernelResidency,
+  KernelResidencyState,
+  KernelRole,
+  KernelSection,
+  KernelState,
+  ModuleDraft,
+  ModuleWriter,
+  NewModuleInput,
+  NewModuleResult,
+  TestedDraft,
+} from "@daimon/core";

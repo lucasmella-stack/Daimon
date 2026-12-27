@@ -1,0 +1,134 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.uv-cache/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+.pnpm-store/
+dist/
+build/
+.turbo
+.next
+
+# Tauri / Rust
+target/
+src-tauri/target/
+Cargo.lock
+!services/host-rs/Cargo.lock
+!apps/desktop/src-tauri/Cargo.lock
+
+# Android (apps/glasses)
+apps/glasses/.gradle
+apps/glasses/build
+apps/glasses/.idea
+apps/glasses/local.properties
+apps/glasses/*.iml
+apps/glasses/.cxx
+tools/platform-tools
+
+# Daimon runtime
+~/.daimon/
+.daimon-runtime/
+*.spore
+models/
+hf-cache/
+tools/whisper/
+voice-packs/*/reference.wav
+voice-packs/custom-*/
+
+# Cortex / Hesper generated artifacts
+services/host-rs/spores/cortex-memory.json
+services/host-rs/spores/creallucination-priors.json
+routing_report.json
+**/routing_report.json
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+# Lo local de los agentes: sus worktrees, el launch.json del preview y los ajustes.
+# Sin esto el equipo del Editor se negaba a arrancar ("cambios locales sin confirmar")
+# por archivos que nunca van al repo.
+.claude/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Kaggle output downloads (weights live on Kaggle/HF, not git)
+services/host/daimon-chat-sft-out/
+
+# Env
+.env
+.env.local
+.env.*
+!.env.example
+# Secrets sourced by daimon.ps1 up (cloud API keys) — keep the example only.
+scripts/.daimon-secrets.ps1
+
+# Playwright
+apps/shell/test-results/
+apps/shell/playwright-report/
+apps/shell/blob-report/
+
+# Voice engine venv (coqui-TTS, heavy)
+scripts/.venv-voice/
+
+# Piper ONNX voice models (downloaded on demand, ~100MB each)
+scripts/voice-models/
+apps/shell/.vite.log
+
+# Root scratch / debug dumps (never commit these to the repo root)
+/*.pcm
+/output.txt
+/body.json
+/build_output.txt
+/diff_output.txt
+/headers.txt
+/headers_gpu.txt
+/tash list
+/.tmp-*
+/tmp-*
+
+# IDE/CLI transcript leaks (VSCode Copilot, etc.) — contain private chat history
+*Copilot*Chat*transcripts*.jsonl
+/*AppData*Roaming*
+*workspaceStorage*
+voice-packs/marvin/openvoice_selftest.wav
+voice-training/
+services/host/kaggle_piper_marvin/output*/
+scripts/voice-models/
+
+# Model weights / training artifacts — never in git (regenerable from Kaggle/HF;
+# GitHub hard-rejects blobs >100MB and an 807MB ckpt already blocked a push once)
+*.ckpt
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.onnx
+# Excepción: marvin-piper, la voz de Daimon. Pesa 61 MB y va con el repo para que hable desde el primer arranque.
+!voice-packs/marvin-piper/marvin-piper.onnx
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+scripts/bench/results/
+
+# Workspace de superpowers:subagent-driven-development (ledger, briefs, reportes).
+.superpowers/
+
+# Módulos creados desde el panel (Cerebro → Módulos): son de cada máquina.
+services/host-rs/spores/private/
+
+# Caché de `tsc -b`: se regenera, no se versiona.
+*.tsbuildinfo
+ops/woodpecker/.env

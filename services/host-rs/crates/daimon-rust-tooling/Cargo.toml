@@ -1,0 +1,12 @@
+[package]
+name = "daimon-rust-tooling"
+version = "0.1.0"
+edition = "2024"
+description = "The rust-tooling spore: a deterministic clippy/fmt/test/audit gate built as a SOP."
+
+[dependencies]
+daimon-sop = { path = "../daimon-sop" }
+
+[dev-dependencies]
+daimon-spore-core = { path = "../daimon-spore-core" }
+daimon-router = { path = "../daimon-router" }

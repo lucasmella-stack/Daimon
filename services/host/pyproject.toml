@@ -1,0 +1,68 @@
+[project]
+name = "daimon-host"
+version = "0.1.0"
+description = "El host de Daimon: la charla, los agentes, los bots y la memoria."
+license = { text = "AGPL-3.0-only" }
+requires-python = ">=3.11"
+dependencies = [
+    "cryptography>=50.0.2",
+    "fastapi>=0.115",
+    "httpx>=0.27",
+    # Cliente MCP oficial: conectar servidores remotos con su OAuth (registro dinámico/CIMD, PKCE).
+    "mcp>=2.3",
+    "numpy>=2.0",
+    "pydantic>=2.7",
+    "pypdf>=5",
+    "python-multipart>=0.0.9",
+    "uvicorn>=0.30",
+    "websockets>=14",
+]
+
+[project.optional-dependencies]
+probe = ["psutil>=5.9"]
+dev = ["pytest>=8.0", "hypothesis>=6"]
+# Prueba de contrato de la API: `uv run --extra dev --extra contract pytest tests/test_api_contract.py`.
+contract = ["schemathesis>=4"]
+# playwright con tope: cada versión pide su Chromium (1.66 quiere el 1259) y sin bajarlo el
+# navegador de Daimon no arranca. Subirlo junto con `uv run playwright install chromium`.
+browser = ["playwright>=1.40,<1.62"]  # co-pilot browser (run `playwright install chromium`)
+computer = ["uiautomation>=2.0", "pyautogui>=0.9", "mss>=9", "pillow>=10"]  # computer-use (Windows)
+workbench = [
+    "playwright>=1.40,<1.62",
+    "psutil>=5.9",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["daimon_host"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+# El CI corre `uvx ruff check .` acá. Sin esta sección ruff resolvía su
+# configuración fuera del repo y reportaba cientos de hallazgos de reglas que
+# el código nunca siguió: el trabajo quedaba en rojo permanente y por lo tanto
+# se ignoraba. El largo sale de medir el código, no de una preferencia: la
+# mediana es 34 columnas y el percentil 99, 99.
+line-length = 120
+# Las tareas del banco son fixtures: repos con errores a propósito y soluciones de otro estilo.
+extend-exclude = ["banco/tareas"]
+target-version = "py311"
+
+[tool.ruff.lint]
+# Errores de verdad (E4/E7/E9, F), orden de imports (I), trampas conocidas (B),
+# modernización (UP) y simplificaciones evidentes (SIM). Sin reglas de estilo:
+# del formato se ocupa `ruff format`.
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "SIM"]
+# B008 prohíbe llamar funciones en los valores por defecto de los argumentos.
+# En FastAPI eso ES la forma de declarar parámetros: `q: str = Query(...)`,
+# `file: UploadFile = File(...)`, `dep = Depends(...)`. No es un descuido.
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+# Los tests repiten patrones que en producción serían olor y acá son claridad.
+"tests/**" = ["B011", "SIM117"]

@@ -1,0 +1,10 @@
+name: Una idea
+description: Qué te gustaría que haga.
+labels: [idea, por revisar]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué te gustaría y para qué
+    validations:
+      required: true

@@ -1,0 +1,252 @@
+/*
+ * Daimon minimal identity layer.
+ *
+ * Imported after index.css so the original design system remains intact as a
+ * working fallback. This layer changes visual tokens only: layout, iconography,
+ * radii and the chat composer's screen halo stay owned by their existing components.
+ */
+
+:root {
+  --color-surface: #f5f5f3;
+  --color-surface-raised: #fbfbfa;
+  --color-field: rgb(20 20 19 / 0.045);
+  --color-ink: #1b1b1a;
+  --color-ink-soft: #3a3a37;
+  --color-ink-muted: #4a4843;
+  --color-ink-faint: #585650;
+  --color-edge: rgb(20 20 19 / 0.085);
+  --color-divider: rgb(20 20 19 / 0.13);
+  --color-brand: #222221;
+  --color-composer: #e9e9e6;
+  --color-composer-border: rgb(20 20 19 / 0.11);
+
+  /* One neutral interaction ramp replaces decorative blue/cyan/purple text. */
+  --identity-50: #f7f7f5;
+  --identity-100: #efefec;
+  --identity-200: #dfdfdb;
+  --identity-300: #c3c3be;
+  --identity-400: #8e8e88;
+  --identity-500: #565653;
+  --identity-600: #454542;
+  --identity-700: #353533;
+  --identity-800: #292927;
+  --identity-900: #20201f;
+  --identity-950: #171716;
+
+  --color-blue-50: var(--identity-50);
+  --color-blue-100: var(--identity-100);
+  --color-blue-200: var(--identity-200);
+  --color-blue-300: var(--identity-300);
+  --color-blue-400: var(--identity-400);
+  --color-blue-500: var(--identity-500);
+  --color-blue-600: var(--identity-600);
+  --color-blue-700: var(--identity-700);
+  --color-blue-800: var(--identity-800);
+  --color-blue-900: var(--identity-900);
+  --color-blue-950: var(--identity-950);
+
+  --color-cyan-50: var(--identity-50);
+  --color-cyan-100: var(--identity-100);
+  --color-cyan-200: var(--identity-200);
+  --color-cyan-300: var(--identity-300);
+  --color-cyan-400: var(--identity-400);
+  --color-cyan-500: var(--identity-500);
+  --color-cyan-600: var(--identity-600);
+  --color-cyan-700: var(--identity-700);
+  --color-cyan-800: var(--identity-800);
+  --color-cyan-900: var(--identity-900);
+  --color-cyan-950: var(--identity-950);
+
+  --color-sky-50: var(--identity-50);
+  --color-sky-100: var(--identity-100);
+  --color-sky-200: var(--identity-200);
+  --color-sky-300: var(--identity-300);
+  --color-sky-400: var(--identity-400);
+  --color-sky-500: var(--identity-500);
+  --color-sky-600: var(--identity-600);
+  --color-sky-700: var(--identity-700);
+  --color-sky-800: var(--identity-800);
+  --color-sky-900: var(--identity-900);
+  --color-sky-950: var(--identity-950);
+
+  --color-indigo-50: var(--identity-50);
+  --color-indigo-100: var(--identity-100);
+  --color-indigo-200: var(--identity-200);
+  --color-indigo-300: var(--identity-300);
+  --color-indigo-400: var(--identity-400);
+  --color-indigo-500: var(--identity-500);
+  --color-indigo-600: var(--identity-600);
+  --color-indigo-700: var(--identity-700);
+  --color-indigo-800: var(--identity-800);
+  --color-indigo-900: var(--identity-900);
+  --color-indigo-950: var(--identity-950);
+
+  --color-violet-50: var(--identity-50);
+  --color-violet-100: var(--identity-100);
+  --color-violet-200: var(--identity-200);
+  --color-violet-300: var(--identity-300);
+  --color-violet-400: var(--identity-400);
+  --color-violet-500: var(--identity-500);
+  --color-violet-600: var(--identity-600);
+  --color-violet-700: var(--identity-700);
+  --color-violet-800: var(--identity-800);
+  --color-violet-900: var(--identity-900);
+  --color-violet-950: var(--identity-950);
+
+  --color-purple-50: var(--identity-50);
+  --color-purple-100: var(--identity-100);
+  --color-purple-200: var(--identity-200);
+  --color-purple-300: var(--identity-300);
+  --color-purple-400: var(--identity-400);
+  --color-purple-500: var(--identity-500);
+  --color-purple-600: var(--identity-600);
+  --color-purple-700: var(--identity-700);
+  --color-purple-800: var(--identity-800);
+  --color-purple-900: var(--identity-900);
+  --color-purple-950: var(--identity-950);
+
+  --color-fuchsia-50: var(--identity-50);
+  --color-fuchsia-100: var(--identity-100);
+  --color-fuchsia-200: var(--identity-200);
+  --color-fuchsia-300: var(--identity-300);
+  --color-fuchsia-400: var(--identity-400);
+  --color-fuchsia-500: var(--identity-500);
+  --color-fuchsia-600: var(--identity-600);
+  --color-fuchsia-700: var(--identity-700);
+  --color-fuchsia-800: var(--identity-800);
+  --color-fuchsia-900: var(--identity-900);
+  --color-fuchsia-950: var(--identity-950);
+}
+
+:root[data-theme="dark"] {
+  /* Las superficies conservan la luminosidad de antes (#151514, #1c1c1b,
+     #111110, #242423) y toman un tinte suave del color de los ojos
+     (`--accent-hue`, ver index.css). El texto no se tiñe: el contraste queda igual. */
+  --color-surface: oklch(0.1953 0.018 var(--accent-hue, 268));
+  --color-surface-raised: oklch(0.2261 0.02 var(--accent-hue, 268));
+  --color-field: oklch(0.1772 0.016 var(--accent-hue, 268));
+  --color-ink: #f1f1ed;
+  --color-ink-soft: #d2d2cc;
+  --color-ink-muted: #a8a8a2;
+  --color-ink-faint: #90908a;
+  --color-edge: rgb(245 245 240 / 0.075);
+  --color-divider: rgb(245 245 240 / 0.125);
+  --color-brand: #f0f0ec;
+  --color-composer: oklch(0.2599 0.022 var(--accent-hue, 268));
+  --color-composer-border: rgb(245 245 240 / 0.105);
+  --color-accent: oklch(0.74 0.14 var(--accent-hue, 268));
+
+  --identity-50: #f6f6f2;
+  --identity-100: #ecece8;
+  --identity-200: #ddddd7;
+  --identity-300: #c4c4be;
+  --identity-400: #969691;
+  --identity-500: #5b5b57;
+  --identity-600: #4a4a47;
+  --identity-700: #3a3a38;
+  --identity-800: #2c2c2a;
+  --identity-900: #222221;
+  --identity-950: #191918;
+}
+
+/* Blanco y negro: el oscuro original, sin tinte (ver index.css). */
+:root[data-theme="dark"][data-ui-tint="none"] {
+  --color-surface: #151514;
+  --color-surface-raised: #1c1c1b;
+  --color-field: #111110;
+  --color-composer: #242423;
+  --color-accent: var(--color-ink-soft);
+}
+
+:root[data-theme^="monokai"][data-ui-tint="none"] {
+  --color-accent: var(--color-ink-soft);
+}
+
+html {
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "SF Pro Text",
+    "SF Pro Display",
+    "Segoe UI Variable Text",
+    "Segoe UI",
+    sans-serif;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* En `@layer base` a propósito: fuera de una capa, en Tailwind v4 este reset le
+   ganaba a TODAS las utilidades, y ningún botón respetaba su `text-*` ni su
+   `font-mono` (medido el 24/9: 11 de 11 botones salían en 16 px). */
+@layer base {
+  body,
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+}
+
+body {
+  letter-spacing: -0.006em;
+}
+
+::selection {
+  background: rgb(127 127 122 / 0.28);
+}
+
+.daimon-wordmark {
+  filter: invert(1);
+  opacity: 0.94;
+}
+
+:root[data-theme="dark"] .daimon-wordmark {
+  filter: none;
+}
+
+.login-screen-float {
+  animation: daimon-login-float 7.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* El logo lleva sombra: se engancha a la marca y no al nombre del archivo, que
+   cambia con el personaje (con el src de antes, la sombra se perdió sola). */
+img[data-brand-mark],
+img[src="/retro/logodaimon-256.webp"] {
+  filter: drop-shadow(0 0 18px rgba(0, 0, 0, 0.25));
+}
+
+.login-screen-shadow {
+  animation: daimon-login-shadow 7.5s ease-in-out infinite;
+}
+
+@keyframes daimon-login-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-0.5deg);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) rotate(0.5deg);
+  }
+}
+
+@keyframes daimon-login-shadow {
+  0%,
+  100% {
+    opacity: 0.32;
+    transform: scaleX(1);
+  }
+  50% {
+    opacity: 0.2;
+    transform: scaleX(0.82);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-screen-float,
+  .login-screen-shadow {
+    animation: none;
+  }
+}

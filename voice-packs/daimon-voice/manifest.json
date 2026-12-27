@@ -1,0 +1,7 @@
+{
+  "id": "daimon-voice",
+  "label": "Daimon (voz local, tiempo real)",
+  "language": "es",
+  "engine": "piper",
+  "voice": "es_AR-daniela-high"
+}

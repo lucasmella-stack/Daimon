@@ -1,0 +1,35 @@
+# Contribuir a Daimon
+
+## Contar un problema
+
+Lo más fácil es la llavecita de la app. Si preferís escribirlo acá, abrí un issue con qué hiciste, qué esperabas y qué
+pasó. **No pegues claves, correos ni charlas**: los issues son públicos. Lo de seguridad va por [SECURITY.md](SECURITY.md).
+
+## Cambiar el código
+
+1. Si es más que un arreglo chico, abrí un issue antes y lo conversamos: evita trabajo que no va a entrar.
+2. Una rama por cambio (`fix/…`, `feat/…`, `docs/…`) y una PR por tema.
+3. Corré lo de [AGENTS.md → Probar](AGENTS.md#probar) sobre lo que tocaste.
+4. En la PR contá qué cambia, cómo se prueba y qué no probaste.
+5. A `main` sólo se entra por PR. Las revisa y las mergea Lucas; si subís algo después de su visto bueno, lo vuelve a mirar.
+
+Al mandar una PR aceptás que tu aporte se publique bajo la [AGPL-3.0](LICENSE).
+
+## La regla de oro: verde ≠ funciona
+
+Casi todos los problemas graves que tuvo Daimon estaban detrás de un «OK» que mentía: una compilación que no llevaba el
+cambio, pruebas que pasaban por un proceso que había quedado abierto, un error tragado. Por eso:
+
+- **Comprobá el resultado, no el comando.** Si compilaste, mirá que el archivo sea nuevo. Si es la interfaz, usala.
+- **Rompé el código a propósito** y mirá fallar tu prueba. Una prueba que nunca falló no cuida nada.
+- **Recorré todo, no ejemplos.** `test_every_http_route_requires_the_key` revisa todas las rutas: la que agregues también.
+- **Que lo correcto sea obligatorio.** Un ayudante que hay que acordarse de usar, alguien no lo usa.
+- **Un solo dueño de cada verdad.** Toda copia termina distinta.
+- **Nada de `except: pass` ni `.catch(() => undefined)`.** Si puede fallar, se registra.
+
+## Lo que no entra
+
+- Archivos `.bak` o código comentado «por las dudas».
+- Un permiso o una dependencia que nada usa.
+- Código copiado de otro proyecto sin su licencia en [NOTICE.md](NOTICE.md).
+- Claves, datos de personas o capturas con información real, ni siquiera en las pruebas.

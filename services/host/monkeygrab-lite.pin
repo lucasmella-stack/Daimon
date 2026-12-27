@@ -1,0 +1,5 @@
+# Checkout de localOllamaRAG (rama rag-lite, GPUs de 4 GB o sin GPU) contra el
+# que se probó este Daimon en el perfil lite. Mismo contrato que monkeygrab.pin.
+repo=https://github.com/iDiagoValeta/localOllamaRAG
+branch=rag-lite
+commit=1ceae8b96cfa71d0b67e91b1b80a702146e415b0

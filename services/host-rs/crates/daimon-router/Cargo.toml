@@ -1,0 +1,11 @@
+[package]
+name = "daimon-router"
+version = "0.1.0"
+edition = "2024"
+description = "Binary-trie router for Daimon spores: deterministic A/B routing, defers to the model only when ambiguous."
+
+[dependencies]
+daimon-spore-core = { path = "../daimon-spore-core" }
+daimon-cortex = { path = "../daimon-cortex" }
+serde = { workspace = true }
+thiserror = { workspace = true }

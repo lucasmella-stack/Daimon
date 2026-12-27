@@ -1,0 +1,16 @@
+[package]
+name = "daimon-tools"
+version = "0.1.0"
+edition = "2024"
+description = "Herramientas deterministas del chat (reloj y calculadora): disparan por el contenido del mensaje y le dan al modelo el dato ya resuelto."
+
+[dependencies]
+fancy-regex = "0.20.2"
+jiff = "0.2"
+num-bigint = "0.4"
+num-integer = "0.1"
+num-rational = "0.4"
+num-traits = "0.2"
+regex = "1"
+serde = { workspace = true }
+serde_json = { workspace = true }

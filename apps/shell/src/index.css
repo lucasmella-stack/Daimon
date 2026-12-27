@@ -1,0 +1,1361 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/JetBrainsMono-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/JetBrainsMono-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/Manrope-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/Manrope-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/SpaceGrotesk-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/SpaceGrotesk-700.woff2") format("woff2");
+}
+
+/* Open Sauce (OFL), la tipografía de Auro: la usa sólo su skin. */
+@font-face {
+  font-family: "Open Sauce One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/OpenSauceOne-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Open Sauce One";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/OpenSauceOne-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Open Sauce Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/OpenSauceSans-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Open Sauce Sans";
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url("/fonts/OpenSauceSans-900.woff2") format("woff2");
+}
+
+/* Enable `dark:` utilities driven by the root data-theme (the shell switches
+   themes via [data-theme], not the OS preference). Every Monokai Pro filter is
+   dark except monokai-light, so match the prefix instead of listing them. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, [data-theme="auro-dark"], [data-theme="auro-dark"] *, [data-theme^="monokai"]:not([data-theme="monokai-light"]), [data-theme^="monokai"]:not([data-theme="monokai-light"]) *));
+
+/* DAIMON design tokens — one visual language, two skins. The utilities
+   (bg-surface, text-ink, border-edge...) read these vars, and the vars switch
+   with [data-theme] on the root: light = the airy Cursor-like look, dark = the
+   original daimon glass. */
+@theme {
+  /* Escala de texto única (25/9/2026): convivían 8, 9, 10, 11 y 12 px a mano
+     y la barra se leía chica y despareja. Cuatro pasos y ningún tamaño suelto
+     en los componentes (ver docs/guides/ui-standard.md, Tipografía). */
+  --text-2xs: 0.6875rem; /* 11px: chips, contadores, rótulos en mayúscula */
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.8125rem; /* 13px: listas, barra lateral, controles */
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.875rem; /* 14px: texto de lectura */
+  --text-sm--line-height: 1.375rem;
+  --color-surface: #f6f6f7;
+  --color-surface-raised: #ffffff;
+  --color-field: rgb(0 0 0 / 0.04);
+  --color-ink: #1d1d20;
+  --color-ink-soft: #3f3f46;
+  --color-ink-muted: #74747e;
+  --color-ink-faint: #a2a2ab;
+  --color-edge: rgb(0 0 0 / 0.08);
+  /* Costuras estructurales (sidebar, paneles): más presentes que --color-edge. */
+  --color-divider: rgb(0 0 0 / 0.16);
+  /* La palabra daimon: azul neon solido sobre claro, suavizado sobre oscuro. */
+  --color-brand: #2b32f0;
+  /* Composer (input de chat): gris pastel que lo despega del fondo sin gritar.
+     Claro en light, tirando a oscuro en night (ver bloque [data-theme="dark"]). */
+  --color-composer: #e9e9ee;
+  --color-composer-border: rgb(0 0 0 / 0.10);
+  /* Acento: el color de la interfaz que se elige en Ajustes → Apariencia (`uiHue`).
+     `--accent-hue` lo escribe useShellAppearance, ya pasado a tono OKLCH. */
+  --color-accent: oklch(0.55 0.17 var(--accent-hue, 268));
+
+  --font-display: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-body: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --color-crt-screen: #211f1d;
+  --color-crt-screen-deep: #141210;
+  --color-crt-eye: #f6b8d0;
+  --color-crt-eye-hi: #fdeaf2;
+  --color-crt-eye-glow: #ff8fbf;
+  --color-crt-matte: #c7c5c0;
+}
+
+:root[data-theme="dark"] {
+  --color-surface: #1a1917;
+  --color-surface-raised: #21201d;
+  --color-field: #141311;
+  --color-ink: #e8e4dc;
+  --color-ink-soft: #d2cec6;
+  --color-ink-muted: #a9a69d;
+  --color-ink-faint: #999791;
+  --color-edge: rgb(255 255 255 / 0.1);
+  --color-divider: rgb(255 255 255 / 0.18);
+  --color-brand: #f6b8d0;
+  --color-composer: #262421;
+  --color-composer-border: rgb(255 255 255 / 0.14);
+  color-scheme: dark;
+}
+
+/* El fondo de los menús emergentes (Lucas, 8/11: abierto sobre la barra «no se distinguía»: era el
+   mismo color que la barra). En los temas oscuros, un tono más claro, como la tecla elegida. */
+:root {
+  --color-popover: var(--color-surface-raised);
+}
+:root[data-theme="dark"],
+:root[data-theme="auro-dark"],
+:root[data-theme^="monokai"]:not([data-theme="monokai-light"]) {
+  --color-popover: color-mix(in oklab, var(--color-surface-raised), white 8%);
+}
+
+/* El color de los ojos que eligió la persona, listo para usar sobre la interfaz (Lucas, 15/12: «el
+   verde de los títulos y lo blanco de los botones de enviar y parar, del color de los ojos»). En los
+   temas claros el tono pastel no se lee sobre blanco: se oscurece sin cambiar de color. */
+:root {
+  --color-eye-accent: var(--color-crt-eye-glow);
+  /* Lo que va encima de un botón lleno de ese color: oscuro sobre el pastel. */
+  --color-eye-accent-ink: #141414;
+}
+:root[data-theme="light"],
+:root[data-theme="auro"],
+:root[data-theme="monokai-light"] {
+  --color-eye-accent: color-mix(in oklab, var(--color-crt-eye-glow), black 45%);
+  --color-eye-accent-ink: #ffffff;
+}
+
+/* El nombre de cada repositorio en la lista de Código (Lucas, 8/11: «otro color, más sólido, que
+   se distinga del título de la sesión»): el color de los ojos. */
+:root {
+  --color-repo-title: var(--color-eye-accent);
+}
+
+/* Enviar y Detener: la tecla llena, en el color de los ojos. */
+.eye-key {
+  background-color: var(--color-eye-accent);
+  color: var(--color-eye-accent-ink);
+}
+
+/* Los filtros Monokai tienen su paleta propia y no se tiñen; sólo el acento
+   sigue al color de la interfaz, con la luminosidad de un tema oscuro. */
+:root[data-theme^="monokai"]:not([data-theme="monokai-light"]) {
+  --color-accent: oklch(0.74 0.14 var(--accent-hue, 268));
+}
+
+/* Monokai Pro · Filtro por defecto. */
+:root[data-theme="monokai"] {
+  --color-surface: #2d2a2e;
+  --color-surface-raised: #403e41;
+  --color-field: #221f22;
+  --color-ink: #fcfcfa;
+  --color-ink-soft: #e3e1dd;
+  --color-ink-muted: #bebdbe;
+  --color-ink-faint: #adacad;
+  --color-edge: rgb(252 252 250 / 0.1);
+  --color-divider: rgb(252 252 250 / 0.18);
+  --color-brand: #ff6188;
+  --color-composer: #403e41;
+  --color-composer-border: rgb(252 252 250 / 0.14);
+  color-scheme: dark;
+}
+
+/* Monokai Pro · Classic: el Monokai original. */
+:root[data-theme="monokai-classic"] {
+  --color-surface: #272822;
+  --color-surface-raised: #3e3d32;
+  --color-field: #1d1e19;
+  --color-ink: #fdfff1;
+  --color-ink-soft: #e6e6df;
+  --color-ink-muted: #babbb4;
+  --color-ink-faint: #a7a9a3;
+  --color-edge: rgb(253 255 241 / 0.1);
+  --color-divider: rgb(253 255 241 / 0.18);
+  --color-brand: #ff6e9f;
+  --color-composer: #3e3d32;
+  --color-composer-border: rgb(253 255 241 / 0.14);
+  color-scheme: dark;
+}
+
+/* Monokai Pro · Machine: gris azulado. */
+:root[data-theme="monokai-machine"] {
+  --color-surface: #273136;
+  --color-surface-raised: #3a4449;
+  --color-field: #1d2528;
+  --color-ink: #f2fffc;
+  --color-ink-soft: #dfe7e5;
+  --color-ink-muted: #bdc4c4;
+  --color-ink-faint: #abb1b2;
+  --color-edge: rgb(242 255 252 / 0.1);
+  --color-divider: rgb(242 255 252 / 0.18);
+  --color-brand: #ff6d7e;
+  --color-composer: #3a4449;
+  --color-composer-border: rgb(242 255 252 / 0.14);
+  color-scheme: dark;
+}
+
+/* Monokai Pro · Octagon: azul noche. */
+:root[data-theme="monokai-octagon"] {
+  --color-surface: #282a3a;
+  --color-surface-raised: #3a3d4b;
+  --color-field: #1e1f2b;
+  --color-ink: #eaf2f1;
+  --color-ink-soft: #d5dbda;
+  --color-ink-muted: #b9bcc0;
+  --color-ink-faint: #a8aab0;
+  --color-edge: rgb(234 242 241 / 0.1);
+  --color-divider: rgb(234 242 241 / 0.18);
+  --color-brand: #ff657a;
+  --color-composer: #3a3d4b;
+  --color-composer-border: rgb(234 242 241 / 0.14);
+  color-scheme: dark;
+}
+
+/* Monokai Pro · Ristretto: marrón café. */
+:root[data-theme="monokai-ristretto"] {
+  --color-surface: #2c2525;
+  --color-surface-raised: #403838;
+  --color-field: #211c1c;
+  --color-ink: #fff1f3;
+  --color-ink-soft: #e6dcdd;
+  --color-ink-muted: #bcb5b6;
+  --color-ink-faint: #aaa4a5;
+  --color-edge: rgb(255 241 243 / 0.1);
+  --color-divider: rgb(255 241 243 / 0.18);
+  --color-brand: #fd6883;
+  --color-composer: #403838;
+  --color-composer-border: rgb(255 241 243 / 0.14);
+  color-scheme: dark;
+}
+
+/* Monokai Pro · Spectrum: gris neutro. */
+:root[data-theme="monokai-spectrum"] {
+  --color-surface: #222222;
+  --color-surface-raised: #363537;
+  --color-field: #191919;
+  --color-ink: #f7f1ff;
+  --color-ink-soft: #dedbe3;
+  --color-ink-muted: #b2b0b4;
+  --color-ink-faint: #a19fa3;
+  --color-edge: rgb(247 241 255 / 0.1);
+  --color-divider: rgb(247 241 255 / 0.18);
+  --color-brand: #fc618d;
+  --color-composer: #363537;
+  --color-composer-border: rgb(247 241 255 / 0.14);
+  color-scheme: dark;
+}
+
+/* Monokai Pro · Light: el único filtro claro; bordes derivados del negro como el tema light. */
+:root[data-theme="monokai-light"] {
+  color-scheme: light;
+  --color-surface: #faf4f2;
+  --color-surface-raised: #ffffff;
+  --color-field: #efe7e4;
+  --color-ink: #29242a;
+  --color-ink-soft: #403c41;
+  --color-ink-muted: #5b585c;
+  --color-ink-faint: #6a666a;
+  --color-edge: rgb(0 0 0 / 0.12);
+  --color-divider: rgb(0 0 0 / 0.22);
+  --color-brand: #e14775;
+  --color-composer: #f3edeb;
+  --color-composer-border: rgb(0 0 0 / 0.18);
+}
+
+/* Auro (aurobot.ai), el skin de la empresa: sus colores tal cual los usa su
+   web (medidos el 27/9/2026) — verde bosque #163300 para el texto y lo sólido,
+   lima #9fe870 para lo elegido, menta #eefae6 de fondo— y sin tinte de los
+   ojos: es una marca, no un tono que se elige. */
+:root[data-theme="auro"] {
+  color-scheme: light;
+  --color-surface: #eefae6;
+  --color-surface-raised: #ffffff;
+  --color-field: rgb(22 51 0 / 0.06);
+  --color-ink: #163300;
+  --color-ink-soft: #2b4a14;
+  --color-ink-muted: #55654b;
+  --color-ink-faint: #656f5f;
+  --color-edge: rgb(22 51 0 / 0.12);
+  --color-divider: rgb(22 51 0 / 0.2);
+  --color-brand: #163300;
+  --color-accent: #163300;
+  --color-composer: #ffffff;
+  --color-composer-border: rgb(22 51 0 / 0.16);
+  --color-auro-lime: #9fe870;
+}
+/* Su tipografía: Open Sauce One para leer, Open Sauce Sans para títulos. Con
+   `[data-font]` le gana a la fuente elegida en Ajustes: el skin la trae. */
+:root[data-theme="auro"][data-font],
+:root[data-theme="auro-dark"][data-font] {
+  --font-body: "Open Sauce One", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Open Sauce Sans", "Open Sauce One", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+/* Lo elegido, como el "Inicio" de su web: lima con texto bosque. */
+:root[data-theme="auro"] .keycap:not([data-stop-button]),
+:root[data-theme="auro-dark"] .keycap:not([data-stop-button]) {
+  border-color: rgb(22 51 0 / 0.14);
+  background-color: var(--color-auro-lime);
+  color: #163300;
+}
+/* El botón de enviar: bosque con la flecha en lima, como su "Chatea con Auro". */
+:root[data-theme="auro"] [data-send-button],
+:root[data-theme="auro"] [data-stop-button] {
+  /* En Auro, Enviar y Detener van con el verde de Auro y no con el color de los ojos (Lucas, 15/12). */
+  background-color: #163300;
+  color: var(--color-auro-lime);
+}
+
+/* Auro oscuro: negro, y el lima de la marca sólo para lo elegido —los botones,
+   la sección activa, los interruptores encendidos y enviar—. Antes el fondo era
+   el bosque de su marca; Lucas lo quiso negro (28/9): el verde acentúa, no tiñe.
+   La fuente sigue siendo la de Auro. El botón de la luna alterna con el claro. */
+:root[data-theme="auro-dark"] {
+  color-scheme: dark;
+  --color-surface: #0d0d0d;
+  --color-surface-raised: #171717;
+  --color-field: rgb(255 255 255 / 0.05);
+  --color-ink: #f2f4ef;
+  --color-ink-soft: #d7dad3;
+  --color-ink-muted: #a1a49d;
+  --color-ink-faint: #929590;
+  --color-edge: rgb(255 255 255 / 0.1);
+  --color-divider: rgb(255 255 255 / 0.18);
+  --color-brand: #9fe870;
+  --color-accent: #9fe870;
+  --color-composer: #171717;
+  --color-composer-border: rgb(255 255 255 / 0.14);
+  --color-auro-lime: #9fe870;
+}
+/* Sobre el lima de lo elegido la tinta vuelve a ser bosque: los textos, los
+   íconos y un interruptor adentro de una baldosa elegida se leen igual que en
+   el claro. */
+:root[data-theme="auro-dark"] .keycap:not([data-stop-button]) {
+  --color-ink: #163300;
+  --color-ink-soft: #2b4a14;
+  --color-ink-muted: #3f5a2c;
+  --color-ink-faint: #56704a;
+  --color-edge: rgb(22 51 0 / 0.16);
+  --color-divider: rgb(22 51 0 / 0.26);
+  --color-field: rgb(22 51 0 / 0.1);
+  --color-accent: #163300;
+  --color-surface: #eefae6;
+}
+/* Enviar: lima con la flecha bosque, el negativo del claro. */
+:root[data-theme="auro-dark"] [role="radio"][aria-checked="true"] {
+  /* La pieza elegida es verde claro: el texto claro del tema no se leía encima. */
+  color: #163300;
+}
+:root[data-theme="auro-dark"] [data-send-button],
+:root[data-theme="auro-dark"] [data-stop-button] {
+  background-color: var(--color-auro-lime);
+  color: #163300;
+}
+
+:root[data-theme="dark"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 3px);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  /* Misma luminosidad que #c7c5c0, #d6d3cc, #bcbab3 y #dbd8d1, teñida. */
+  --color-surface: oklch(0.8236 0.02 var(--accent-hue, 268));
+  --color-surface-raised: oklch(0.8673 0.018 var(--accent-hue, 268));
+  --color-field: oklch(0.7885 0.022 var(--accent-hue, 268));
+  --color-ink: #1a191c;
+  --color-ink-soft: #333236;
+  --color-ink-muted: #3d3c38;
+  --color-ink-faint: #4a4844;
+  --color-edge: rgb(0 0 0 / 0.12);
+  --color-divider: rgb(0 0 0 / 0.22);
+  /* La palabra daimon y sus detalles toman el color de la interfaz. */
+  --color-brand: oklch(0.5 0.17 var(--accent-hue, 268));
+  --color-composer: oklch(0.8826 0.016 var(--accent-hue, 268));
+  --color-composer-border: rgb(0 0 0 / 0.18);
+}
+
+:root[data-theme="light"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.028) 0 1px, transparent 1px 3px);
+}
+
+:root {
+  color-scheme: dark;
+  font-family: var(--font-body);
+  --ed-bg: var(--color-field);
+  --ed-card: var(--color-surface-raised);
+  --ed-text: var(--color-ink);
+  --ed-muted: var(--color-ink-muted);
+  --ed-border: var(--color-edge);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+.cm-editor .cm-scroller {
+  font-family: var(--font-mono);
+}
+
+/* Fuente de la interfaz (Ajustes → Tema → Fuente), colgada de data-font en el
+   root. Sólo cambia cuerpo y títulos: --font-mono (código, .cm-editor) queda
+   siempre monospace, así que con una sans en la UI el código sigue en JetBrains. */
+:root[data-font="daimon"] {
+  /* Leer en sans y un punto más grande; títulos y datos (font-mono) siguen en JetBrains. */
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.375rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5rem;
+}
+:root[data-font="manrope"] {
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+:root[data-font="space-grotesk"] {
+  --font-body: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+:root[data-font="system-mono"] {
+  --font-body: ui-monospace, "DejaVu Sans Mono", "Ubuntu Mono", "SFMono-Regular", Menlo, monospace;
+  --font-display: ui-monospace, "DejaVu Sans Mono", "Ubuntu Mono", "SFMono-Regular", Menlo, monospace;
+}
+:root[data-font="system"] {
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+
+/* Editor (code) surface — dual theme, scoped so the rest of the shell keeps
+   its dark glass. 'light' mirrors the Cursor-like reference; 'dark' stays in
+   the daimon language. Switched by data attribute (manual or night schedule). */
+/* Blanco y negro (Color de la interfaz sin elegir): los grises originales, sin
+   tinte, y el acento en tinta. `useShellAppearance` pone data-ui-tint="none". */
+:root[data-theme="light"][data-ui-tint="none"] {
+  --color-surface: #c7c5c0;
+  --color-surface-raised: #d6d3cc;
+  --color-field: #bcbab3;
+  --color-composer: #dbd8d1;
+  --color-brand: var(--color-ink);
+  --color-accent: var(--color-ink);
+}
+:root[data-ui-tint="none"] [data-editor-theme="light"],
+:root[data-ui-tint="none"][data-editor-theme="light"] {
+  --ed-bg: #f6f6f7;
+  --ed-card: #ffffff;
+}
+
+/* El fondo de la conversación de Código: un escalón arriba del fondo del tema, no más
+   oscuro. Casi negro contra texto casi blanco daba 15:1 y cansaba (Lucas, 1/11); ahora
+   queda casi igual a la barra lateral. El texto de lectura se atenúa hacia el fondo y no a un gris
+   fijo, así conserva el tono de cada tema: unos 11:1, sobrado para lectura (AAA pide 7:1).
+   Va acá y no en :root porque var(--ed-bg) se resuelve donde se define la variable, y el
+   tema del editor vive en este atributo. Los temas claros redefinen el fondo. */
+[data-editor-theme] {
+  --ed-chat-bg: color-mix(in oklab, var(--ed-card) 70%, var(--ed-bg));
+  /* La burbuja del pedido: sin borde, un tono hacia la tinta (más clara en oscuro, apenas
+     más oscura en claro) para que se separe del fondo del chat sólo por su color. */
+  --ed-bubble: color-mix(in oklab, var(--ed-card) 90%, var(--color-ink));
+  --ed-read: color-mix(in oklab, var(--ed-text) 88%, var(--ed-chat-bg));
+}
+
+[data-editor-theme="light"] {
+  /* Misma luminosidad que #f6f6f7 y #ffffff, con el tinte de la interfaz. */
+  --ed-bg: oklch(0.9734 0.012 var(--accent-hue, 268));
+  --ed-card: oklch(0.995 0.004 var(--accent-hue, 268));
+  --ed-text: #1d1d20;
+  --ed-muted: #8a8a93;
+  --ed-border: rgb(0 0 0 / 0.08);
+  --ed-chat-bg: color-mix(in oklab, var(--ed-bg) 95%, black);
+  color-scheme: light;
+}
+[data-editor-theme="monokai"] {
+  --ed-bg: #2d2a2e;
+  --ed-card: #403e41;
+  --ed-text: #fcfcfa;
+  --ed-muted: #939293;
+  --ed-border: rgb(252 252 250 / 0.08);
+  color-scheme: dark;
+}
+[data-editor-theme="monokai-classic"] {
+  --ed-bg: #272822;
+  --ed-card: #3e3d32;
+  --ed-text: #fdfff1;
+  --ed-muted: #919288;
+  --ed-border: rgb(253 255 241 / 0.08);
+  color-scheme: dark;
+}
+[data-editor-theme="monokai-machine"] {
+  --ed-bg: #273136;
+  --ed-card: #3a4449;
+  --ed-text: #f2fffc;
+  --ed-muted: #8b9798;
+  --ed-border: rgb(242 255 252 / 0.08);
+  color-scheme: dark;
+}
+[data-editor-theme="monokai-octagon"] {
+  --ed-bg: #282a3a;
+  --ed-card: #3a3d4b;
+  --ed-text: #eaf2f1;
+  --ed-muted: #888d94;
+  --ed-border: rgb(234 242 241 / 0.08);
+  color-scheme: dark;
+}
+[data-editor-theme="monokai-ristretto"] {
+  --ed-bg: #2c2525;
+  --ed-card: #403838;
+  --ed-text: #fff1f3;
+  --ed-muted: #948a8b;
+  --ed-border: rgb(255 241 243 / 0.08);
+  color-scheme: dark;
+}
+[data-editor-theme="monokai-spectrum"] {
+  --ed-bg: #222222;
+  --ed-card: #363537;
+  --ed-text: #f7f1ff;
+  --ed-muted: #8b888f;
+  --ed-border: rgb(247 241 255 / 0.08);
+  color-scheme: dark;
+}
+[data-editor-theme="monokai-light"] {
+  --ed-bg: #faf4f2;
+  --ed-card: #ffffff;
+  --ed-text: #29242a;
+  --ed-muted: #7e7a7f;
+  --ed-border: rgb(0 0 0 / 0.08);
+  --ed-chat-bg: color-mix(in oklab, var(--ed-bg) 95%, black);
+  color-scheme: light;
+}
+[data-editor-theme="auro-dark"] {
+  --ed-bg: #0d0d0d;
+  --ed-card: #171717;
+  --ed-text: #f2f4ef;
+  --ed-muted: #9b9e97;
+  --ed-border: rgb(255 255 255 / 0.08);
+  color-scheme: dark;
+}
+[data-editor-theme="auro"] {
+  --ed-bg: #f6fcf2;
+  --ed-card: #ffffff;
+  --ed-text: #163300;
+  --ed-muted: #5a6b50;
+  --ed-border: rgb(22 51 0 / 0.1);
+  --ed-chat-bg: color-mix(in oklab, var(--ed-bg) 95%, black);
+  color-scheme: light;
+}
+/* xterm.js mide el ancho de letra sin contar el espaciado heredado del cuerpo, y con él
+   cada línea se pasaba 5 px y perdía la última letra contra el borde. */
+[data-terminal-screen] .xterm {
+  letter-spacing: 0;
+}
+
+/* xterm.js trae su fondo negro: el de la terminal es el del panel, igual al chat. */
+[data-terminal-screen] .xterm-viewport,
+[data-terminal-screen] .xterm-screen {
+  background-color: transparent !important;
+}
+
+/* Los mismos grises cálidos de la barra lateral: con la paleta azulada de antes, Código
+   peleaba con el resto de la ventana (Lucas, 1/11). */
+[data-editor-theme="dark"] {
+  --ed-bg: #151514;
+  --ed-card: #1c1c1b;
+  --ed-text: #f1f1ed;
+  --ed-muted: #a8a8a2;
+  --ed-border: rgb(255 255 255 / 0.07);
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  overflow-x: hidden;
+}
+
+/* Movil (WebView Capacitor / PWA): la app declara la status bar translucida, asi que el
+   contenido corre por debajo de la barra de estado y de la barra de gestos y se ve
+   CORTADO. Con viewport-fit=cover, env(safe-area-inset-*) ya reporta esos margenes; se
+   los damos al root. box-sizing:border-box (preflight) los mete DENTRO del height:100%,
+   asi que el layout no desborda, y el fondo del body sigue full-bleed por detras. */
+#root {
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+}
+
+html:has(.screen-overlay),
+html:has(.screen-overlay) body,
+html:has(.screen-overlay) #root {
+  background: transparent;
+  overflow: hidden;
+}
+
+/* La pantallita vive en su propia ventana Tauri diminuta: ahi no hay notch que esquivar. */
+html:has(.screen-overlay) #root {
+  padding: 0;
+}
+
+/* El nombre del acompañante va en el color de los ojos del personaje. En los temas
+   claros ese tono pastel no se lee sobre blanco: se oscurece sin cambiar de color. */
+.companion-name {
+  color: var(--color-crt-eye-glow);
+}
+:root[data-theme="light"] .companion-name,
+:root[data-theme="auro"] .companion-name,
+:root[data-theme="monokai-light"] .companion-name {
+  color: color-mix(in oklab, var(--color-crt-eye-glow), black 50%);
+}
+
+/* Los avisos y estados están pintados con tonos pastel, pensados para fondo oscuro: en los temas claros
+   no se leían (el aviso ámbar de Proyectos, los errores en rosa). Ahí van en el tono 800 del mismo color.
+   El Editor puede tener otro tema que la app: manda el suyo. */
+:root:is([data-theme="light"], [data-theme="auro"], [data-theme="monokai-light"]),
+[data-editor-theme]:is([data-editor-theme="light"], [data-editor-theme="auro"], [data-editor-theme="monokai-light"]) {
+  & :is(.text-amber-100, .text-amber-200, .text-amber-200\/90, .text-amber-300, .text-amber-300\/80, .text-amber-400):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+    color: var(--color-amber-800);
+  }
+  & :is(.text-emerald-200, .text-emerald-200\/80, .text-emerald-300, .text-emerald-400, .text-emerald-400\/80):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+    color: var(--color-emerald-800);
+  }
+  & :is(.text-indigo-200, .text-indigo-300, .text-indigo-400):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+    color: var(--color-indigo-800);
+  }
+  & :is(.text-orange-300):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+    color: var(--color-orange-800);
+  }
+  & :is(.text-red-200, .text-red-300, .text-red-400):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+    color: var(--color-red-800);
+  }
+  & :is(.text-rose-100, .text-rose-200, .text-rose-200\/50, .text-rose-300, .text-rose-400):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+    color: var(--color-rose-800);
+  }
+  & :is(.text-sky-200, .text-sky-300, .text-sky-300\/80, .text-sky-400):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+    color: var(--color-sky-800);
+  }
+  & :is(.text-violet-200\/80, .text-violet-300, .text-violet-400):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+    color: var(--color-violet-800);
+  }
+}
+
+/* Con varias sesiones lado a lado, la columna en la que se está escribiendo lleva su contorno en el
+   color de los ojos del Daimon. Va encima del contenido (los fondos de adentro tapaban un borde
+   propio) y no ataja el mouse. En los temas claros el tono pastel se oscurece, como el nombre. */
+[data-session-column][data-focused]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  border: 1px solid var(--color-crt-eye-glow);
+  /* Luz leve hacia adentro (Lucas, 18/12): afuera la cortaría la fila, que se desplaza de costado. */
+  box-shadow: inset 0 0 28px -12px color-mix(in oklab, var(--color-crt-eye-glow) 70%, transparent);
+}
+/* Las demás quedan un paso atrás, apenas más chicas y tenues, y así la activa parece acercarse: sin
+   agrandar la activa, que con la escala pierde nitidez el texto que se está leyendo en WebKitGTK. */
+[data-session-column] {
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+[data-session-column][data-behind] {
+  transform: scale(0.985);
+  opacity: 0.78;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-session-column] {
+    transition: none;
+  }
+  [data-session-column][data-behind] {
+    transform: none;
+  }
+}
+:root[data-theme="light"] [data-session-column][data-focused]::after,
+:root[data-theme="auro"] [data-session-column][data-focused]::after,
+:root[data-theme="monokai-light"] [data-session-column][data-focused]::after {
+  border-color: color-mix(in oklab, var(--color-crt-eye-glow), black 35%);
+  box-shadow: inset 0 0 24px -14px color-mix(in oklab, var(--color-crt-eye-glow), black 35%);
+}
+
+/* Lo importante de una respuesta del Editor, resaltado con el color de los ojos (Lucas, 18/12); sigue al
+   texto si corta renglón. */
+.ed-resaltado {
+  /* Fondo parejo y bajo, no una franja: la de la mitad de abajo cortaba las letras al medio
+     y cansaba la vista. Que marque sin gritar. */
+  background-color: color-mix(in oklab, var(--color-crt-eye-glow) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-crt-eye-glow) 10%, transparent);
+  padding: 0.05em 0.3em;
+  margin: 0 -0.1em;
+  border-radius: 0.35em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+:root[data-theme="light"] .ed-resaltado,
+:root[data-theme="auro"] .ed-resaltado,
+:root[data-theme="monokai-light"] .ed-resaltado {
+  background-color: color-mix(in oklab, color-mix(in oklab, var(--color-crt-eye-glow), black 10%) 20%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-crt-eye-glow) 16%, transparent);
+}
+
+/* El código en línea (`precios.py`): en los temas claros, la pastilla blanca de la tarjeta. En los oscuros la tarjeta
+   es casi el fondo del chat y no se veía (Lucas, 20/12): ahí va una pastilla del color del texto, traslúcida, que se
+   nota sobre cualquier fondo oscuro. */
+/* Dentro de un bloque ``` el fondo es el del bloque. */
+.ed-code:not(pre code) {
+  background-color: color-mix(in oklab, var(--ed-text) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ed-text) 10%, transparent);
+}
+
+:root[data-theme="light"] .ed-code:not(pre code),
+:root[data-theme="auro"] .ed-code:not(pre code),
+:root[data-theme="monokai-light"] .ed-code:not(pre code) {
+  background-color: var(--ed-card);
+  box-shadow: none;
+}
+
+/* Los ojitos de "pensando" (ThinkingIndicator): dos píldoras del color de los ojos que
+   parpadean, se vuelven círculos, rombos y una raya, mientras el par gira. Sólo transform y
+   border-radius sobre dos cajitas de 4 px: nada que repinte el resto del chat. */
+.thinking-eyes {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  animation: thinking-eyes-spin 2.4s ease-in-out infinite;
+}
+.thinking-eye {
+  position: absolute;
+  left: 6px;
+  top: 3.5px;
+  width: 4px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--color-crt-eye-glow);
+  animation: thinking-eye 2.4s ease-in-out infinite;
+}
+:root[data-theme="light"] .thinking-eye,
+:root[data-theme="auro"] .thinking-eye,
+:root[data-theme="monokai-light"] .thinking-eye {
+  background: color-mix(in oklab, var(--color-crt-eye-glow), black 38%);
+}
+@keyframes thinking-eyes-spin {
+  0%, 25% { transform: rotate(0deg); }
+  50% { transform: rotate(90deg); }
+  75%, 100% { transform: rotate(180deg); }
+}
+@keyframes thinking-eye {
+  0% { transform: translateX(calc(var(--side) * 3px)) scale(1, 1); border-radius: 2px; }
+  10% { transform: translateX(calc(var(--side) * 3px)) scale(1, 0.2); }
+  20% { transform: translateX(calc(var(--side) * 3px)) scale(1, 1); border-radius: 2px; }
+  38% { transform: translateX(calc(var(--side) * 3.5px)) scale(1, 0.45); border-radius: 50%; }
+  56% { transform: translateX(calc(var(--side) * 4px)) rotate(45deg) scale(0.9, 0.42); border-radius: 1px; }
+  74% { transform: translateX(calc(var(--side) * 1.5px)) rotate(90deg) scale(1, 0.75); border-radius: 2px; }
+  90%, 100% { transform: translateX(calc(var(--side) * 3px)) rotate(180deg) scale(1, 1); border-radius: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking-eyes, .thinking-eye { animation: none; }
+  .thinking-eye { transform: translateX(calc(var(--side) * 3px)); }
+}
+
+/* El globo de diálogo (DialogBubble): los puntitos mientras piensa y el ▼ que
+   titila cuando hay otra página. Sólo opacidad y transform. */
+.dialog-dot {
+  animation: dialog-dot 1s ease-in-out infinite;
+}
+@keyframes dialog-dot {
+  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+/* «Trabajando» (WorkingIcon): los nueve puntos se encienden de a uno, subiendo columna por columna; el resto
+   del tiempo quedan a media luz. Los porcentajes son `WORKING_ICON_MOTION` (rise 6 %, fade 30 %, rest
+   0,28): un porcentaje de keyframe no acepta variables. */
+.working-step {
+  animation-name: working-step;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: backwards;
+  opacity: 0.28;
+}
+@keyframes working-step {
+  0% { opacity: 0.28; }
+  6% { opacity: 1; }
+  30% { opacity: 0.28; }
+  100% { opacity: 0.28; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working-step { animation: none; opacity: 1; }
+}
+.dialog-more {
+  animation: dialog-more 0.9s steps(2, jump-none) infinite;
+}
+@keyframes dialog-more {
+  from { opacity: 1; }
+  to { opacity: 0.2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog-dot, .dialog-more { animation: none; }
+}
+
+/* El tecladito de la pantallita: un bloque sólido del tema. Las líneas entre teclas son
+   el fondo del bloque asomando por el `gap-px` (divisoria sobre la superficie, así queda
+   opaco: la ventana es transparente y cualquier alfa se ve escalonado). */
+.screen-keypad {
+  background:
+    linear-gradient(var(--color-divider), var(--color-divider)),
+    var(--color-surface-raised);
+  animation: screen-keypad-in 140ms ease-out both;
+}
+.screen-keypad[data-side="right"] { transform-origin: left center; }
+.screen-keypad[data-side="left"] { transform-origin: right center; }
+@keyframes screen-keypad-in {
+  from { opacity: 0; scale: 0.94; }
+}
+.screen-key:not([aria-pressed="true"]) {
+  background-color: var(--color-surface-raised);
+}
+.screen-key:not([aria-pressed="true"]):hover {
+  background-color: color-mix(in oklab, var(--color-surface-raised), var(--color-ink) 7%);
+}
+.screen-key:not([aria-pressed="true"]):active {
+  background-color: color-mix(in oklab, var(--color-surface-raised), var(--color-ink) 13%);
+}
+/* En Auro lo elegido es lima con texto bosque, como la `.keycap` del resto de la app. */
+:root[data-theme="auro"] .screen-key[aria-pressed="true"],
+:root[data-theme="auro-dark"] .screen-key[aria-pressed="true"] {
+  background-color: var(--color-auro-lime);
+  color: #163300;
+}
+.screen-key:active .screen-key-cap { translate: 0 1px; }
+.screen-key-cap { display: flex; transition: translate 80ms; }
+@media (prefers-reduced-motion: reduce) {
+  .screen-keypad { animation: none; }
+  .screen-key:active .screen-key-cap { translate: 0 0; }
+}
+
+.btn-send-screen {
+  background: radial-gradient(
+    circle at 35% 30%,
+    hsl(var(--screen-hue, 237), 85%, 72%),
+    hsl(var(--screen-hue, 237), 70%, 55%) 45%,
+    hsl(var(--screen-hue, 237), 62%, 44%)
+  );
+  box-shadow:
+    0 0 14px hsla(var(--screen-hue, 237), 90%, 60%, 0.45),
+    inset 0 1px 2px hsla(var(--screen-hue, 237), 95%, 88%, 0.5);
+}
+
+.btn-voice-screen {
+  background: radial-gradient(
+    circle at 35% 35%,
+    hsl(var(--screen-hue, 255), 70%, 68%),
+    hsl(var(--screen-hue, 237), 62%, 50%)
+  );
+}
+
+/* El ícono oficial del hårband (public/harband-icono.webp, sale de
+   tools/harband-icon/build.py) como máscara de los dos íconos: el color lo pone
+   el fondo de cada uno, así la línea queda blanca en los temas oscuros y oscura
+   en los claros. Con prefijo -webkit- porque WebKitGTK (la app de escritorio)
+   todavía lo necesita. */
+.harband-icon,
+.harband-line-icon {
+  -webkit-mask-image: url('/harband-icono.webp');
+  mask-image: url('/harband-icono.webp');
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.harband-icon {
+  display: block;
+}
+
+.harband-line-icon {
+  display: inline-block;
+  background-color: currentColor;
+}
+
+.harband-icon--solid {
+  background: #ffffff;
+}
+/* On a light skin a white glyph vanishes into the sidebar — paint it dark. */
+:root[data-theme="light"] .harband-icon--solid,
+:root[data-theme="auro"] .harband-icon--solid,
+:root[data-theme="monokai-light"] .harband-icon--solid {
+  background: #1d1d20;
+}
+
+.harband-icon--subtle {
+  background: linear-gradient(135deg, #e4e4e7, #7dd3fc, #a78bfa);
+  filter: drop-shadow(0 0 8px rgba(125, 211, 252, 0.28));
+}
+
+.harband-icon--active {
+  background: linear-gradient(135deg, #ffffff, #67e8f9, #c4b5fd);
+  filter: drop-shadow(0 0 12px rgba(125, 211, 252, 0.5));
+}
+
+.harband-icon--hero {
+  background: linear-gradient(135deg, #ffffff, #a5f3fc, #d8b4fe);
+  filter: drop-shadow(0 0 20px rgba(125, 211, 252, 0.4)) drop-shadow(0 0 28px rgba(168, 85, 247, 0.28));
+}
+
+@keyframes crt-led {
+  0%, 100% { opacity: 0.82; }
+  50% { opacity: 1; }
+}
+
+@keyframes crt-caret {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* Barra indeterminada de la pantallita (estado "pensando"). Las unidades son
+   las del viewBox 0 0 100 100 de CrtEyes: la barra entra y sale del riel. */
+@keyframes crt-load {
+  0% { transform: translateX(-20px); }
+  100% { transform: translateX(54px); }
+}
+
+.crt-load-bar {
+  animation: crt-load 1.25s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.crt-caret {
+  animation: crt-caret 1s step-end infinite;
+}
+
+.crt-led {
+  animation: crt-led 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crt-led,
+  .crt-load-bar,
+  .daimon-circuit-pulse,
+  .daimon-branch-live,
+  .daimon-kernel-halo,
+  .daimon-kernel-breathe {
+    animation: none !important;
+  }
+}
+
+/* Circuitos del cerebro (Kernel/Módulos): pulsos de datos del centro a las
+   puntas y el aliento del núcleo. El período de dashoffset = la suma del
+   patrón (3 + 33) para que el pulso arranque en el centro y fluya afuera. */
+@keyframes daimon-circuit-flow {
+  from { stroke-dashoffset: 36; }
+  to { stroke-dashoffset: 0; }
+}
+
+.daimon-circuit-pulse {
+  stroke-dasharray: 3 33;
+  animation: daimon-circuit-flow 1.5s linear infinite;
+}
+
+@keyframes daimon-kernel-breathe {
+  0%, 100% {
+    box-shadow:
+      0 0 18px 4px rgb(43 50 240 / 0.28),
+      0 0 40px 10px rgb(43 50 240 / 0.10);
+  }
+  50% {
+    box-shadow:
+      0 0 26px 8px rgb(43 50 240 / 0.45),
+      0 0 60px 18px rgb(43 50 240 / 0.18);
+  }
+}
+
+.daimon-kernel-breathe {
+  animation: daimon-kernel-breathe 3.2s ease-in-out infinite;
+}
+
+
+/* Rama del cerebro sirviendo un módulo: late suave para distinguirse de las
+   que sólo están montadas. El pulso de traza no aplica acá — el arte es
+   relleno, no línea. */
+@keyframes daimon-branch-live {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+.daimon-branch-live {
+  animation: daimon-branch-live 2.4s ease-in-out infinite;
+}
+
+/* Halo del chip del kernel: late en verde flúor detrás de la computadorita.
+   Reemplaza al recuadro — el chip flota sobre la placa, no está enmarcado. */
+@keyframes daimon-kernel-halo {
+  0%, 100% {
+    background: radial-gradient(circle, rgb(74 222 128 / 0.16) 0%, transparent 68%);
+    transform: scale(1);
+  }
+  50% {
+    background: radial-gradient(circle, rgb(74 222 128 / 0.26) 0%, transparent 74%);
+    transform: scale(1.08);
+  }
+}
+
+.daimon-kernel-halo {
+  animation: daimon-kernel-halo 3.2s ease-in-out infinite;
+  background: radial-gradient(circle, rgb(74 222 128 / 0.18) 0%, transparent 70%);
+}
+
+/* El chat va centrado y acotado a 768px, que es el ancho cómodo para leer. Pero
+   con el canvas (o el navegador/agente) abierto al lado, ese tope aplicaba a
+   TODO el conjunto: el chat quedaba en su mínimo de 360px, el canvas en 398, y
+   sobraban ~380px negros a cada lado de la ventana. Con un panel al lado, el
+   lienzo es la ventana entera. */
+.daimon-chat-shell:has([data-split]) {
+  max-width: none;
+}
+
+/* BottomSheet (Ajustes): el panel entra deslizando desde el borde inferior.
+   `motion-safe:` en el componente ya lo desactiva con prefers-reduced-motion. */
+@keyframes bottom-sheet-in {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Barras de scroll del tema. Sin esto cada lista con scroll dibujaba la del
+   sistema: gris claro, ancha y con flechas, en mitad de la vista oscura del
+   chat. Fina, sin flechas, riel transparente y el cursor con el color de los
+   bordes del tema (se marca un poco al pasar el mouse). Firefox usa las dos
+   propiedades estándar; Chromium/WebKitGTK, los pseudo-elementos. */
+@layer base {
+  /* Sólo donde no hay ::-webkit-scrollbar (Firefox): en Chrome, con
+     scrollbar-color puesto se ignoran los pseudo-elementos y vuelve la barra
+     estándar, con flechas. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--color-ink-faint) 45%, transparent) transparent;
+    }
+  }
+  ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    /* --color-edge solo (7% en oscuro) casi no se veía. */
+    background-color: color-mix(in srgb, var(--color-ink-faint) 45%, transparent);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--color-ink-faint); }
+  /* La conversación: la misma barra, un poco más gruesa, para verla y agarrarla (Lucas, 3/12). */
+  .scroll-thick::-webkit-scrollbar { width: 12px; }
+  .scroll-thick::-webkit-scrollbar-thumb { border-width: 3px; }
+}
+
+/* Pulsación de TODO botón, para que ninguno quede quieto al pulsarlo. Va en
+   la capa base: un botón con su propia transición o escala (utilidades de
+   Tailwind) la conserva. Es sutil (0.98) porque también la reciben filas a
+   todo el ancho, donde encoger un 6% se ve brusco; los controles compactos
+   usan .press (0.94). */
+@layer base {
+  button, [role="button"] {
+    transition-property: scale, background-color, color, border-color, opacity;
+    transition-duration: 340ms, 150ms, 150ms, 150ms, 150ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  button:active:not(:disabled), [role="button"]:active {
+    scale: 0.98;
+    transition-duration: 110ms, 150ms, 150ms, 150ms, 150ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button, [role="button"], button:active, [role="button"]:active { scale: 1; transition-duration: 0ms; }
+  }
+}
+
+/* La entrada de las filas de un menú (Menu.tsx): suben 8px y aparecen, escalonadas
+   desde el componente. Es CSS y no framer: con framer cada fila repetía su entrada al
+   terminarla y el desplegable pestañeaba (medido en WebKitGTK, 25/10). `backwards`:
+   durante la espera la fila está en el primer cuadro; al terminar no queda nada puesto. */
+@keyframes menu-row-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.menu-row-in {
+  animation: menu-row-in 250ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-row-in { animation: none; }
+}
+
+/* Pulsación estándar de botones (docs/guides/ui-standard.md). Sale de Create
+   menu de bencho.dev (MIT, © 2026 Lorenzo Cabra): la pulsación se nota al
+   instante, encogiendo rápido (110ms), y al soltar vuelve con una curva sin
+   rebote (340ms). Un rebote pasado del tamaño hace temblar las esquinas y
+   abarata el botón. */
+.press {
+  transition-property: scale, background-color, color, border-color, opacity;
+  transition-duration: 340ms, 150ms, 150ms, 150ms, 150ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.press:active:not(:disabled) {
+  scale: 0.94;
+  transition-duration: 110ms, 150ms, 150ms, 150ms, 150ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .press, .press:active:not(:disabled) { scale: 1; transition-duration: 0ms; }
+}
+
+/* Tecla: lo elegido se levanta como la tecla de un teclado (bencho.dev,
+   "Sidebar collapse"). Un tono más claro que la barra, borde fino y una
+   sombra baja; al apretarla baja un píxel. `--keycap-lift` es cuánto se
+   aclara: mucho en los temas claros, apenas en los oscuros, donde un blanco
+   fuerte sería un foco. Lo no elegido lleva `border-transparent` para que
+   el borde no mueva el texto al elegirlo. */
+:root {
+  --keycap-lift: 70%;
+}
+:root[data-theme="auro-dark"] {
+  --keycap-lift: 7%;
+}
+/* Oscuro (7/11/2026, Lucas): la solidez de la tecla del claro, sin borde de contorno. Más
+   relleno que antes (7 % casi no se distinguía), una sombra corta abajo y un brillo de un
+   píxel arriba: se lee como pieza levantada sin ser un foco blanco. */
+:root[data-theme="dark"],
+:root[data-theme^="monokai"]:not([data-theme="monokai-light"]) {
+  --keycap-lift: 12%;
+}
+.keycap {
+  border-color: var(--color-edge);
+  background-color: color-mix(in oklab, var(--color-surface-raised), white var(--keycap-lift));
+  box-shadow:
+    0 1px 0 0 var(--color-edge),
+    0 1px 3px -1px rgb(0 0 0 / 0.14);
+  transition-property: scale, translate, box-shadow, background-color, color, border-color;
+  transition-duration: 340ms, 110ms, 110ms, 150ms, 150ms, 150ms;
+}
+:root[data-theme="dark"] .keycap,
+:root[data-theme^="monokai"]:not([data-theme="monokai-light"]) .keycap {
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.06),
+    0 1px 2px 0 rgb(0 0 0 / 0.45);
+}
+.keycap:active:not(:disabled) {
+  translate: 0 1px;
+  box-shadow: 0 0 0 0 var(--color-edge);
+}
+@media (prefers-reduced-motion: reduce) {
+  .keycap:active:not(:disabled) { translate: 0 0; }
+}
+
+/* Un bloque sin borde: el relleno, un escalón más claro que el fondo, marca solo el límite
+   (Lucas, 24/11). Es el mismo color de los paneles del Kernel (`DECK_SURFACE`). */
+/* La caja de diálogo de Daimon, de la familia de las Game Boy (Lucas, 4/12): una sola línea
+   clara, pareja, y las esquinas redondeadas. */
+.gb-box {
+  --gb-fill: var(--color-surface-raised);
+  position: relative;
+  border: 2px solid var(--color-ink);
+  border-radius: 10px;
+  background-color: var(--gb-fill);
+  box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.5);
+}
+/* La de la ayuda, un escalón más clara que los paneles para que se despegue de la interfaz
+   que señala. */
+.gb-lifted {
+  --gb-fill: color-mix(in oklab, var(--color-surface-raised), white 9%);
+}
+.deck-block,
+.deck-rows > * {
+  border-radius: 0.75rem;
+  background-color: color-mix(in oklab, var(--color-surface-raised), white 3%);
+}
+button.deck-block,
+.deck-block.deck-hover {
+  transition: background-color 150ms;
+}
+button.deck-block:hover,
+.deck-block.deck-hover:hover {
+  background-color: color-mix(in oklab, var(--color-surface-raised), white 7%);
+}
+
+
+/* Las rayitas de los temas claro y oscuro cubren toda la ventana; con la
+   conversación de Código en pantalla se apagan, para que se lea parejo. */
+:root:has([data-code-chat]) body::after {
+  display: none;
+}
+
+/* Los paneles del editor aparecen en su lugar, sin deslizarse (Lucas, 19/11: «las animaciones del
+   editor no me gustan»). */
+
+/* El brillo del saludo de Proyectos, como el de MonkeyGrab (Lucas, 6/12): sólo color, letra por letra. */
+@keyframes text-shimmer {
+  0%, 100% { color: var(--color-ink); }
+  50% { color: var(--color-ink-muted); }
+}
+.shimmer-char {
+  display: inline-block;
+  white-space: pre;
+  animation: text-shimmer 2.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-char { animation: none; color: var(--color-ink); }
+}
+
+/* El editor puede ir claro con la interfaz oscura (y al revés): el color de los ojos se vuelve a
+   resolver adentro, y el título del repositorio con él (una variable hereda su valor ya resuelto). */
+[data-editor-theme] {
+  --color-eye-accent: var(--color-crt-eye-glow);
+  --color-eye-accent-ink: #141414;
+  --color-repo-title: var(--color-eye-accent);
+}
+[data-editor-theme="light"],
+[data-editor-theme="monokai-light"],
+[data-editor-theme="auro"] {
+  --color-eye-accent: color-mix(in oklab, var(--color-crt-eye-glow), black 45%);
+  --color-eye-accent-ink: #ffffff;
+}
+
+/* El humo de la voz (VoiceSmoke): cinco manchas del color de los ojos que flotan debajo del recuadro.
+   Vive dentro del margen de abajo del input (36 px), así no agranda la página. */
+.voice-smoke {
+  position: absolute;
+  inset: auto 0.5rem -36px;
+  height: 76px;
+  pointer-events: none;
+  animation: voice-smoke-in 260ms ease-out;
+}
+.voice-smoke-body {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 40%;
+  transition: opacity 180ms ease-out, transform 180ms ease-out;
+}
+.voice-smoke-puff {
+  position: absolute;
+  top: 0;
+  width: 40%;
+  height: 100%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--color-crt-eye-glow) 72%, transparent), color-mix(in oklab, var(--color-crt-eye-glow) 26%, transparent) 55%, transparent);
+  animation: voice-smoke-drift 5s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.voice-smoke-puff:nth-child(1) { left: 0; animation-duration: 5.2s; }
+.voice-smoke-puff:nth-child(2) { left: 15%; animation-duration: 4.1s; animation-delay: -1.3s; }
+.voice-smoke-puff:nth-child(3) { left: 30%; animation-duration: 6.3s; animation-delay: -2.6s; }
+.voice-smoke-puff:nth-child(4) { left: 45%; animation-duration: 4.6s; animation-delay: -3.7s; }
+.voice-smoke-puff:nth-child(5) { left: 60%; animation-duration: 5.7s; animation-delay: -0.8s; }
+@keyframes voice-smoke-drift {
+  from { transform: translate3d(-9%, -6%, 0) scale(0.86); }
+  to { transform: translate3d(9%, 4%, 0) scale(1.08); }
+}
+@keyframes voice-smoke-in {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-smoke, .voice-smoke-puff { animation: none; }
+  .voice-smoke-body { transition: none; }
+}
+
+/* Modo Argos (Lucas, 24/12/2026): el tablero de puntos, la luz que corre por los cables y la
+   pantalla que se abre girando desde su cubo. */
+.argos-dots { background: radial-gradient(var(--color-divider) 1px, transparent 1.2px) 0 0 / 22px 22px; }
+.argos-pulse { stroke-dasharray: 9 71; animation: argos-pulse 1.6s linear infinite; }
+@keyframes argos-pulse { to { stroke-dashoffset: -80; } }
+.argos-screen { animation: argos-open 420ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+@keyframes argos-open {
+  from { transform: perspective(900px) rotateY(-82deg) scale(0.35); opacity: 0.2; }
+}
+.argos-asks { animation: argos-asks 1.8s ease-in-out infinite; }
+@keyframes argos-asks { 50% { transform: scale(1.06); } }
+/* El nodo de Daimon: el vidrio de su monitor, con el borde del color de sus ojos. */
+.argos-daimon {
+  border-radius: 12px;
+  background: #141210;
+  box-shadow: 0 0 0 2px var(--color-crt-eye-glow);
+}
+.argos-daimon[data-argos-daimon="out"] {
+  background: transparent;
+  box-shadow: none;
+  border: 2px dashed var(--color-crt-eye-glow);
+}
+.argos-daimon-count {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--color-crt-eye-glow);
+  color: #141210;
+  font: 700 12px/20px var(--font-sans, sans-serif);
+}
+.argos-daimon-eyes { transform-origin: center; animation: argos-blink 5.2s infinite; }
+@keyframes argos-blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(0.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .argos-screen, .argos-pulse, .argos-asks, .argos-daimon-eyes { animation: none; }
+}

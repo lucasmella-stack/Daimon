@@ -1,0 +1,83 @@
+{
+  "expo": {
+    "name": "Daimon",
+    "slug": "daimon",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lucasmella.daimon"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png",
+        "backgroundColor": "#cdbfa9"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.lucasmella.daimon"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "backgroundColor": "#1a1917"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image",
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Daimon usa el micrófono para que les dictes a tus bots y les hables."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Daimon usa tus fotos para que se las muestres a tus bots.",
+          "cameraPermission": "Daimon usa la cámara para que les muestres a tus bots lo que tenés enfrente."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Daimon usa la cámara para leer el código que muestra la computadora al conectar el teléfono.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Daimon usa el micrófono para que les dictes a tus bots y les hables.",
+          "speechRecognitionPermission": "Si la PC no está, Daimon puede dictar con el reconocedor del teléfono."
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true,
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1a1917"
+        }
+      ],
+      "./plugins/with-release-signing",
+      "./plugins/with-lean-android",
+      "expo-status-bar"
+    ],
+    "scheme": "daimon",
+    "backgroundColor": "#1a1917"
+  }
+}

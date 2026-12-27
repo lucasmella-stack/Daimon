@@ -1,0 +1,31 @@
+packages:
+  - apps/*
+  - packages/*
+
+ignoredBuiltDependencies:
+  - '@swc/core'
+  - esbuild
+
+# Una sola copia de @codemirror/state: con dos (los lenguajes con 6.6.0, @uiw/react-codemirror
+# con 6.7.6 desde el 31/10/2026) el Editor no abría ningún archivo («Unrecognized extension value
+# in extension set»). Lo prueba apps/shell/src/components/editor/CodeEditor.test.tsx.
+overrides:
+  '@codemirror/state': 6.7.6
+  # Vulnerables que entran de rebote (pnpm audit, 16/12/2026). Se sacan cuando el que las trae suba.
+  qs: ^6.15.2
+  css-what: ^8.1.0
+  'workbox-build>glob': ^14.0.6
+  '@stryker-mutator/core>minimatch': ^11.0.13
+  '@expo/fingerprint>minimatch': ^11.0.13
+  katex: 0.19.1
+
+# react-native-svg usa los tipos de React sin declararlos: sin esto sus componentes no tipan
+# («'Svg' cannot be used as a JSX component») salvo que quede izado un @types/react viejo
+# (así andaba en main hasta el 16/12, por un enlace que había quedado).
+packageExtensions:
+  react-native-svg:
+    peerDependencies:
+      '@types/react': '*'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true

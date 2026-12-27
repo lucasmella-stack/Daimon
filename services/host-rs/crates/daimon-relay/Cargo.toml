@@ -1,0 +1,38 @@
+[package]
+name = "daimon-relay"
+version = "0.1.0"
+edition = "2024"
+description = "El relevo de Daimon: protocolo, cifrado de punta a punta entre el teléfono y la PC, y el cliente de la PC."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+chacha20poly1305 = "0.10"
+hkdf = "0.12"
+sha2 = "0.10"
+rand_core = { version = "0.6", features = ["getrandom"] }
+base64 = "0.22"
+hex = "0.4"
+log = { workspace = true, optional = true }
+tokio = { version = "1.38", features = ["full"], optional = true }
+tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"], optional = true }
+futures-util = { version = "0.3", optional = true }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"], optional = true }
+
+[features]
+# El cliente de la PC (host-rs). El servidor del relevo no lo necesita.
+client = ["dep:log", "dep:tokio", "dep:tokio-tungstenite", "dep:futures-util", "dep:reqwest"]
+
+[dev-dependencies]
+daimon-relay-server = { path = "../daimon-relay-server" }
+axum = "0.7"
+tempfile = "3"
+tokio = { version = "1.38", features = ["full"] }
+reqwest = { version = "0.12", default-features = false }
+serde_json = { workspace = true }
+
+[[test]]
+name = "client"
+required-features = ["client"]

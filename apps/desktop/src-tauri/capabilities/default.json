@@ -1,0 +1,25 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Core permissions for the Daimon desktop window. start-dragging is NOT in core:default: sin este permiso, arrastrar la pantallita falla EN SILENCIO. Desde el 5/11 la ventana no tiene la barra del sistema: la de la app (WindowFrame) mueve, cambia el tamaño, minimiza, maximiza y cierra, y cada una de esas acciones pide su permiso. Desde el 16/12 la app se trae sola al frente (show, unminimize, set-focus) cuando en la pantallita se elige un aviso que sigue en el chat. Desde el 20/12 el cuadrado achica y centra una ventana que ocupa toda la pantalla sin estar maximizada (set-size, center).",
+  "windows": ["main", "screen", "session-*"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-request-user-attention",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-center",
+    "core:window:allow-set-size",
+    "core:window:allow-close",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-show",
+    "core:window:allow-unminimize",
+    "core:window:allow-set-focus",
+    "core:event:allow-emit",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

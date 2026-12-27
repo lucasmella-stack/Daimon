@@ -1,0 +1,9 @@
+[package]
+name = "daimon-sop"
+version = "0.1.0"
+edition = "2024"
+description = "Deterministic SOP engine: runs an ordered list of command steps with no LLM round-trips."
+
+[dependencies]
+serde = { workspace = true }
+thiserror = { workspace = true }

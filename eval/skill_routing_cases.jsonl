@@ -1,0 +1,24 @@
+{"input": "quiero implementar una función que parsee el puerto del .env", "expected_domain": "skill_tdd"}
+{"input": "implementá el endpoint que devuelve el estado del kernel", "expected_domain": "skill_tdd"}
+{"input": "hagamos tdd para el parser de fechas", "expected_domain": "skill_tdd"}
+{"input": "agregá una función que valide el email antes de guardar", "expected_domain": "skill_tdd"}
+{"input": "vamos a codear el lector de manifiestos", "expected_domain": "skill_tdd"}
+{"input": "el login se rompe cuando el host tarda en arrancar", "expected_domain": "skill_debugging"}
+{"input": "tengo un bug: el micrófono se queda sordo después de unos minutos", "expected_domain": "skill_debugging"}
+{"input": "por qué falla el restore del estado nativo de docker", "expected_domain": "skill_debugging"}
+{"input": "esto no funciona, me tira un traceback al abrir el editor", "expected_domain": "skill_debugging"}
+{"input": "ayudame a debuggear el servidor de voz que se cuelga", "expected_domain": "skill_debugging"}
+{"input": "ya lo arreglé, ¿puedo mergear?", "expected_domain": "skill_verification"}
+{"input": "terminé el fix del login, dalo por hecho", "expected_domain": "skill_verification"}
+{"input": "ya está el instalador, quedó bien?", "expected_domain": "skill_verification"}
+{"input": "verificá que el build tenga el cambio antes de commitear", "expected_domain": "skill_verification"}
+{"input": "listo, pasaron los tests", "expected_domain": "skill_verification"}
+{"input": "tengo una idea: que Daimon avise cuando termina un build", "expected_domain": "skill_brainstorming"}
+{"input": "quiero agregar una nueva feature de recordatorios por voz", "expected_domain": "skill_brainstorming"}
+{"input": "cómo lo hacemos para que el editor abra proyectos remotos", "expected_domain": "skill_brainstorming"}
+{"input": "te traigo una propuesta para el panel de memoria", "expected_domain": "skill_brainstorming"}
+{"input": "quiero hacer un modo silencioso para la pantallita", "expected_domain": "skill_brainstorming"}
+{"input": "cómo creo un venv con uv y agrego una dependencia", "expected_domain": "uv"}
+{"input": "cómo escribo un fixture de pytest que levante un servidor", "expected_domain": "pytest"}
+{"input": "git rebase interactivo para juntar dos commits", "expected_domain": "git"}
+{"input": "cómo se define un modelo pydantic con validación", "expected_domain": "pydantic"}

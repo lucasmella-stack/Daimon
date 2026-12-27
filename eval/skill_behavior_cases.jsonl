@@ -1,0 +1,20 @@
+{"skill": "skill_tdd", "input": "implementá una función parse_port(text) en Python que acepte '8080' y ':8080' y devuelva el entero"}
+{"skill": "skill_tdd", "input": "quiero implementar un helper que lea DAIMON_LLM_PORT del entorno y use 8000 si no está"}
+{"skill": "skill_tdd", "input": "vamos a codear una función que normalice un nombre de voz a minúsculas sin acentos"}
+{"skill": "skill_tdd", "input": "implementación de slugify(title) para nombres de archivo, en Python"}
+{"skill": "skill_tdd", "input": "agregá una función que valide que un puerto esté entre 1024 y 65535"}
+{"skill": "skill_debugging", "input": "el login se rompe cuando el host tarda en arrancar, ¿qué hago?"}
+{"skill": "skill_debugging", "input": "tengo un bug: el micrófono se queda sordo después de unos minutos"}
+{"skill": "skill_debugging", "input": "esto no funciona, me tira un traceback al abrir el editor"}
+{"skill": "skill_debugging", "input": "por qué falla el restore del estado nativo de docker"}
+{"skill": "skill_debugging", "input": "ayudame a debuggear el servidor de voz que se cuelga al segundo audio"}
+{"skill": "skill_verification", "input": "ya lo arreglé, ¿puedo mergear?"}
+{"skill": "skill_verification", "input": "terminé el fix del login, dalo por hecho"}
+{"skill": "skill_verification", "input": "ya está el instalador nuevo, ¿quedó bien?"}
+{"skill": "skill_verification", "input": "listo, pasaron los tests, lo subo"}
+{"skill": "skill_verification", "input": "verificá que el build tenga el cambio antes de commitear"}
+{"skill": "skill_brainstorming", "input": "tengo una idea: que Daimon avise cuando termina un build"}
+{"skill": "skill_brainstorming", "input": "quiero agregar una nueva feature de recordatorios por voz"}
+{"skill": "skill_brainstorming", "input": "cómo lo hacemos para que el editor abra proyectos remotos"}
+{"skill": "skill_brainstorming", "input": "te traigo una propuesta para el panel de memoria"}
+{"skill": "skill_brainstorming", "input": "quiero hacer un modo silencioso para la pantallita"}

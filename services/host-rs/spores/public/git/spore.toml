@@ -1,0 +1,18 @@
+# Second deterministic spore — creates a real binary fork at the `code` node
+# (rust vs git), so routing must actually discriminate instead of resolving
+# trivially. Keywords are intentionally non-exhaustive: natural phrasings
+# without an exact keyword tie, forcing the model resolver to decide.
+
+[manifest]
+name = "git"
+domain = "code/git/inspect"
+version = "0.1.0"
+visibility = "public"
+needs_neural = false
+
+[routing]
+trie_path = "code/git"
+keywords = ["git", "commit", "diff", "branch", "stage", "merge", "rebase", "push", "pull"]
+
+[execution]
+mode = "deterministic"

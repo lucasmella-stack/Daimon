@@ -1,0 +1,100 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B",
+  "spores": [
+    {
+      "name": "uv_qwen15b",
+      "domain": "uv",
+      "keywords": ["uv", "pip", "venv", "virtualenv", "package", "install", "pyproject", "lock", "astral"]
+    },
+    {
+      "name": "polars_qwen15b",
+      "domain": "polars",
+      "keywords": ["polars", "dataframe", "lazyframe", "expression", "groupby", "column", "select", "query"]
+    },
+    {
+      "name": "bun_qwen15b",
+      "domain": "bun",
+      "keywords": ["bun", "bunx", "javascript", "typescript", "runtime", "npm", "node"]
+    },
+    {
+      "name": "pampar_cortex_qwen15b",
+      "domain": "pampar_cortex",
+      "keywords": ["spore", "cortex", "lora", "injection", "parasitcortex", "quantization", "kv-cache"]
+    },
+    {
+      "name": "git_qwen15b",
+      "domain": "git",
+      "keywords": ["git", "commit", "branch", "merge", "rebase", "stash", "checkout", "clone", "remote", "push", "pull", "reset", "revert", "cherry-pick", "tag", "staged", "staging", "unstage", "amend", "fetch", "diff", "blame", "head"]
+    },
+    {
+      "name": "docker_qwen15b",
+      "domain": "docker",
+      "keywords": ["docker", "container", "image", "compose", "build", "dockerfile", "volume", "exec", "registry", "prune"]
+    },
+    {
+      "name": "pnpm_qwen15b",
+      "domain": "pnpm",
+      "keywords": ["pnpm", "install", "dependency", "devdependency", "workspace", "monorepo", "dlx", "filter", "lockfile"]
+    },
+    {
+      "name": "typescript_qwen15b",
+      "domain": "typescript",
+      "keywords": ["typescript", "type", "interface", "generic", "tsconfig", "tsc", "utility", "narrowing", "union", "enum", "tuple", "readonly"]
+    },
+    {
+      "name": "vitest_qwen15b",
+      "domain": "vitest",
+      "keywords": ["vitest", "test", "expect", "describe", "mock", "spy", "coverage", "assertion", "snapshot", "matcher", "tobe", "toequal"]
+    },
+    {
+      "name": "react_qwen15b",
+      "domain": "react",
+      "keywords": ["react", "component", "hook", "usestate", "useeffect", "jsx", "props", "context", "useref", "usememo", "usecallback", "render"]
+    },
+    {
+      "name": "pytest_qwen15b",
+      "domain": "pytest",
+      "keywords": ["pytest", "fixture", "parametrize", "marker", "conftest", "monkeypatch", "tmp_path", "raises", "approx", "xfail"]
+    },
+    {
+      "name": "playwright_qwen15b",
+      "domain": "playwright",
+      "keywords": ["playwright", "page", "locator", "getbyrole", "getbytext", "browser", "e2e", "fill", "codegen", "headed"]
+    },
+    {
+      "name": "huggingface_qwen15b",
+      "domain": "huggingface",
+      "keywords": ["huggingface", "transformers", "pipeline", "automodel", "autotokenizer", "tokenizer", "snapshot_download", "datasets", "peft", "lora", "trainer"]
+    },
+    {
+      "name": "github_qwen15b",
+      "domain": "github",
+      "keywords": ["github", "gh", "pr", "pull", "request", "issue", "repo", "clone", "workflow", "actions", "release", "gist", "review", "fork"]
+    },
+    {
+      "name": "ssh_qwen15b",
+      "domain": "ssh",
+      "keywords": ["ssh", "keygen", "scp", "rsync", "tunnel", "agent", "proxyjump", "bastion", "known_hosts", "ssh-copy-id", "ed25519"]
+    },
+    {
+      "name": "tailwind_qwen15b",
+      "domain": "tailwind",
+      "keywords": ["tailwind", "utility", "flex", "flexbox", "grid", "responsive", "hover", "padding", "margin", "rounded", "breakpoint", "apply", "center", "css", "classname"]
+    },
+    {
+      "name": "fastapi_qwen15b",
+      "domain": "fastapi",
+      "keywords": ["fastapi", "endpoint", "route", "depends", "apirouter", "response_model", "httpexception", "uvicorn", "uploadfile", "middleware", "backgroundtasks"]
+    },
+    {
+      "name": "idott_qwen15b",
+      "domain": "idott",
+      "keywords": ["idott", "itag", "locator", "rastreador", "localizador", "radar", "proximity", "battery", "bateria", "tracker", "alerta", "alert"]
+    },
+    {
+      "name": "pydantic_qwen15b",
+      "domain": "pydantic",
+      "keywords": ["pydantic", "basemodel", "field", "validator", "model_validate", "model_dump", "basesettings", "field_validator", "emailstr", "typeadapter", "rootmodel"]
+    }
+  ]
+}

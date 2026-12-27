@@ -1,0 +1,422 @@
+#!/usr/bin/env bash
+# Daimon-O armado y andando en una máquina, sin instalar Daimon entero.
+#
+# Daimon-O no es un archivo: son cuatro modelos abiertos que trabajan juntos. Se entra por una sola
+# puerta, compatible con OpenAI, que muestra un solo modelo y elige sola quién contesta:
+#   :8010  la puerta — `daimon-o`. También abre en el navegador: http://127.0.0.1:8010
+# Detrás quedan los dos motores, que también se pueden pedir directo:
+#   :8005  el núcleo — `daimon-charla` (Gemma 4 E2B), `daimon-ocr` (GLM-OCR) y `daimon-vista` (Qwen3-VL 2B)
+#   :8000  el de código — `mellum2.1` (Mellum 2.1 de JetBrains)
+#
+#   bash scripts/daimon-o instalar   evalúa el equipo, baja lo que falte, instala el motor y lo configura
+#                                    (sin placa NVIDIA pregunta si lo instala sólo con el procesador;
+#                                    `instalar --sin-placa` lo pide sin preguntar)
+#   bash scripts/daimon-o arrancar   prende los motores y la puerta
+#   bash scripts/daimon-o estado     dice cuál responde
+#   bash scripts/daimon-o parar      los apaga (sólo los que arrancó este script)
+#
+# Sin sudo: todo va en tu carpeta de usuario. Probado en Linux x86_64 con placa NVIDIA de 4 GB.
+# Hace falta: python3 (3.11+), curl y tar; para usar la placa, el controlador de NVIDIA 570 o más nuevo.
+#
+# Los pesos se bajan del repo de cada autor, fijados a un commit y verificados por su huella
+# (services/host/daimon_host/model_catalog.py): acá no se redistribuye ninguno.
+#
+# Variables:
+#   DAIMON_MODELS_ROOT     Dónde van los pesos (default: ~/models/daimon)
+#   DAIMON_O_MOTOR_DIR     Dónde va llama-server (default: <pesos>/motor)
+#   DAIMON_O_LLAMA_TAG     Versión de llama.cpp (default: b12721; Mellum pide b11747 o más nueva)
+#   DAIMON_O_LLAMA_VARIANT cuda | vulkan | cpu (default: cuda)
+#   DAIMON_O_CONFIG_DIR    Dónde van las variables y los registros (default: <repo>/.daimon-runtime)
+#   DAIMON_O_PORT          La puerta única (default: 8010)
+#   DAIMON_NUCLEO_PORT, DAIMON_LLM_PORT   Los dos motores (default: 8005 y 8000)
+
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export DAIMON_MODELS_ROOT="${DAIMON_MODELS_ROOT:-$HOME/models/daimon}"
+MOTOR_DIR="${DAIMON_O_MOTOR_DIR:-$DAIMON_MODELS_ROOT/motor}"
+LLAMA_TAG="${DAIMON_O_LLAMA_TAG:-b12721}"
+LLAMA_VARIANT="${DAIMON_O_LLAMA_VARIANT:-cuda}"
+CONFIG_DIR="${DAIMON_O_CONFIG_DIR:-$REPO/.daimon-runtime}"
+RUN_DIR="$CONFIG_DIR/daimon-o"
+NUCLEO_PORT="${DAIMON_NUCLEO_PORT:-8005}"
+CODE_PORT="${DAIMON_LLM_PORT:-8000}"
+DOOR_PORT="${DAIMON_O_PORT:-8010}"
+LLAMA_BIN="$MOTOR_DIR/bin/llama-server"
+MIN_DRIVER=570
+# Las huellas de los paquetes del motor de la versión por defecto (las que publica GitHub para el
+# release b12721, comparadas con lo bajado el 25/11). Con otra versión o variante no hay huella.
+PINNED_TAG=b12721
+PINNED_LLAMA_SHA256=f150cc31b798b334a11682812897e287c3e8041912df9936f95d52a2f9d5f7f5
+PINNED_CUDART_SHA256=1d77ececc77aaed45dbb23935391dd2cf3eff78cdb6bbe0f0458caa814d4f8f1
+# El paquete de sólo procesador del mismo release (la huella que publica GitHub, leída el 7/12).
+PINNED_CPU_SHA256=ab56524ce899526e51c04e77f089a5792c59282b49736b239900970d3947be47
+# 1: Daimon-O entero por el procesador, sin placa (`instalar --sin-placa` o DAIMON_O_LLAMA_VARIANT=cpu).
+SIN_PLACA=0
+[[ "$LLAMA_VARIANT" == "cpu" ]] && SIN_PLACA=1
+
+armar() { ( cd "$REPO/services/host" && python3 -m daimon_host.daimon_o "$@" ); }
+
+# Con sudo los modelos (14,6 GB) quedaban en la carpeta de root y a su nombre, y después nada los
+# encontraba. Daimon-O no necesita permisos de administrador: todo va en la carpeta de quien lo corre.
+no_sudo() {
+  [[ -n "${SUDO_USER:-}" ]] || return 0
+  echo "ERROR: Daimon-O va sin sudo: se instala y corre en tu carpeta de usuario."
+  echo "  Corré:  bash scripts/daimon-o ${1:-instalar}"
+  exit 1
+}
+
+need() {
+  local missing=()
+  for tool in "$@"; do command -v "$tool" >/dev/null 2>&1 || missing+=("$tool"); done
+  if (( ${#missing[@]} )); then
+    echo "ERROR: faltan en el sistema: ${missing[*]}"
+    exit 1
+  fi
+}
+
+# Por qué este equipo no puede usar una placa NVIDIA; nada si puede.
+gpu_problem() {
+  if ! command -v nvidia-smi >/dev/null 2>&1; then
+    echo "no encontré una placa NVIDIA con su controlador (falta nvidia-smi)."
+    return
+  fi
+  local version major
+  # `|| true`: con `set -e` un nvidia-smi roto cortaba el script acá, sin llegar al mensaje de abajo.
+  version="$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1 || true)"
+  major="${version%%.*}"
+  if [[ ! "$major" =~ ^[0-9]+$ ]]; then
+    echo "nvidia-smi no dijo la versión del controlador de NVIDIA."
+  elif (( major < MIN_DRIVER )); then
+    echo "el controlador de NVIDIA es el $version y el motor pide el $MIN_DRIVER o más nuevo."
+  fi
+}
+
+# La placa no sirve o no alcanza: se ofrece seguir sólo con el procesador. En una terminal pregunta
+# (Enter vale lo que diga `por-defecto`); corrido desde otro programa no hay a quién preguntarle, y
+# no se bajan 14,6 GB por las dudas: dice cómo pedirlo y corta.
+offer_cpu() {  # por-defecto(s|n) [qué-conviene-más]
+  local default="$1" better="${2:-}" answer hint="[S/n]"
+  [[ "$default" == n ]] && hint="[s/N]"
+  echo "Daimon-O puede correr sólo con el procesador: los mismos cuatro modelos, más lento."
+  [[ -n "$better" ]] && echo "$better"
+  if [[ ! -t 0 ]]; then
+    echo "  Para instalarlo así:  bash scripts/daimon-o instalar --sin-placa"
+    exit 1
+  fi
+  read -r -p "¿Lo instalo para que corra sólo con el procesador? $hint " answer || answer=n
+  [[ -z "$answer" ]] && answer="$default"
+  case "$answer" in
+    s|S|si|SI|Si|sí|SÍ|Sí) SIN_PLACA=1; LLAMA_VARIANT=cpu ;;
+    *) echo "No se instaló nada."; exit 1 ;;
+  esac
+}
+
+instalar() {
+  [[ "$(uname -s)-$(uname -m)" == "Linux-x86_64" ]] || { echo "ERROR: por ahora sólo Linux x86_64."; exit 1; }
+  need python3 curl tar
+  # El catálogo usa cosas de Python 3.11 (enum.StrEnum): con uno más viejo fallaba al importar.
+  python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' \
+    || { echo "ERROR: hace falta Python 3.11 o más nuevo (hay $(python3 -V 2>&1))."; exit 1; }
+  local problem=""
+  if (( ! SIN_PLACA )) && [[ "$LLAMA_VARIANT" == "cuda" ]]; then
+    problem="$(gpu_problem)"
+    if [[ "$problem" == *"el controlador de NVIDIA es el"* ]]; then
+      echo "AVISO: $problem"
+      offer_cpu n "  Con el controlador actualizado va con la placa, que es mucho más rápido: conviene eso."
+    elif [[ -n "$problem" ]]; then
+      echo "AVISO: $problem"
+      offer_cpu s
+    fi
+  fi
+  echo "==> ¿Entra Daimon-O en este equipo?"
+  if (( ! SIN_PLACA )); then
+    local fit=0
+    armar evaluar || fit=$?
+    # 3: la placa no alcanza, pero la memoria y el disco sí (services/host/daimon_host/daimon_o.py).
+    if (( fit == 3 )); then offer_cpu s; elif (( fit != 0 )); then exit "$fit"; fi
+  fi
+  local sin_placa=()
+  if (( SIN_PLACA )); then
+    sin_placa=(--sin-placa)
+    armar evaluar --sin-placa
+  fi
+  echo "==> Los modelos (en $DAIMON_MODELS_ROOT)"
+  armar bajar
+  echo "==> El motor (llama.cpp $LLAMA_TAG, $LLAMA_VARIANT, en $MOTOR_DIR)"
+  if [[ -x "$LLAMA_BIN" ]]; then
+    echo "  ya está: no se baja de nuevo"
+  else
+    local llama_sha="" cudart_sha=""
+    if [[ "$LLAMA_TAG" == "$PINNED_TAG" && "$LLAMA_VARIANT" == "cuda" ]]; then
+      llama_sha="$PINNED_LLAMA_SHA256"
+      cudart_sha="$PINNED_CUDART_SHA256"
+    elif [[ "$LLAMA_TAG" == "$PINNED_TAG" && "$LLAMA_VARIANT" == "cpu" ]]; then
+      llama_sha="$PINNED_CPU_SHA256"
+    else
+      echo "  aviso: para llama.cpp $LLAMA_TAG ($LLAMA_VARIANT) no hay huella guardada: se confía en la descarga."
+    fi
+    DAIMON_LLAMA_VARIANT="$LLAMA_VARIANT" INSTALL_LIB_DIR="$MOTOR_DIR" INSTALL_BIN_DIR="$MOTOR_DIR/bin" \
+      DAIMON_LLAMA_SHA256="$llama_sha" DAIMON_CUDART_SHA256="$cudart_sha" \
+      bash "$REPO/scripts/install-llama.sh" "$LLAMA_TAG"
+    [[ -x "$LLAMA_BIN" ]] || { echo "ERROR: el motor no quedó instalado."; exit 1; }
+  fi
+  # install-llama.sh cae al motor de procesador si no encuentra el de placa: con la configuración
+  # de placa que se escribe abajo, Daimon-O no arrancaría y nadie sabría por qué.
+  if [[ "$LLAMA_VARIANT" == "cuda" && ! -f "$MOTOR_DIR/libggml-cuda.so" ]]; then
+    echo "ERROR: llama.cpp $LLAMA_TAG no trae el motor para placa NVIDIA: quedó instalado el de procesador."
+    echo "  Probá otra versión con DAIMON_O_LLAMA_TAG, o borrá $MOTOR_DIR y volvé a instalar."
+    exit 1
+  fi
+  # El traje mide este equipo y escribe las variables con su marca. Va antes que `configurar`, que no
+  # pisa lo que ya está: si fuera después, el archivo sería de `configurar` y el traje lo dejaría.
+  echo "==> El traje (calibra lo que corre en este equipo)"
+  local traje_bin="" candidato
+  for candidato in "$REPO/services/host-rs/target/release/daimon-traje" "$REPO/services/host-rs/target/debug/daimon-traje"; do
+    if [[ -x "$candidato" ]]; then traje_bin="$candidato"; break; fi
+  done
+  if [[ -n "$traje_bin" ]]; then
+    if traje_puede_calibrar; then
+      "$traje_bin" calibrar --puede-bajar --config "$CONFIG_DIR" --repo "$REPO" \
+        || echo "AVISO: la calibración no terminó: queda la configuración de siempre."
+    fi
+  else
+    echo "sin calibrar: compilá host-rs (cargo build -p daimon-traje) para que el traje mida este equipo."
+  fi
+  echo "==> La configuración (en $CONFIG_DIR)"
+  armar configurar --bin "$LLAMA_BIN" --config-dir "$CONFIG_DIR" "${sin_placa[@]}"
+  echo
+  if (( SIN_PLACA )); then
+    echo "Listo. Daimon-O quedó para correr sólo con el procesador (más lento que con placa)."
+    echo "Para prenderlo:  bash scripts/daimon-o arrancar"
+  else
+    echo "Listo. Para prenderlo:  bash scripts/daimon-o arrancar"
+  fi
+}
+
+port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+# ¿Hay un vigía del traje de ESTA carpeta de configuración? Se mira /proc (el vigía de scripts/daimon
+# lleva `--config <la misma carpeta>`); un vigía de otra instalación no cuenta.
+traje_vigia_vivo() {
+  local d cmd
+  for d in /proc/[0-9]*; do
+    cmd="$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)" || continue
+    case "$cmd" in *daimon-traje*vigilar*) ;; *) continue ;; esac
+    [[ "$cmd " == *" --config $CONFIG_DIR "* ]] && return 0
+  done
+  return 1
+}
+
+# Calibrar mide con toda la máquina: con los motores andando, con el vigía vivo, con poca memoria o con
+# la carga por encima de la mitad de los núcleos, el resultado no sirve. Mismo criterio que
+# traje_preparar en scripts/daimon (que no se puede sourcear: corre el lanzador entero). Si no, dice por
+# qué y la instalación sigue igual.
+traje_puede_calibrar() {
+  if port_busy "$NUCLEO_PORT" || port_busy "$CODE_PORT"; then
+    echo "  traje: no calibro, hay motores andando"; return 1
+  fi
+  if traje_vigia_vivo; then
+    echo "  traje: no calibro, el vigía del traje está vigilando"; return 1
+  fi
+  local libre minimo="${DAIMON_TRAJE_MEM_MINIMA_KB:-6291456}" carga maxima
+  libre="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null)"
+  if [[ -z "$libre" || "$libre" -lt "$minimo" ]]; then
+    echo "  traje: no calibro, poca memoria libre"; return 1
+  fi
+  carga="$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)"
+  [[ -n "$carga" ]] || carga=0
+  maxima="${DAIMON_TRAJE_CARGA_MAX:-$(awk -v n="$(nproc)" 'BEGIN { print n / 2 }')}"
+  if ! awk -v c="$carga" -v m="$maxima" 'BEGIN { exit !(c + 0 <= m + 0) }'; then
+    echo "  traje: no calibro, la máquina está cargada"; return 1
+  fi
+  return 0
+}
+
+healthy() { curl -sf -m 3 "http://127.0.0.1:$1/health" >/dev/null 2>&1; }
+
+# ¿Responde `nombre` en `puerto` como lo que tiene que ser? Los motores, por su /health; la puerta,
+# porque lista el modelo `daimon-o` (su /health es el del núcleo, que puede no estar todavía).
+answers() {  # nombre puerto
+  if [[ "$1" == puerta ]]; then
+    curl -sf -m 3 "http://127.0.0.1:$2/v1/models" 2>/dev/null | grep -q '"daimon-o"'
+  else
+    healthy "$2"
+  fi
+}
+
+# El PID que guardó este script para `nombre`, si sigue vivo y sigue siendo lo que arrancó (un PID
+# guardado puede haberse reusado para otro programa). Sin eso, nada.
+own_pid() {
+  local pid
+  pid="$(cat "$RUN_DIR/$1.pid" 2>/dev/null || true)"
+  [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null || return 1
+  tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null \
+    | grep -Eq 'llama-server|start-(nucleo|llm)\.sh|daimon_o_puerta' || return 1
+  echo "$pid"
+}
+
+# Antes de prender nada: un puerto ocupado por algo que no arrancó este script y que no contesta como
+# lo que tiene que haber ahí es de otro programa. Se dice y se frena, en vez de esperarlo cuatro minutos.
+check_ports() {
+  local name port port_var blocked=0
+  for trio in "nucleo:$NUCLEO_PORT:DAIMON_NUCLEO_PORT" "codigo:$CODE_PORT:DAIMON_LLM_PORT" "puerta:$DOOR_PORT:DAIMON_O_PORT"; do
+    IFS=: read -r name port port_var <<< "$trio"
+    own_pid "$name" >/dev/null && continue
+    port_busy "$port" || continue
+    answers "$name" "$port" && continue
+    echo "ERROR: el puerto :$port lo está usando otro programa (ahí iba: $name)."
+    echo "  Elegí otro puerto:  $port_var=<puerto> bash scripts/daimon-o arrancar"
+    blocked=1
+  done
+  return "$blocked"
+}
+
+# ¿Hay que arrancar `nombre` en `puerto`? No si ya lo prendió este script, ni si ya hay uno
+# respondiendo ahí (el Daimon completo usa los mismos puertos: es el mismo servicio).
+needs_start() {  # nombre puerto
+  local name="$1" port="$2" what="un motor"
+  [[ "$name" == puerta ]] && what="una puerta"
+  if own_pid "$name" >/dev/null; then
+    echo "  $name: ya estaba prendido en :$port"
+    return 1
+  fi
+  if port_busy "$port"; then
+    echo "  $name: ya hay $what respondiendo en :$port — se usa ése (no lo arrancó este script: \`parar\` no lo apaga)"
+    return 1
+  fi
+  return 0
+}
+
+launch() {  # nombre puerto variable-de-config archivo-de-config script [VAR=valor...]
+  local name="$1" port="$2" config_var="$3" config="$4" script="$5"
+  shift 5
+  needs_start "$name" "$port" || return 0
+  [[ -f "$config" ]] || { echo "ERROR: falta $config. Corré antes: bash scripts/daimon-o instalar"; exit 1; }
+  mkdir -p "$RUN_DIR"
+  env "$config_var=$config" "$@" setsid nohup bash "$script" > "$RUN_DIR/$name.log" 2>&1 < /dev/null &
+  echo "$!" > "$RUN_DIR/$name.pid"
+  echo "  $name: arrancando en :$port (registro en $RUN_DIR/$name.log)"
+}
+
+# La puerta única (services/host/daimon_host/daimon_o_puerta.py): un solo modelo, `daimon-o`, delante
+# de los dos motores. Sólo biblioteca estándar: corre con el python3 del sistema.
+launch_door() {
+  needs_start puerta "$DOOR_PORT" || return 0
+  mkdir -p "$RUN_DIR"
+  env PYTHONPATH="$REPO/services/host" setsid nohup python3 -m daimon_host.daimon_o_puerta \
+    --port "$DOOR_PORT" --nucleo-port "$NUCLEO_PORT" --code-port "$CODE_PORT" \
+    > "$RUN_DIR/puerta.log" 2>&1 < /dev/null &
+  echo "$!" > "$RUN_DIR/puerta.pid"
+  echo "  puerta: arrancando en :$DOOR_PORT (registro en $RUN_DIR/puerta.log)"
+}
+
+wait_ready() {  # nombre puerto segundos
+  local name="$1" port="$2" left="$3" pid
+  pid="$(cat "$RUN_DIR/$name.pid" 2>/dev/null || true)"
+  while (( left > 0 )); do
+    if answers "$name" "$port"; then echo "  $name: responde en http://127.0.0.1:$port/v1"; return 0; fi
+    if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
+      echo "ERROR: $name se cayó al arrancar. Últimas líneas de su registro:"
+      tail -5 "$RUN_DIR/$name.log" 2>/dev/null || true
+      return 1
+    fi
+    sleep 2
+    left=$(( left - 2 ))
+  done
+  echo "ERROR: $name no respondió a tiempo. Mirá $RUN_DIR/$name.log"
+  return 1
+}
+
+arrancar() {
+  need curl python3
+  check_ports || exit 1
+  launch nucleo "$NUCLEO_PORT" DAIMON_NUCLEO_CONFIG "$CONFIG_DIR/nucleo.env" \
+    "$REPO/scripts/start-nucleo.sh" "DAIMON_NUCLEO_PORT=$NUCLEO_PORT" "DAIMON_NUCLEO_PRESET=$RUN_DIR/nucleo-models.ini"
+  # nice 10 y poll 0: la charla le gana el procesador al de código (docs/guides/vision-chica.md).
+  launch codigo "$CODE_PORT" DAIMON_LOCAL_MODEL_CONFIG "$CONFIG_DIR/local-model.codigo.env" \
+    "$REPO/scripts/start-llm.sh" \
+    "DAIMON_LLM_PORT=$CODE_PORT" "DAIMON_LLM_NICE=${DAIMON_LLM_NICE:-10}" "DAIMON_LLM_POLL=${DAIMON_LLM_POLL:-0}"
+  launch_door
+  local failed=0
+  wait_ready nucleo "$NUCLEO_PORT" 240 || failed=1
+  wait_ready codigo "$CODE_PORT" 240 || failed=1
+  wait_ready puerta "$DOOR_PORT" 30 || failed=1
+  (( failed == 0 )) || return 1
+  echo
+  echo "Daimon-O está prendido. Un solo modelo, «daimon-o», que elige solo quién contesta:"
+  echo "  en el navegador:     http://127.0.0.1:$DOOR_PORT"
+  echo "  desde un programa:   http://127.0.0.1:$DOOR_PORT/v1  (API de OpenAI, modelo «daimon-o»)"
+}
+
+estado() {
+  local name port
+  for pair in "nucleo:$NUCLEO_PORT" "codigo:$CODE_PORT" "puerta:$DOOR_PORT"; do
+    name="${pair%%:*}"
+    port="${pair##*:}"
+    if answers "$name" "$port"; then echo "  $name: responde en http://127.0.0.1:$port/v1"; else echo "  $name: apagado (:$port)"; fi
+  done
+}
+
+# Cuánto se espera a que un motor se cierre solo antes de apagarlo a la fuerza (soltar el modelo de la
+# memoria lleva unos segundos).
+STOP_WAIT="${DAIMON_O_STOP_WAIT:-15}"
+
+# ¿Queda algún proceso del grupo que arrancó `setsid` (el núcleo abre uno por modelo)?
+group_alive() { kill -0 -- "-$1" 2>/dev/null || kill -0 "$1" 2>/dev/null; }
+
+parar() {
+  local name pid
+  local -a names=() pids=()
+  for name in puerta nucleo codigo; do
+    # Sólo se apaga lo que arrancó este script y sigue siendo lo que arrancó (`own_pid`).
+    if ! pid="$(own_pid "$name")"; then
+      echo "  $name: no lo arrancó este script (o ya no corre)"
+      rm -f "$RUN_DIR/$name.pid"
+      continue
+    fi
+    # La señal a los tres primero, así se cierran a la vez.
+    kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+    names+=("$name")
+    pids+=("$pid")
+  done
+  # «apagado» recién cuando el proceso terminó: antes se decía al mandar la señal y el puerto seguía
+  # ocupado unos segundos, así que un `arrancar` enseguida encontraba «algo» en :8005.
+  local deadline=$((SECONDS + STOP_WAIT)) i
+  for i in "${!pids[@]}"; do
+    pid="${pids[$i]}"
+    name="${names[$i]}"
+    while group_alive "$pid" && ((SECONDS < deadline)); do sleep 0.2; done
+    if group_alive "$pid"; then
+      kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+      local tries=0
+      while group_alive "$pid" && ((tries < 25)); do sleep 0.2; tries=$((tries + 1)); done
+      if group_alive "$pid"; then
+        echo "  $name: no se pudo apagar (PID $pid sigue vivo)"
+        continue
+      fi
+      echo "  $name: apagado a la fuerza (no se cerró en ${STOP_WAIT} s)"
+    else
+      echo "  $name: apagado"
+    fi
+    rm -f "$RUN_DIR/$name.pid"
+  done
+}
+
+case "${1:-}" in
+  instalar)
+    no_sudo instalar
+    for flag in "${@:2}"; do
+      case "$flag" in
+        --sin-placa) SIN_PLACA=1; LLAMA_VARIANT=cpu ;;
+        *) echo "ERROR: no conozco «$flag». Opciones de instalar: --sin-placa"; exit 2 ;;
+      esac
+    done
+    instalar ;;
+  arrancar) no_sudo arrancar; arrancar ;;
+  estado)   estado ;;
+  parar)    parar ;;
+  *)
+    sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 2 ;;
+esac

@@ -1,0 +1,197 @@
+<p align="center">
+  <img src="apps/shell/public/icons/daimon-icon-512.png" alt="DAIMON" width="140" height="140">
+</p>
+
+<h1 align="center">DAIMON</h1>
+
+<p align="center">
+  <strong>La inteligencia es para todos.</strong>
+</p>
+
+<p align="center">
+  Un compañero de IA que corre en tu máquina: ve lo que le mostrás, te habla,<br>
+  recuerda entre sesiones y trabaja con vos — con la nube sólo cuando vos la elegís.
+</p>
+
+<p align="center">
+  <a href="#-manifiesto">Manifiesto</a> ·
+  <a href="#-qué-es-daimon">Qué es</a> ·
+  <a href="#-instalar">Instalar</a> ·
+  <a href="#-el-móvil">El móvil</a> ·
+  <a href="#-arquitectura">Arquitectura</a> ·
+  <a href="#-filosofía">Filosofía</a> ·
+  <a href="#-licencia">Licencia</a>
+</p>
+
+---
+
+## ✦ Manifiesto
+
+<p align="center">
+  <em>Inteligencia al servicio de la humanidad</em>
+</p>
+
+Creemos que el conocimiento es una de las herramientas más poderosas para transformar el mundo.
+Y creemos que comprenderlo no debería ser un privilegio reservado a unos pocos.
+
+> **Daimon nace de una convicción: la inteligencia artificial debe estar al servicio de todas las personas, no solo de quienes pueden permitírsela.**
+
+Nuestra misión es construir un compañero inteligente, **universal, accesible y de libre elección**.
+Una inteligencia que acompañe a cada persona en su vida cotidiana, que simplifique lo complejo,
+resuelva problemas y, sobre todo, ayude a comprender.
+
+No queremos una inteligencia artificial que piense en lugar de las personas, sino una que amplíe
+sus capacidades. Que les permita aprender, crear, cuestionar y tomar decisiones con mayor autonomía.
+
+Aspiramos a reducir las barreras económicas y tecnológicas que separan a las personas del
+conocimiento, haciendo que una inteligencia verdaderamente útil esté al alcance de todos.
+
+> Porque creemos que **una sociedad donde más personas comprenden problemas complejos podría tomar mejores decisiones colectivas.**
+
+Sabemos que Daimon no resolverá por sí solo los grandes problemas de la humanidad. Pero creemos
+que cada persona que comprende mejor el mundo tiene más herramientas para contribuir a transformarlo.
+
+Nuestro horizonte es una humanidad **más consciente, más libre y más capaz de cooperar**.
+
+<h3 align="center">
+  No buscamos que la inteligencia artificial sustituya el potencial humano.<br>
+  Buscamos que lo multiplique.
+</h3>
+
+<p align="center">
+  <sub><strong>DAIMON</strong> — <em>La inteligencia es para todos.</em></sub>
+</p>
+
+---
+
+## 🧠 Qué es Daimon
+
+Un **compañero de IA que corre en tu computadora**, también en una laptop con una placa de 4 GB o sin placa. Conversa,
+habla, ve la pantalla cuando se lo pedís, programa sobre tus carpetas y hace tareas por vos. Para lo sensible, pregunta.
+
+> **Es una beta.** Anda todos los días en la máquina donde se hace, y en pocas más. Si algo falla, tocá la **llavecita**
+> al pie de la barra (o en el panel del móvil) y contalo: se convierte en un reporte acá, sin que necesites cuenta.
+
+| | Qué hace | Estado |
+|---|---|---|
+| 💬 **Charla** | Con un modelo local o uno de nube, con imágenes, archivos y un lienzo al lado. Un selector elige el modelo. | estable |
+| 🎤 **Voz** | Daimon habla con su propia voz, en el procesador. | estable · dictarle en el escritorio pide [un paso más](docs/guides/beta.md#que-te-escuche) |
+| 👀 **Acompañante** | Alt+Z para hablarle, Alt+X para escribirle, Alt+C para señalarle algo en la pantalla. | estable en Linux (Wayland) |
+| 🛠️ **Código** | Dos agentes, Arquitecto y Peón, trabajan en una copia aparte: tu carpeta no cambia hasta que aceptás. | estable |
+| 🤖 **Bots** | Agentes con nombre, misión y tareas programadas. Se crean hablándole a Mr. Bot Boss. | estable |
+| 📱 **Móvil** | La misma charla, los bots y el código desde Android, hablando con tu PC. | beta · iPhone, todavía no |
+| 🪟 **Windows** | Los mismos servicios, con PowerShell. | **sin probar en esta beta** |
+
+### Tus datos
+
+- **Quedan en tu computadora**: charlas, proyectos, bots y claves.
+- **La nube es opcional.** Si elegís un proveedor (DeepSeek, OpenRouter, Gemini…), lo que le preguntes va a ese
+  proveedor, con tu clave y bajo sus condiciones.
+- **El móvil** le habla a tu PC. Lejos de casa pasa por un servidor nuestro que sólo reenvía mensajes cifrados de punta
+  a punta: no puede leerlos ni los guarda. Tu PC no se conecta a él hasta que pedís el primer QR.
+- **Sin telemetría.** Lo único que sale hacia nosotros es el reporte que vos mandás.
+
+El detalle está en [daimon.soy/privacidad](https://daimon.soy/privacidad/).
+
+---
+
+## 🚀 Instalar
+
+**Linux x86_64**, probado en Ubuntu 24.04 y 26.04.
+
+| | Mínimo | Para el modelo local |
+|---|---|---|
+| Memoria | 8 GB | 16 GB; recomendado 32 |
+| Disco | 10 GB | 27 GB |
+| Placa | ninguna | NVIDIA de 4 GB o más; sin placa anda, más lento |
+
+Hacen falta git, curl, Python 3.11+, Node 22+, pnpm, Rust, uv y las bibliotecas de WebKitGTK
+([la línea para Ubuntu](docs/guides/beta.md#antes-de-instalar)). El instalador no usa `sudo`: si falta algo, dice qué y
+cómo ponerlo.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lucasmella-stack/Daimon/main/scripts/instalar.sh -o instalar-daimon.sh
+```
+
+```bash
+bash instalar-daimon.sh
+```
+
+Baja Daimon a `~/daimon`, instala lo necesario, baja el modelo local si tu equipo lo aguanta (14,6 GB), compila la app
+de escritorio y la deja en el menú. Se puede repetir: no pisa tu configuración.
+
+**Sólo con la nube**, sin bajar ningún modelo: `DAIMON_INSTALAR_MODELO=0 bash instalar-daimon.sh`, y después poné tu
+clave en **Cerebro → Modelos**.
+
+La [guía de la beta](docs/guides/beta.md) sigue desde acá: los primeros pasos, qué hacer si algo no levanta, actualizar y
+desinstalar.
+
+---
+
+## 📱 El móvil
+
+1. Bajá el APK de [la última versión](https://github.com/lucasmella-stack/Daimon/releases) en tu Android
+   (`arm64-v8a` es el de casi todos) e instalalo.
+2. En la PC, abajo a la izquierda, tocá tu nombre → **Conectar el teléfono**: aparece un QR.
+3. En el móvil, **QR**, y apuntá a la pantalla.
+
+Tu PC tiene que estar prendida: el móvil es una ventana a ella.
+
+---
+
+## 🏗️ Arquitectura
+
+```mermaid
+graph LR
+    Shell["Escritorio y navegador<br/>React · Tauri"] --> Rust
+    Movil["Móvil<br/>Expo"] -- "casa o relevo, cifrado" --> Rust
+    Rust["host-rs<br/>la puerta: autentica y reenvía"] --> Python
+    Python["host<br/>charla, código y bots"] --> Local["Modelos locales<br/>llama.cpp"]
+    Python -. "si la elegís" .-> Nube["Nube"]
+    Shell --> Voz["Voz<br/>Piper"]
+```
+
+```text
+apps/shell      la interfaz (React)              services/host      la charla, los agentes y los bots (Python)
+apps/desktop    la app de escritorio (Tauri)     services/host-rs   la puerta y el relevo (Rust)
+apps/mobile     la app móvil (Expo)              packages/core      lo que comparten la interfaz y el móvil
+corpora         los módulos de conocimiento      voice-packs        las voces
+```
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describe cómo funciona hoy: servicios, puertos y el recorrido de un turno.
+
+### Lo que vive aparte
+
+| | Para qué | Si no está |
+|---|---|---|
+| [misMEM](https://github.com/lucasmella-stack/misMEM) | Que recuerde entre charlas | Todo anda, sin memoria a largo plazo |
+| [MonkeyGrab](https://github.com/iDiagoValeta/localOllamaRAG) | Preguntarle a tus PDF en Proyectos | Proyectos no responde sobre documentos |
+| whisper.cpp | Dictarle en el escritorio | En el navegador dicta el propio navegador |
+
+---
+
+## 🧬 Filosofía
+
+- **Accesible por diseño.** Tiene que andar en la máquina que la gente ya tiene. Lo caro es opcional.
+- **Ampliar, no reemplazar.** Explica, muestra y pide permiso; una aprobación cubre una sola acción.
+- **Capas separadas.** Cada pieza habla por HTTP o MCP: cambiás de modelo sin tocar el resto.
+- **Se usa mientras se hace.** Crece con el uso real.
+
+---
+
+## 🤝 Contribuir
+
+Un reporte claro ya ayuda. Para tocar el código, [CONTRIBUTING.md](CONTRIBUTING.md). Un problema de seguridad va
+[en privado](SECURITY.md), no en un issue.
+
+---
+
+## 📄 Licencia
+
+[AGPL-3.0](LICENSE): podés usarlo, estudiarlo, cambiarlo y compartirlo; si lo ofrecés como servicio, tus cambios también
+se comparten. La voz de Daimon y el código de terceros tienen sus propias condiciones, en [NOTICE.md](NOTICE.md).
+
+<p align="center">
+  <strong>DAIMON</strong> — La inteligencia es para todos.<br>
+  <a href="https://daimon.soy">daimon.soy</a>
+</p>

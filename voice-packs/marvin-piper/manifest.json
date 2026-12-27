@@ -1,0 +1,7 @@
+{
+  "id": "marvin-piper",
+  "label": "Daimon",
+  "language": "es",
+  "engine": "piper",
+  "model_path": "marvin-piper.onnx"
+}

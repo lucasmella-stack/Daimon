@@ -1,0 +1,24 @@
+# Knowledge spore: zod.
+[manifest]
+name = "zod"
+domain = "lang/ts/zod"
+version = "0.1.0"
+visibility = "public"
+needs_neural = false
+
+[routing]
+trie_path = "knowledge/zod"
+keywords = ["zod", "schema", "z.object", "z.string", "parse", "safeparse", "infer", "validacion"]
+
+[execution]
+mode = "knowledge"
+
+[knowledge]
+content = """
+Zod = validación de esquemas en TypeScript con inferencia de tipos. `import { z } from "zod"`.
+- Esquema: `const User = z.object({ id: z.number(), name: z.string().min(1), email: z.string().email().optional() })`.
+- Tipo inferido: `type User = z.infer<typeof User>` (no repetís el tipo).
+- Validar: `User.parse(data)` (tira ZodError si falla) o `User.safeParse(data)` → `{ success, data | error }` (sin throw).
+- Combinadores: `z.array(z.string())`, `z.union([...])` o `z.enum(["a","b"])`, `z.record(z.string())`, `.nullable()`, `.default(x)`, `.transform(fn)`.
+- Refinar: `.refine(v => v > 0, "debe ser positivo")`. Ideal para validar inputs de API/forms en los bordes (junto a TS estricto).
+"""

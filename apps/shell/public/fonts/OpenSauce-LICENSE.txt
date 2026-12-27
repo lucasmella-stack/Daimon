@@ -1,0 +1,5 @@
+Open Sauce One / Open Sauce Sans — Copyright (c) 2020 The Open Sauce One / Open Sauce Sans Authors.
+Licensed under the SIL Open Font License, Version 1.1: full texts in
+OpenSauceOne-OFL.txt and OpenSauceSans-OFL.txt (this folder).
+Source: https://github.com/marcologous/Open-Sauce-Fonts
+Used by Daimon's "Auro" skin (the typography of https://aurobot.ai).

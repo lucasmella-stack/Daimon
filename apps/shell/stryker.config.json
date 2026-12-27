@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "reporters": [
+    "clear-text"
+  ],
+  "concurrency": 3,
+  "tempDirName": ".stryker-tmp",
+  "plugins": [
+    "@stryker-mutator/vitest-runner"
+  ],
+  "mutate": [
+    "src/voice/transcriptFilters.ts",
+    "src/app/chat/streamSegments.ts",
+    "src/components/chat/artifacts.ts",
+    "src/app/providers/catalog.ts"
+  ],
+  "vitest": {
+    "configFile": "vitest.stryker.config.ts"
+  }
+}

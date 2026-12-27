@@ -1,0 +1,55 @@
+[package]
+name = "daimon-desktop"
+version = "0.1.1-beta.1"
+edition = "2021"
+description = "Daimon native desktop wrapper with a global summon hotkey."
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# `unstable`: webviews hijas (el navegador incrustado del editor, ver browser.rs).
+tauri = { version = "2", features = ["tray-icon", "unstable"] }
+serde = { version = "1", features = ["derive"] }
+# Diálogo nativo de carpeta para el modo Work del chat (WebKitGTK no tiene showDirectoryPicker).
+rfd = "0.15"
+tauri-plugin-single-instance = "2"
+# Para inyectar el texto del chat de la pantallita en la ventana principal sin escapar a mano.
+serde_json = "1"
+
+# Hook nativo de teclado para los atajos globales de Windows (ver win_hotkeys.rs).
+# Misma versión que ya trae wry, para no duplicar el árbol.
+[target.'cfg(windows)'.dependencies]
+# `Win32_System_Threading` es para `AttachThreadInput` (ver `screen::take_keyboard`).
+# `Win32_System_LibraryLoader` es para `GetModuleHandleW` al crear las capas de la estela.
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_HiDpi", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_System_LibraryLoader"] }
+# El permiso de micrófono de WebView2 se engancha con COM (ver win_webview.rs). Misma versión
+# que ya trae wry/tauri, para no duplicar el árbol.
+webview2-com = "0.38"
+# Captura de pantalla nativa de Windows: GDI entrega píxeles BGRA y acá se escalan y se
+# comprimen a JPEG (ver win_capture.rs). Sin `default-features`: sólo hace falta el códec.
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+# El JPEG viaja en base64 por el puente nativo; la misma versión que ya trae el árbol.
+base64 = "0.22"
+
+# La parte pura de `win_capture.rs` compila y se prueba en Linux y macOS: `cargo test` la corre
+# acá aunque GDI no exista. Estas son las mismas versiones que usa Windows.
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+base64 = "0.22"
+
+# Ajustes del webview que Tauri no expone: autoplay y micrófono (ver main.rs).
+# Misma versión que ya trae wry, para no duplicar el árbol.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "2.0", features = ["v2_38"] }
+# Para pedir el foco con la hora del servidor X (ver `screen::take_keyboard`). Las mismas
+# versiones que ya trae tao.
+gtk = "0.18"
+gdkx11 = "0.18"
+# La imagen pegada viaja en base64 por el puente nativo (ver clipboard.rs); la misma de Windows.
+base64 = "0.22"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

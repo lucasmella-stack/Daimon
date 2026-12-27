@@ -1,0 +1,8 @@
+# Opciones de Chromium en la computadora del bot (Debian las lee de /etc/chromium.d al abrirlo, sea
+# desde el panel, el menú, un enlace o la terminal). El contenedor ya lo encierra (sin privilegios ni
+# capacidades, red de la casa cerrada), y el sandbox propio de Chromium pide permisos que acá no hay:
+# sin --no-sandbox se cierra apenas abre. `--test-type` saca la barra que avisa de esa opción.
+# El puerto de depuración, sólo en el loopback del contenedor: la API mira por ahí en qué sitio está
+# el foco antes de escribir una clave de la bóveda (secreto.py). Una página web no puede usarlo:
+# Chromium rechaza el WebSocket que llega con Origin, y una página siempre lo manda.
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox --no-first-run --no-default-browser-check --password-store=basic --test-type --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222"

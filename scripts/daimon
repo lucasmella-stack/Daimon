@@ -1,0 +1,1256 @@
+#!/usr/bin/env bash
+# Daimon: levanta, para y revisa el stack completo. Idempotente a propósito —
+# si un servicio ya está en su puerto, NO lo vuelve a arrancar. Levantarlo dos
+# veces deja procesos zombis peleando por el puerto (y con XTTS, varios GB de
+# RAM por instancia).
+#
+#   daimon up          levanta lo que falte y deja la app servida
+#   daimon down        para todo
+#   daimon status      qué está vivo
+#   daimon pids        qué procesos mataría `down` (auditoría)
+#   daimon logs [srv]  sigue los logs
+#   daimon restart
+#
+# Se corre desde el clon, sin instalar nada: ./scripts/daimon up. A propósito no
+# se enlaza en el PATH como `daimon`: engines/core ya declara un console script
+# con ese nombre ([project.scripts] daimon = daimon_core.cli:app) y serían dos
+# comandos distintos llamados igual.
+#
+# Servicios: llama-server :8000 (u Ollama :11434, nunca los dos) · host-rs · host-python · voz :7869
+#            whisper :8001 (dictado; whisper.cpp — el fallback Web Speech API
+#            no existe en WebKitGTK, sin este servicio la app de escritorio
+#            escucha pero no transcribe)
+#            shell :5273 (la app en el navegador, servida desde el build). NO
+#            es el 5173: ese es el default de Vite, y este preview vive suelto
+#            tras `up` — en el 5173 le robaba el puerto a cualquier otro
+#            proyecto Vite de la máquina (issue #265). El `vite dev` interactivo
+#            (pnpm dev:shell) sí usa el 5173, pero ese muere con su terminal.
+#
+# Los puertos de los dos hosts NO se hardcodean: los elige setup-workbench.py
+# entre 8180/8280/8380/8080 según cuál esté libre y los escribe en
+# services/host/.env. Ver port_of().
+set -uo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RUN="${DAIMON_RUN_DIR:-$REPO/.daimon-runtime/run}"
+mkdir -p "$RUN"
+
+ENV_FILE="$REPO/services/host/.env"
+
+# El puerto que setup-workbench.py dejó escrito, o el default si aún no corrió.
+# Se LEE, no se hace `source`: el .env es de confianza, pero sourcearlo para
+# sacar un número convierte cualquier línea del archivo en código de este
+# script. Acá solo entra lo que ya era un número.
+env_port() {
+  local clave="$1" fallback="$2" valor=""
+  if [ -r "$ENV_FILE" ]; then
+    # Llaves en $clave: pegado a un `[` bash lo lee como expansión de array.
+    valor="$(sed -n "s/^[[:space:]]*${clave}[[:space:]]*=[[:space:]]*[\"']\{0,1\}\([0-9]\{1,5\}\)[\"']\{0,1\}[[:space:]]*\$/\\1/p" "$ENV_FILE" | tail -1)"
+  fi
+  echo "${valor:-$fallback}"
+}
+
+# Como env_port, pero para strings (rutas, tokens): sin la restricción a
+# dígitos. Usado para leer DAIMON_MONKEYGRAB_ROOT antes de arrancar `rag`.
+env_value() {
+  local clave="$1" valor=""
+  if [ -r "$ENV_FILE" ]; then
+    valor="$(sed -n "s/^[[:space:]]*${clave}[[:space:]]*=[[:space:]]*[\"']\{0,1\}\([^\"']*\)[\"']\{0,1\}[[:space:]]*\$/\\1/p" "$ENV_FILE" | tail -1)"
+  fi
+  echo "$valor"
+}
+
+# Una clave con override explícito en el entorno del proceso, si no lo que
+# dice el .env del host, si no el default. El .env se LEE (env_value), nunca
+# se ejecuta: ver env_port.
+scoped_env() {
+  local clave="$1" defecto="${2:-}" valor="${!1:-}"
+  if [ -z "$valor" ]; then
+    valor="$(env_value "$clave")"
+  fi
+  echo "${valor:-$defecto}"
+}
+
+# Como env_port, pero el ENTORNO del proceso manda sobre el .env (scoped_env).
+# Lo usan los puertos: un DAIMON_*_PORT exportado en la sesión tiene que mover
+# el stack en los DOS lanzadores (daimon.ps1 lee igual desde que se alineó).
+scoped_port() {
+  local valor="${!1:-}"
+  if [ -n "$valor" ]; then
+    if [[ "$valor" =~ ^[0-9]{1,5}$ ]]; then echo "$valor"; else echo "$2"; fi
+  else
+    env_port "$1" "$2"
+  fi
+}
+
+# Copia al entorno solo las claves que el headless de MonkeyGrab lee
+# (roles MONKEYGRAB_*/OLLAMA_*, ajustes RAG_* y modelo, flags USAR_* del
+# pipeline). El .env del host trae DAIMON_API_KEY y claves cloud que un
+# tercer proceso no necesita: sourcearlo entero se las regalaba (set -a).
+# El entorno explícito manda sobre el .env; lo ausente queda sin setear y
+# el headless usa su default. OJO: el headless IGNORA settings.json — estos
+# flags de entorno son el único camino operativo (en 8 GB: USAR_RERANKER=False).
+rag_scoped_env() {
+  local linea clave
+  [ -r "$ENV_FILE" ] || return 0
+  while IFS= read -r linea; do
+    # Issue 182: el grep admite sangría inicial (`^[[:space:]]*KEY=`), pero el
+    # case comparaba la línea cruda: ` MONKEYGRAB_PROFILE=lite` no casaba con
+    # `MONKEYGRAB_*=*` y no se exportaba, mientras env_value sí la leía. Se
+    # recorta el sangrado para que case vea la clave como la ve env_value.
+    linea="${linea#"${linea%%[![:space:]]*}"}"
+    case "$linea" in
+      MONKEYGRAB_*=*|OLLAMA_*=*|RAG_*=*|USAR_*=*|EXPANDIR_CONTEXTO=*|MAX_CONTEXTO_CHARS=*|CONTEXTUAL_DOC_CHARS=*|MODELO_DESC=*|DOCS_FOLDER=*|RERANKER_*=*|MINERU_DEVICE_MODE=*)
+        clave="${linea%%=*}"
+        clave="$(printf '%s' "$clave" | tr -d '[:space:]')"
+        case "$clave" in ''|*[!A-Za-z0-9_]*) continue ;; esac
+        if [ -z "${!clave:-}" ]; then
+          export "$clave=$(env_value "$clave")"
+        fi
+        ;;
+    esac
+  done < <(grep -E '^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*[[:space:]]*=' "$ENV_FILE")
+}
+
+# 8180 y 8082 son los defaults de setup-workbench.py, no la verdad: en una
+# máquina con el 8180 ocupado elige otro, y hardcodear el 8180 hacía que
+# `status` dijera "host-rs caído" con host-rs vivo, y que `up` arrancara un
+# segundo host-rs que moría al chocar contra el primero.
+port_of() {
+  case "$1" in
+    llm) scoped_port DAIMON_LLM_PORT 8000;;
+    embed) scoped_port DAIMON_EMBED_PORT 8091;;
+    helper) scoped_port DAIMON_HELPER_PORT 8002;;
+    nucleo) scoped_port DAIMON_NUCLEO_PORT 8005;;
+    hostrs) scoped_port DAIMON_HOST_PORT 8180;;
+    host) scoped_port DAIMON_HOST_PYTHON_PORT 8082;;
+    rag) scoped_port DAIMON_MONKEYGRAB_PORT 5050;;
+    voice) echo 7869;;
+    whisper) echo 8001;;
+    shell) scoped_port DAIMON_SHELL_PORT 5273;;
+  esac
+}
+# La carpeta del repo como regex (escapada), para anclar los patrones a ESTE clon.
+repo_regex() { printf '%s' "$REPO" | sed 's/[][\.^$*+?(){}|\\]/\\&/g'; }
+# Patrón de línea de comando de CADA servicio. Es lo único por lo que se mata:
+# nunca por PPID. Con `setsid` el padre de un servicio es `systemd --user`, y
+# matarlo CIERRA LA SESIÓN del usuario — pasó de verdad el 2026-08-22.
+pattern_of() {
+  case "$1" in
+    # El wrapper va anclado a ESTE repo: un start-llm.sh de otro checkout no es nuestro.
+    llm)    printf 'llama-server --model|%s/scripts/start-llm\\.sh' "$(repo_regex)" ;;
+    # Anclado a su alias (como helper): el comando del embedder usa `-m` y su
+    # alias `daimon-embed`, así que este patrón no puede matchear el llama-server
+    # del modelo ni el del auxiliar, ni al revés.
+    embed)  echo 'llama-server.*--alias daimon-embed|scripts/start-embed\.sh' ;;
+    helper) echo 'llama-server.*--alias daimon-helper|scripts/start-helper\.sh' ;;
+    # El enrutador del núcleo: anclado a SU archivo de presets. Arranca con `--host` primero para
+    # no cumplir el patrón de `llm` («llama-server --model» también matchea «--models-preset»).
+    nucleo) printf 'llama-server.*--models-preset .*nucleo-models\\.ini|%s/scripts/start-nucleo\\.sh' "$(repo_regex)" ;;
+    hostrs) echo 'target/release/host-rs' ;;
+    host)   echo 'daimon_host\.server' ;;
+    rag)    echo 'rag\.headless' ;;
+    voice)  echo 'local_voice_server' ;;
+    # Anclado a su puerto: `restart-one whisper` lo dispara un endpoint, y matar
+    # el whisper.cpp de otro proyecto (o un editor con un archivo de ese nombre)
+    # sería un daño ajeno.
+    whisper) printf 'whisper-server .*--port %s( |$)' "$(port_of whisper)" ;;
+    # El vigía del traje (`daimon-traje vigilar`) es de ESTA carpeta: el binario vive en su
+    # services/host-rs/target, y el patrón lo ancla a esa ruta para no matar el de otro clon.
+    traje)  printf '%s/services/host-rs/target/release/daimon-traje vigilar' \
+              "$(printf '%s' "$REPO" | sed 's/[][\.^$*+?(){}|\\]/\\&/g')" ;;
+    # Anclado al repo, a diferencia del resto: `vite preview` es un comando
+    # genérico y matar el de otro proyecto abierto en la misma máquina sería
+    # un daño ajeno. Los metacaracteres de la ruta se escapan porque esto
+    # entra en un grep -E (un directorio "daimon-1.2" traería comodines).
+    shell)  printf '%s/apps/shell/node_modules.*preview' \
+              "$(printf '%s' "$REPO" | sed 's/[][\.^$*+?(){}|\\]/\\&/g')" ;;
+  esac
+}
+label_of() { case "$1" in llm) if [ "$(resolve_llm_provider)" = ollama ]; then echo "Ollama"; else echo "llama-server"; fi;; embed) echo "embeddings (embeddinggemma-2)";; helper) echo "Qwen auxiliar";; nucleo) echo "núcleo local (charla y visión)";; hostrs) echo "host-rs";; host) echo "host-python";; rag) echo "RAG (MonkeyGrab)";; voice) echo "voz (Daimon)";; whisper) echo "oído (Whisper)";; shell) echo "app (shell)";; traje) echo "vigía del traje";; esac; }
+
+# Perfil del RAG de Proyectos: `standard` o `lite` (preset liviano de MonkeyGrab
+# + generador 2B). DAIMON_RAG_PROFILE (entorno del proceso o .env, ver
+# scoped_env) manda. Si no está seteado —o trae otra cosa— se deduce de la VRAM
+# LIBRE, no de la total: el modelo de chat de Daimon arranca antes que `rag` y se
+# queda su parte, así que lo que importa es lo que le queda al RAG. Con menos de
+# DAIMON_RAG_MIN_FREE_MIB (6000 por defecto), o sin `nvidia-smi`/salida
+# ilegible, → `lite`; con eso o más → `standard`. Medido el 2026-10-16 en una
+# RTX 4060 de 8 GB con Qwen3-VL-30B cargado: 786 MiB libres, y MinerU revienta
+# con CUDA OOM al indexar en los dos perfiles. Cada arranque lo resuelve solo
+# (el .env no se reescribe) y deja el motivo en rag_profile_reason, que
+# `status` muestra al lado del perfil.
+rag_profile_value=""
+rag_profile_reason=""
+rag_profile() {
+  local explicito vram minimo perfil motivo
+  explicito="$(scoped_env DAIMON_RAG_PROFILE)"
+  case "$explicito" in
+    standard|lite)
+      perfil="$explicito"; motivo="forzado por DAIMON_RAG_PROFILE" ;;
+    *)
+      # `noheader,nounits` deja solo el número. head -n1 por si hay varias GPU;
+      # tr se queda con los dígitos y descarta espacios o un "N/A".
+      vram="$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -n1 | tr -dc '0-9')"
+      minimo="$(scoped_env DAIMON_RAG_MIN_FREE_MIB 6000)"
+      if [ -z "$vram" ]; then
+        perfil="lite"; motivo="sin GPU NVIDIA"
+      elif [ "$vram" -lt "$minimo" ]; then
+        perfil="lite"; motivo="${vram} MiB de VRAM libre"
+      else
+        perfil="standard"; motivo="${vram} MiB de VRAM libre"
+      fi ;;
+  esac
+  rag_profile_value="$perfil"
+  rag_profile_reason="$motivo"
+  echo "$perfil"
+}
+
+# main de MonkeyGrab es el RAG completo; la variante de 4 GB vive en su rama
+# `rag-lite`, en otro checkout. Cada uno tiene su pin: el host compara el commit
+# que corre con el del perfil que arrancó, no con uno fijo.
+rag_pin_path() {
+  if [ "$(rag_profile)" = "lite" ]; then
+    echo "$REPO/services/host/monkeygrab-lite.pin"
+  else
+    echo "$REPO/services/host/monkeygrab.pin"
+  fi
+}
+
+SERVICES=(llm hostrs host rag voice whisper shell)
+if [[ "$(scoped_env DAIMON_LOCAL_TEAM 0)" == "1" ]]; then
+  SERVICES=(llm helper hostrs host rag voice whisper shell)
+fi
+# embeddinggemma-2 es el ÚNICO embedder que Daimon arranca, y lo sirve el
+# servicio `embed` en CPU. Tiene que estar arriba ANTES de que MonkeyGrab
+# empiece a indexar o a preguntar: se inserta justo antes de `rag`, SIEMPRE.
+con_embed=()
+for svc in "${SERVICES[@]}"; do
+  [ "$svc" = "rag" ] && con_embed+=(embed)
+  con_embed+=("$svc")
+done
+SERVICES=("${con_embed[@]}")
+# El núcleo local (Gemma E2B para charlar, GLM-OCR y Qwen3-VL para ver, en el procesador;
+# scripts/start-nucleo.sh) es opcional: con
+# DAIMON_LOCAL_NUCLEO=1 va justo después del modelo, para que el host la encuentre al arrancar.
+if [[ "$(scoped_env DAIMON_LOCAL_NUCLEO 0)" == "1" ]]; then
+  con_nucleo=()
+  for svc in "${SERVICES[@]}"; do
+    con_nucleo+=("$svc")
+    [ "$svc" = "llm" ] && con_nucleo+=(nucleo)
+  done
+  SERVICES=("${con_nucleo[@]}")
+fi
+# Selector compartido con daimon.ps1 (DAIMON_SERVICES=a,b): lo usa el shim de
+# start-daimon-prod.ps1 para traducir sus viejos -Skip*. Sin selector, todo.
+if [ -n "${DAIMON_SERVICES:-}" ]; then
+  filtrados=()
+  for svc in "${SERVICES[@]}"; do
+    case ",${DAIMON_SERVICES}," in *",$svc,"*) filtrados+=("$svc");; esac
+  done
+  SERVICES=("${filtrados[@]}")
+fi
+
+# Se lee toda la salida de `ss` antes de buscar: con `pipefail`, `ss | grep -q` daba falso cuando grep
+# salía antes de que ss terminara de escribir (SIGPIPE). 18/12: `up` vio libres :5050, :5273 y :8001
+# tomados y dejó tres whisper repartiéndose los dictados en el mismo puerto.
+listening() { local socks; socks="$(ss -tln 2>/dev/null)"; grep -q ":$1 " <<<"$socks"; }
+owner_pid() { ss -tlnp 2>/dev/null | grep ":$1 " | grep -oE 'pid=[0-9]+' | head -1 | cut -d= -f2; }
+
+# ¿El dueño del puerto es NUESTRO para este servicio? 0=sí · 1=ajeno · 2=no se
+# pudo mirar (sin PID o sin /proc legible). Con el puerto ocupado por otro
+# proyecto, reportar el servicio "arriba" es el "caído" mentiroso del
+# CONTRIBUTING al revés: era exactamente lo que pasaba con el preview del shell
+# en el 5173, el default de Vite (issue #265).
+port_owner_is_ours() {
+  local svc="$1" pid="$2" cmd
+  [ -n "$pid" ] && [ -r "/proc/$pid/cmdline" ] || return 2
+  cmd="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)"
+  is_service_proc "$svc" "$pid" "$cmd"
+}
+
+# Si el dueño del puerto es el mismo servicio de OTRA instalación de Daimon (otro clon, o el host de
+# una rama), devuelve su carpeta. No es «un proceso ajeno»: es un Daimon, y el aviso lo tiene que
+# decir, con la carpeta desde la que se lo apaga.
+other_daimon_dir() {
+  local svc="$1" pid="$2" cmd dir
+  [ -n "$pid" ] && [ -r "/proc/$pid/cmdline" ] || return 1
+  cmd="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)"
+  case "$svc" in
+    hostrs|host)
+      is_service_cmd "$svc" "$cmd" || return 1
+      dir="$(readlink "/proc/$pid/cwd" 2>/dev/null)"
+      case "$dir" in */services/host-rs|*/services/host) echo "${dir%/services/*}" ;; *) return 1 ;; esac ;;
+    shell)
+      # El preview del shell lleva la carpeta de su clon en la línea de comando.
+      dir="$(printf '%s' "$cmd" | grep -oE '/[^ ]*/apps/shell/node_modules[^ ]* .*preview' | head -1)"
+      [ -n "$dir" ] || return 1
+      echo "${dir%%/apps/shell/node_modules*}" ;;
+    *) return 1 ;;
+  esac
+}
+
+# El entorno de un snap (VS Code, por ejemplo) filtra GTK_PATH/XDG_* que rompen
+# binarios del sistema. Los servicios se lanzan con eso limpio.
+# XDG_DATA_DIRS fijo para no heredar el de una terminal snap (VS Code), pero con las
+# carpetas donde snap y flatpak dejan sus .desktop: sin ellas `xdg-open` no encuentra el
+# navegador por defecto (Chromium/Firefox de snap) y abría los enlaces de Conectar en el
+# editor de texto.
+clean_env() {
+  local unsets=()
+  while read -r v; do unsets+=(-u "$v"); done < <(env | grep -oE "^(SNAP[A-Z_]*|GTK_PATH|GIO_MODULE_DIR|GTK_EXE_PREFIX|LOCPATH|GSETTINGS_SCHEMA_DIR|LD_LIBRARY_PATH)=" | tr -d '=')
+  env "${unsets[@]}" XDG_DATA_HOME="$HOME/.local/share" \
+    XDG_DATA_DIRS="/usr/local/share:/usr/share:/var/lib/snapd/desktop:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share" "$@"
+}
+
+# Igual que MODEL_CONFIG (`.daimon-runtime/local-model.env`, sourceado por
+# scripts/start-llm.sh): un archivo runtime no versionado, escrito por este
+# mismo repo/usuario (nunca por un instalador de terceros), así que se
+# sourcea directo en vez de parsearse con sed como el .env de setup-workbench
+# (ese SÍ puede traer procedencia externa). Antes `DAIMON_VOICE_SCRIPT` sólo
+# se leía del entorno del proceso: no había forma de dejar elegida la voz sin
+# anteponer la variable a cada `daimon up` a mano. Si el entorno YA la trae
+# seteada (override explícito, ej. `DAIMON_VOICE_SCRIPT=x bash scripts/daimon
+# up`), el archivo no la pisa.
+# La ventana del modelo local, de la misma fuente que `scripts/start-llm.sh`
+# (`.daimon-runtime/local-model.env`, default 16384). El host la necesita para
+# recortar la conversación del agente antes de pasarse (#261) y para el
+# Resumen del editor; antes sólo la recibía llama-server. El entorno manda.
+resolve_model_ctx() {
+  local ctx="${DAIMON_CTX:-}" mconfig="${DAIMON_LOCAL_MODEL_CONFIG:-$REPO/.daimon-runtime/local-model.env}"
+  if [ -z "$ctx" ] && [ -f "$mconfig" ]; then
+    ctx="$(sed -n 's/^[[:space:]]*DAIMON_CTX[[:space:]]*=[[:space:]]*["'\'']\{0,1\}\([0-9][0-9]*\).*/\1/p' "$mconfig" | tail -1)"
+  fi
+  echo "${ctx:-16384}"
+}
+
+# El modo de pensamiento con el que arranca llama-server (`0`, `1` o `agente`),
+# para que el host crea lo mismo. Al revés que la ventana, acá el archivo le gana
+# al entorno: es lo que hace `start-llm.sh`, que sourcea `local-model.env` encima
+# del entorno, y se lo copia tal cual (sourceando, no leyendo con sed). Si el host
+# creyera «agente» con un llama-server que arrancó con el pensamiento prohibido,
+# el razonamiento saldría pegado en la respuesta, sin marca que lo delate.
+resolve_llm_thinking() {
+  local mconfig="${DAIMON_LOCAL_MODEL_CONFIG:-$REPO/.daimon-runtime/local-model.env}"
+  (
+    if [ -f "$mconfig" ]; then
+      set -a
+      # shellcheck disable=SC1090
+      source "$mconfig" >/dev/null 2>&1
+      set +a
+    fi
+    echo "${DAIMON_LLM_THINKING:-0}"
+  )
+}
+
+# El modelo que MonkeyGrab pide por la puerta cruda del host. `local` es «el que el host tenga
+# cargado» (`models_routes.LOCAL_MODEL`): el host es el único que sabe cuál es. Antes se le
+# pasaba el alias de `local-model.env` y dos veces dejó de coincidir con lo que el host sirve
+# (30/10 con `qwen3-vl-30b`; 20/11 con `gemma4-e4b` y el núcleo sirviendo `daimon-charla`):
+# cada pregunta a los documentos daba 404 «unknown model». Un DAIMON_LLM_MODEL explícito manda.
+resolve_rag_model() {
+  local modelo
+  modelo="$(scoped_env DAIMON_LLM_MODEL)"
+  echo "${modelo:-local}"
+}
+
+# Proveedor del modelo local de chat: llama-server (el de siempre) u Ollama.
+# Nunca los dos a la vez: con 8 GB de VRAM no caben dos modelos de chat (ver
+# daimon_host/backends/local_switch.py). Orden: el entorno, lo último elegido en
+# el selector (`local-selection.env`, lo escribe el host), `local-model.env`.
+local_config_value() {
+  local clave="$1" archivo valor=""
+  for archivo in "${DAIMON_LOCAL_SELECTION_FILE:-$REPO/.daimon-runtime/local-selection.env}" \
+                 "${DAIMON_LOCAL_MODEL_CONFIG:-$REPO/.daimon-runtime/local-model.env}"; do
+    [ -f "$archivo" ] || continue
+    valor="$(sed -n "s/^[[:space:]]*${clave}[[:space:]]*=[[:space:]]*[\"']\{0,1\}\([^\"' ]*\).*/\\1/p" "$archivo" | tail -1)"
+    [ -n "$valor" ] && { echo "$valor"; return; }
+  done
+}
+
+# El núcleo local (DAIMON_LOCAL_NUCLEO=1, scripts/start-nucleo.sh): la charla la da Gemma E2B en
+# el procesador y la placa queda para Mellum, fijo, con el perfil de código (12/11/2026).
+nucleo_on() { [ "$(scoped_env DAIMON_LOCAL_NUCLEO 0)" = "1" ]; }
+
+code_model_config() {
+  echo "$(scoped_env DAIMON_CODE_MODEL_CONFIG "$REPO/.daimon-runtime/local-model.codigo.env")"
+}
+
+# La ventana de la charla del núcleo: el entorno, si no `nucleo.env`, si no 8192 (start-nucleo.sh).
+resolve_charla_ctx() {
+  local ctx="${DAIMON_CHARLA_CTX:-}" nconfig="${DAIMON_NUCLEO_CONFIG:-$REPO/.daimon-runtime/nucleo.env}"
+  if [ -z "$ctx" ] && [ -f "$nconfig" ]; then
+    ctx="$(sed -n 's/^[[:space:]]*DAIMON_CHARLA_CTX[[:space:]]*=[[:space:]]*["'\'']\{0,1\}\([0-9][0-9]*\).*/\1/p' "$nconfig" | tail -1)"
+  fi
+  echo "${ctx:-8192}"
+}
+
+resolve_llm_provider() {
+  local proveedor; proveedor="$(scoped_env DAIMON_LLM_PROVIDER)"
+  [ -z "$proveedor" ] && proveedor="$(local_config_value DAIMON_LLM_PROVIDER)"
+  case "$proveedor" in ollama) echo ollama;; *) echo llama-server;; esac
+}
+
+resolve_ollama_model() {
+  local tag; tag="$(scoped_env DAIMON_OLLAMA_MODEL)"
+  [ -z "$tag" ] && tag="$(local_config_value DAIMON_OLLAMA_MODEL)"
+  echo "$tag"
+}
+
+ollama_url() { local url; url="$(scoped_env DAIMON_OLLAMA_URL http://127.0.0.1:11434)"; echo "${url%/}"; }
+ollama_port() { local p; p="$(ollama_url | sed -n 's|.*:\([0-9]\{1,5\}\)$|\1|p')"; echo "${p:-11434}"; }
+
+# Lo que Ollama tiene en memoria, un tag por línea (sin python: es un grep del JSON).
+ollama_loaded() { curl -s -m 3 "$(ollama_url)/api/ps" 2>/dev/null | grep -oE '"name": *"[^"]*"' | cut -d'"' -f4; }
+
+# Vacía Ollama (keep_alive 0). El daemon sigue vivo: es un servicio del sistema, no nuestro.
+ollama_unload_all() {
+  local tag
+  for tag in $(ollama_loaded); do
+    curl -s -m 30 -o /dev/null "$(ollama_url)/api/generate" -d "{\"model\":\"$tag\",\"keep_alive\":0}" \
+      && echo "  Ollama: descargado $tag (un solo modelo de chat en memoria)"
+  done
+}
+
+# El `llm` con Ollama: no se arranca nada, se comprueba que esté y que tenga el modelo.
+ollama_ready() {
+  local url tag version; url="$(ollama_url)"; tag="$(resolve_ollama_model)"
+  version="$(curl -s -m 3 "$url/api/version" 2>/dev/null | grep -oE '"version": *"[^"]*"' | cut -d'"' -f4)"
+  if [ -z "$version" ]; then
+    echo "  Ollama no responde en $url — hay que arrancarlo (systemctl start ollama) o volver a llama-server (DAIMON_LLM_PROVIDER)"
+    return 1
+  fi
+  if [ -z "$tag" ]; then
+    echo "  Ollama $version: falta DAIMON_OLLAMA_MODEL (el tag del modelo de chat)"
+    return 1
+  fi
+  case "$tag" in */*:*|*:*) ;; *) tag="$tag:latest";; esac
+  if ! curl -s -m 5 "$url/api/tags" 2>/dev/null | grep -oE '"name": *"[^"]*"' | cut -d'"' -f4 | grep -qxF "$tag"; then
+    echo "  Ollama $version no tiene $tag — para bajarlo: ollama pull $tag"
+    return 1
+  fi
+  echo "  Ollama $version en $url con $tag (externo: Daimon no lo arranca ni lo para)"
+}
+
+# Los datos de la persona (chats, proyectos, bots, teléfono, historial de agentes) viven fuera del
+# clon: una instalación nueva en otra carpeta los encuentra. Dónde, y la mudanza de la primera vez,
+# lo resuelve el host (`daimon_host/datos.py`, el mismo código en Linux y en Windows): la carpeta
+# del usuario para una instalación, la propia para un worktree de rama, o `DAIMON_DATA_DIR`.
+# Imprime la carpeta; si la mudanza falla no imprime nada y el host no debe arrancar vacío.
+data_dir_python() { echo "$REPO/services/host/.venv/bin/python"; }
+
+prepare_data_dir() {
+  local registro="$RUN/datos.log" carpeta
+  carpeta="$(cd "$REPO/services/host" && DAIMON_DATA_DIR="$(scoped_env DAIMON_DATA_DIR)" \
+    "$(data_dir_python)" -m daimon_host.datos preparar --env-file "$ENV_FILE" 2> "$registro")"
+  local estado=$?
+  cat "$registro" >&2
+  if [ "$estado" != 0 ] || [ -z "$carpeta" ]; then
+    echo "  host-python NO arranca: no se pudieron preparar los datos (arriba dice por qué)" >&2
+    return 1
+  fi
+  echo "$carpeta"
+}
+
+resolve_data_dir() {
+  [ -x "$(data_dir_python)" ] || return 0
+  ( cd "$REPO/services/host" && DAIMON_DATA_DIR="$(scoped_env DAIMON_DATA_DIR)" \
+      "$(data_dir_python)" -m daimon_host.datos donde 2>/dev/null )
+}
+
+resolve_voice_script() {
+  local vconfig="${DAIMON_VOICE_CONFIG:-$REPO/.daimon-runtime/voice.env}"
+  if [ -z "${DAIMON_VOICE_SCRIPT:-}" ] && [ -f "$vconfig" ]; then
+    source "$vconfig"
+  fi
+  echo "${DAIMON_VOICE_SCRIPT:-voice:serve}"
+}
+
+# El modelo de Whisper elegido en Cerebro → Modelos (`.daimon-runtime/whisper.env`,
+# escrito por el host: ver daimon_host/senses.py). Igual que la voz: si el
+# entorno ya trae DAIMON_WHISPER_MODEL, el archivo no lo pisa.
+resolve_whisper_model() {
+  local wconfig="${DAIMON_WHISPER_CONFIG:-$REPO/.daimon-runtime/whisper.env}"
+  if [ -z "${DAIMON_WHISPER_MODEL:-}" ] && [ -f "$wconfig" ]; then
+    source "$wconfig"
+  fi
+  echo "${DAIMON_WHISPER_MODEL:-$HOME/models/daimon/whisper/ggml-small.bin}"
+}
+
+# El detector de voz (Silero) que decide si en el audio hay alguien hablando. Sin él, Whisper convierte música,
+# teclas y silencio en frases. Se usa el que viene con whisper.cpp si no hay uno junto a los modelos.
+resolve_whisper_vad() {
+  local candidato
+  local lugares=("$HOME/models/daimon/whisper/ggml-silero-v6.2.0.bin"
+    "$HOME/.local/src/whisper.cpp/models/for-tests-silero-v6.2.0-ggml.bin")
+  [ -z "${DAIMON_WHISPER_VAD_MODEL:-}" ] || lugares=("$DAIMON_WHISPER_VAD_MODEL")
+  for candidato in "${lugares[@]}"; do
+    [ -f "$candidato" ] && { echo "$candidato"; return 0; }
+  done
+  return 0
+}
+
+# --- El traje (services/host-rs, daimon-traje) ------------------------------------------------
+# El binario se busca en release y después en debug (como `daimon-o instalar`). La carpeta de la
+# calibración es la misma que usa daimon-o: el perfil y las variables de los motores viven ahí.
+traje_bin() {
+  local candidato
+  for candidato in "$REPO/services/host-rs/target/release/daimon-traje" "$REPO/services/host-rs/target/debug/daimon-traje"; do
+    if [ -x "$candidato" ]; then echo "$candidato"; return 0; fi
+  done
+  return 1
+}
+traje_config() { echo "${DAIMON_O_CONFIG_DIR:-$REPO/.daimon-runtime}"; }
+
+# El archivo de variables que start-llm.sh lee para el `llm` (el mismo criterio que start_one).
+llm_config_file() {
+  if nucleo_on && [ -f "$(code_model_config)" ]; then
+    code_model_config
+  else
+    echo "${DAIMON_LOCAL_MODEL_CONFIG:-$REPO/.daimon-runtime/local-model.env}"
+  fi
+}
+
+# Lee una clave de un archivo de variables SIN sourcearlo (como env_value): el último valor gana.
+archivo_valor() {
+  local archivo="$1" clave="$2"
+  [ -r "$archivo" ] || return 0
+  sed -n "s/^[[:space:]]*${clave}[[:space:]]*=[[:space:]]*[\"']\{0,1\}\([^\"' ]*\).*/\\1/p" "$archivo" | tail -1
+}
+
+# ¿El traje apagó el código? Lo dice DAIMON_LLM_APAGADO=1 en el archivo que lee start-llm.sh.
+codigo_apagado() {
+  local v; v="$(archivo_valor "$(llm_config_file)" DAIMON_LLM_APAGADO)"
+  [ -n "$v" ] || v="${DAIMON_LLM_APAGADO:-0}"
+  [ "$v" = 1 ]
+}
+
+# `estado --json` en una línea: «calibrado huella_cambio papeles_que_pueden_subir» (papeles con comas).
+# Si el binario no contesta, imprime «error».
+traje_estado() {
+  local bin="$1" cfg="$2"
+  "$bin" estado --config "$cfg" --json 2>/dev/null | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("error")
+    raise SystemExit
+print(int(bool(d.get("calibrado"))), int(bool(d.get("huella_cambio"))), ",".join(d.get("puede_subir") or []))
+' 2>/dev/null || echo error
+}
+
+# Hay memoria para calibrar: la calibración carga un modelo, y con menos de 6 GB se queda sin memoria.
+traje_memoria_ok() {
+  local minimo="${DAIMON_TRAJE_MEM_MINIMA_KB:-6291456}" libre
+  libre="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null)"
+  [ -n "$libre" ] && [ "$libre" -ge "$minimo" ]
+}
+
+# La carga de 1 minuto no puede pasar de la mitad de los núcleos: calibrar mide con toda la máquina.
+# DAIMON_TRAJE_CARGA_MAX pisa el umbral (los tests lo usan).
+traje_carga_ok() {
+  local maxima="${DAIMON_TRAJE_CARGA_MAX:-}" carga
+  carga="$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)"
+  [ -n "$carga" ] || carga=0
+  [ -n "$maxima" ] || maxima="$(awk -v n="$(nproc)" 'BEGIN { print n / 2 }')"
+  awk -v c="$carga" -v m="$maxima" 'BEGIN { exit !(c + 0 <= m + 0) }'
+}
+
+# El PID del vigía: el que dejó $RUN/traje-vigia.pid, sólo si /proc dice que es `daimon-traje vigilar`.
+# Si no, el patrón de esta carpeta (pids_of) de respaldo. Nunca un PID viejo reciclado por otro proceso.
+traje_vigia_pid() {
+  local pid cmd
+  pid="$(cat "$RUN/traje-vigia.pid" 2>/dev/null)"
+  if [[ "$pid" =~ ^[0-9]+$ ]] && [ -r "/proc/$pid/cmdline" ]; then
+    cmd="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)"
+    case "$cmd" in *daimon-traje*vigilar*) echo "$pid"; return 0 ;; esac
+  fi
+  pids_of traje | head -n1
+}
+
+# Antes de levantar los motores: calibra en frío si no hay perfil o cambió el equipo, o sólo los papeles
+# que pueden subir. Nunca frena el arranque: si algo no sale, se dice y se sigue.
+traje_preparar() {
+  local bin cfg resumen cal huella subir
+  bin="$(traje_bin)" || { echo "  traje: sin compilar (cargo build --release -p daimon-traje en services/host-rs)"; return 0; }
+  if listening "$(port_of llm)" || listening "$(port_of nucleo)" || [ -n "$(traje_vigia_pid)" ]; then
+    echo "  traje: no calibro, hay motores andando"
+    return 0
+  fi
+  cfg="$(traje_config)"
+  # La persona eligió usar sólo la nube (Cerebro → Modelos): no se calibra al arrancar.
+  if [ -f "$cfg/solo-nube" ]; then
+    echo "  traje: usás sólo la nube, no calibro"
+    return 0
+  fi
+  resumen="$(traje_estado "$bin" "$cfg")"
+  read -r cal huella subir <<< "$resumen"
+  if [ "$cal" = error ]; then
+    echo "  traje: no pude leer su estado; no toco la calibración"
+    return 0
+  fi
+  if [ "$cal" = 0 ] || [ "$huella" = 1 ]; then
+    traje_memoria_ok || { echo "  traje: no calibro, poca memoria libre"; return 0; }
+    traje_carga_ok || { echo "  traje: no calibro, la máquina está cargada"; return 0; }
+    echo "  traje: calibrando en frío (puede tardar hasta 15 min)…"
+    "$bin" calibrar --config "$cfg" --repo "$REPO" \
+      || echo "  AVISO: la calibración no terminó: sigo con lo que haya"
+  elif [ -n "$subir" ]; then
+    traje_memoria_ok || { echo "  traje: no calibro, poca memoria libre"; return 0; }
+    traje_carga_ok || { echo "  traje: no calibro, la máquina está cargada"; return 0; }
+    local args=() papel
+    for papel in ${subir//,/ }; do args+=(--papel "$papel"); done
+    echo "  traje: recalibrando lo que puede subir ($subir)…"
+    "$bin" calibrar --config "$cfg" --repo "$REPO" "${args[@]}" \
+      || echo "  AVISO: la recalibración no terminó: sigo con lo que haya"
+  fi
+}
+
+# El vigía, como un servicio más: sólo si hay perfil y no hay otro corriendo.
+traje_arrancar_vigia() {
+  local bin cfg resumen cal huella subir
+  bin="$(traje_bin)" || return 0
+  cfg="$(traje_config)"
+  [ -n "$(traje_vigia_pid)" ] && { echo "  vigía del traje ya vigila — no lo toco"; return 0; }
+  resumen="$(traje_estado "$bin" "$cfg")"
+  read -r cal huella subir <<< "$resumen"
+  [ "$cal" = 1 ] || return 0
+  echo "  levantando vigía del traje…"
+  clean_env setsid nohup "$bin" vigilar --config "$cfg" --repo "$REPO" --run "$RUN" \
+    --puerto-llm "$(port_of llm)" --puerto-nucleo "$(port_of nucleo)" \
+    > "$RUN/traje-vigia.out" 2>&1 < /dev/null &
+  # Su PID queda en $RUN para que `down` lo encuentre (ver traje_vigia_pid).
+  local pid="" intento
+  for intento in 1 2 3 4 5 6 7 8 9 10; do
+    pid="$(pids_of traje | head -n1)"
+    [ -n "$pid" ] && break
+    sleep 0.3
+  done
+  [ -n "$pid" ] && echo "$pid" > "$RUN/traje-vigia.pid"
+}
+
+# `daimon down` para el vigía primero: si siguiera vivo, reiniciaría motores apagados.
+traje_parar_vigia() {
+  local pid; pid="$(traje_vigia_pid)"
+  if [ -n "$pid" ]; then
+    kill "$pid" 2>/dev/null
+    rm -f "$RUN/traje-vigia.pid"
+    echo "  vigía del traje parado (PID: $pid)"
+  fi
+}
+
+# Acciones que el vigía anotó desde la medianoche (una línea por acción en traje.log de la carpeta).
+traje_acciones_hoy() {
+  local log="$1/traje.log" inicio
+  [ -r "$log" ] || { echo 0; return 0; }
+  inicio="$(date -d 'today 00:00' +%s)"
+  python3 -c '
+import json, sys
+inicio = int(sys.argv[1])
+n = 0
+for linea in open(sys.argv[2], encoding="utf-8", errors="replace"):
+    try:
+        d = json.loads(linea)
+    except Exception:
+        continue
+    if "accion" in d and int(d.get("t", 0)) >= inicio:
+        n += 1
+print(n)
+' "$inicio" "$log" 2>/dev/null || echo 0
+}
+
+# La línea del traje en `status`.
+traje_linea_estado() {
+  local bin cfg resumen cal huella subir fecha n
+  bin="$(traje_bin)" || { echo "  traje: sin compilar"; return 0; }
+  cfg="$(traje_config)"
+  resumen="$(traje_estado "$bin" "$cfg")"
+  read -r cal huella subir <<< "$resumen"
+  if [ "$cal" != 1 ]; then
+    echo "  traje: sin calibrar"
+    return 0
+  fi
+  fecha="$(date -r "$cfg/perfil-maquina.json" '+%d/%m %H:%M' 2>/dev/null)"
+  n="$(traje_acciones_hoy "$cfg")"
+  if [ -n "$(traje_vigia_pid)" ]; then
+    echo "  traje: vigilando · perfil del ${fecha:-?} · ${n} acciones hoy"
+  else
+    echo "  traje: calibrado, vigía parado · perfil del ${fecha:-?} · ${n} acciones hoy"
+  fi
+}
+
+start_one() {
+  local svc="$1" port; port="$(port_of "$svc")"
+  if [ "$svc" = "voice" ] && [ "$(scoped_env DAIMON_DISABLE_VOICE 0)" = "1" ]; then
+    echo "  voz (Marvin): omitida (DAIMON_DISABLE_VOICE=1) — libera VRAM para el RAG"
+    return 2
+  fi
+  if [ "$svc" = llm ] && [ "$(resolve_llm_provider)" = ollama ]; then
+    # Nunca los dos, pero `up` no mata: un llama-server vivo puede ser de una
+    # prueba o de alguien a mano. Se avisa con el comando que lo para.
+    local viejos; viejos="$(pids_of llm | tr '\n' ' ')"
+    if [ -n "${viejos// /}" ]; then
+      echo "  AVISO: sigue vivo un llama-server (PID: ${viejos% }) y el modelo local es de Ollama:"
+      echo "         para pararlo: DAIMON_SERVICES=llm DAIMON_LLM_PROVIDER=llama-server bash scripts/daimon down"
+    fi
+    ollama_ready
+    return 2
+  fi
+  if [ "$svc" = llm ]; then
+    ollama_unload_all
+  fi
+  if listening "$port"; then
+    local dueno; dueno="$(owner_pid "$port")"
+    port_owner_is_ours "$svc" "$dueno"
+    case "$?" in
+      1)
+        local vecino; vecino="$(other_daimon_dir "$svc" "$dueno")"
+        if [ -n "$vecino" ]; then
+          echo "  AVISO: :$port lo ocupa otro Daimon (PID $dueno, en $vecino) — $(label_of "$svc") de esta carpeta NO se levanta"
+          echo "         para usar este, apagá aquel: $vecino/scripts/daimon down"
+        else
+          echo "  AVISO: :$port lo ocupa un proceso ajeno a Daimon (PID $dueno) — $(label_of "$svc") NO se sirve"
+          echo "         libera el puerto o fija otro en services/host/.env (DAIMON_*_PORT del servicio)"
+        fi
+        return 2 ;;
+      0) echo "  $(label_of "$svc") ya está en :$port (PID $dueno) — no lo toco" ;;
+      *) echo "  $(label_of "$svc") ya está en :$port — no lo toco" ;;
+    esac
+    return 0
+  fi
+  if [ "$svc" = llm ] && codigo_apagado; then
+    echo "  código: apagado por el traje (DAIMON_LLM_APAGADO=1): no se levanta el llama-server"
+    return 2
+  fi
+  echo "  levantando $(label_of "$svc") en :$port…"
+  case "$svc" in
+    llm)
+      # Con el núcleo, la placa es de Mellum todo el tiempo: el `llm` arranca con el perfil de código.
+      if nucleo_on && [ -f "$(code_model_config)" ]; then
+        # nice 10 y poll 0: la charla le gana el procesador (medido el 12/11, ver start-llm.sh).
+        DAIMON_LOCAL_MODEL_CONFIG="$(code_model_config)" \
+          DAIMON_LLM_NICE="$(scoped_env DAIMON_LLM_NICE 10)" DAIMON_LLM_POLL="$(scoped_env DAIMON_LLM_POLL 0)" \
+          clean_env setsid nohup bash "$REPO/scripts/start-llm.sh" > "$RUN/llm.log" 2>&1 < /dev/null &
+      else
+        clean_env setsid nohup bash "$REPO/scripts/start-llm.sh" > "$RUN/llm.log" 2>&1 < /dev/null &
+      fi ;;
+    helper)
+      DAIMON_HELPER_PORT="$port" clean_env setsid nohup bash "$REPO/scripts/start-helper.sh" > "$RUN/helper.log" 2>&1 < /dev/null & ;;
+    nucleo)
+      DAIMON_NUCLEO_PORT="$port" clean_env setsid nohup bash "$REPO/scripts/start-nucleo.sh" > "$RUN/nucleo.log" 2>&1 < /dev/null & ;;
+    hostrs)
+      # host-rs lee su URL una vez: para seguir un cambio de modelo local habla con
+      # la puerta cruda del host (`local` = el activo), salvo un DAIMON_LLM_URL explícito.
+      # La carpeta de datos, para la identidad del relevo (`<datos>/relay/identity.json`): la misma que el host.
+      ( cd "$REPO/services/host-rs" && set -a && . "$REPO/services/host/.env" && set +a \
+        && export DAIMON_DATA_DIR="$(resolve_data_dir)" \
+        && export DAIMON_LLM_URL="${DAIMON_LLM_URL:-http://127.0.0.1:$(port_of host)/v1/models}" \
+        && export DAIMON_LLM_MODEL="${DAIMON_LLM_URL_MODEL:-local}" \
+        && clean_env setsid nohup ./target/release/host-rs > "$RUN/hostrs.log" 2>&1 < /dev/null & ) ;;
+    host)
+      # El pensamiento se resuelve antes de leer `.env` y `env_native.sh`:
+      # llama-server no los ve, así que lo que digan ahí no cuenta.
+      ( pensamiento="$(resolve_llm_thinking)"
+        cd "$REPO/services/host" || exit 1
+        # Antes de leer el `.env`: la mudanza le saca las rutas viejas que apuntaban adentro del clon.
+        datos="$(prepare_data_dir)" || exit 1
+        set -a && . ./.env \
+        && [ -f "$HOME/models/daimon/env_native.sh" ] && . "$HOME/models/daimon/env_native.sh"
+        set +a
+        export DAIMON_DATA_DIR="$datos"
+        export DAIMON_HOST_RS_URL="http://127.0.0.1:${DAIMON_HOST_PORT:-8180}"
+        export DAIMON_CTX="$(resolve_model_ctx)"
+        export DAIMON_LLM_THINKING="$pensamiento"
+        export DAIMON_LLM_PROVIDER="$(resolve_llm_provider)"
+        export DAIMON_OLLAMA_URL="$(ollama_url)"
+        [ -n "$(resolve_ollama_model)" ] && export DAIMON_OLLAMA_MODEL="$(resolve_ollama_model)"
+        export DAIMON_MONKEYGRAB_PIN="$(rag_pin_path)"
+        # Sin el núcleo, el host le habla al modelo de `local-model.env`: su dirección y su alias
+        # salen de ahí. Antes sólo los traía `env_native.sh`, un archivo armado a mano que una
+        # instalación nueva no tiene (y que quedaba apuntando al modelo anterior al cambiarlo).
+        if ! nucleo_on && [ "$(resolve_llm_provider)" = llama-server ]; then
+          alias_local="$(local_config_value DAIMON_LLM_ALIAS)"
+          [ -n "$alias_local" ] && export DAIMON_LLM_MODEL="$alias_local"
+          export DAIMON_LLM_BASE_URL="${DAIMON_LLM_BASE_URL:-http://127.0.0.1:$(port_of llm)}"
+        fi
+        # La visión local en su puerto (default :8005; ver scripts/start-nucleo.sh).
+        export DAIMON_VISION_BASE_URL="${DAIMON_VISION_BASE_URL:-http://127.0.0.1:$(port_of nucleo)}"
+        # Con el núcleo: el chat le habla a Gemma E2B (sin pensar, su ventana) y las corridas de
+        # código a Mellum en el `llm`, sin cambiar de modelo (backends/code_engine.py).
+        if nucleo_on; then
+          export DAIMON_LLM_BASE_URL="http://127.0.0.1:$(port_of nucleo)/v1"
+          export DAIMON_LLM_MODEL=daimon-charla
+          export DAIMON_LLM_PROVIDER=llama-server
+          export DAIMON_LLM_THINKING=0
+          export DAIMON_CTX="$(resolve_charla_ctx)"
+          export DAIMON_CODE_BASE_URL="${DAIMON_CODE_BASE_URL:-http://127.0.0.1:$(port_of llm)/v1}"
+          export DAIMON_CODE_MODEL_CONFIG="$(code_model_config)"
+        fi
+        clean_env setsid nohup .venv/bin/python -u -m daimon_host.server > "$RUN/host.log" 2>&1 < /dev/null & ) ;;
+    embed)
+      # Embedder por defecto de MonkeyGrab (embeddinggemma-2): lo sirve
+      # llama.cpp en CPU (0 VRAM). No es exclusivo de `lite`: también en
+      # `standard` el RAG lo usa salvo que el operador apunte a otro embedder.
+      # start-embed.sh hace la verificación final y falla fuerte; acá se avisa
+      # temprano para no esperar un timeout en vano.
+      local ebin emodel
+      ebin="$(scoped_env DAIMON_EMBED_LLAMA_SERVER "$HOME/.local/lib/daimon-embed-llama/llama-b11669/llama-server")"
+      emodel="$(scoped_env DAIMON_EMBED_MODEL_DIR "$HOME/models/daimon/embeddinggemma-2")"
+      if [ ! -x "$ebin" ] || [ ! -f "$emodel/embeddinggemma-2-Q8_0.gguf" ] || [ ! -f "$emodel/mmproj-embeddinggemma-2-Q8_0.gguf" ]; then
+        echo "  embeddings (embeddinggemma-2): faltan el binario ($ebin) o los GGUFs ($emodel) — corré: bash scripts/setup-rag-lite.sh"
+        return 2
+      fi
+      DAIMON_EMBED_PORT="$port" DAIMON_EMBED_LLAMA_SERVER="$ebin" DAIMON_EMBED_MODEL_DIR="$emodel" \
+        clean_env setsid nohup bash "$REPO/scripts/start-embed.sh" > "$RUN/embed.log" 2>&1 < /dev/null & ;;
+    rag)
+      # MonkeyGrab (repo aparte) sirve el RAG de Proyectos. Genera con el
+      # modelo de Daimon a través de la puerta cruda del host: todos los roles
+      # van a `openai` salvo que el .env diga otra cosa. Sin GPU el servicio
+      # arranca y su /health dice por qué no puede indexar.
+      # standard corre main de MonkeyGrab (DAIMON_MONKEYGRAB_ROOT); lite, el
+      # checkout de su rama `rag-lite` (DAIMON_MONKEYGRAB_LITE_ROOT). Sin ese
+      # checkout no se cae al completo: main con 4 GB se queda sin VRAM.
+      local mgroot rootvar="DAIMON_MONKEYGRAB_ROOT" perfil
+      perfil="$(rag_profile)"
+      [ "$perfil" = "lite" ] && rootvar="DAIMON_MONKEYGRAB_LITE_ROOT"
+      mgroot="$(env_value "$rootvar")"
+      if [ -z "$mgroot" ] || [ ! -x "$mgroot/.venv/bin/python" ]; then
+        echo "  RAG (MonkeyGrab): perfil $perfil, falta $rootvar o su .venv ($mgroot) — Proyectos queda sin motor"
+        return 2
+      fi
+      # Alcance mínimo: el .env del host trae DAIMON_API_KEY y claves cloud
+      # que MonkeyGrab no necesita, así que NO se sourcea. Solo entran las
+      # claves que el headless lee, con el entorno explícito como override.
+      local host_py_port llm_model
+      host_py_port="$(scoped_env DAIMON_HOST_PYTHON_PORT 8082)"
+      llm_model="$(resolve_rag_model)"
+      ( cd "$mgroot" &&
+        rag_scoped_env
+        # La URL del embedder apunta a nuestro servicio `embed`, pero NO pisa
+        # un MONKEYGRAB_EMBEDDER_URL explícito (mismo criterio que rag_scoped_env).
+        [ -z "${MONKEYGRAB_EMBEDDER_URL:-}" ] && export MONKEYGRAB_EMBEDDER_URL="http://127.0.0.1:$(port_of embed)"
+        if [ "$perfil" = "lite" ]; then
+          # Perfil liviano: además del embedder, el preset de MonkeyGrab
+          # (RECOMP apagado, reranker prendido, roles chicos). No pisa un valor
+          # explícito del entorno/.env.
+          [ -z "${MONKEYGRAB_PROFILE:-}" ] && export MONKEYGRAB_PROFILE="lite"
+          # MinerU en CPU: `lite` es justo el caso sin VRAM para él (GPU chica,
+          # ocupada por el chat, o ninguna). En GPU revienta con CUDA OOM al
+          # indexar. No pisa un MINERU_DEVICE_MODE explícito.
+          [ -z "${MINERU_DEVICE_MODE:-}" ] && export MINERU_DEVICE_MODE="cpu"
+          # El reranker también: desde rag-lite 1ceae8b el preset lo prende (antes venía apagado)
+          # y en la placa no entra al lado del modelo de Daimon — cada pregunta daba CUDA OOM
+          # (medido el 6/12; en CPU rerankea en ~4 s). No pisa un RERANKER_DEVICE explícito.
+          [ -z "${RERANKER_DEVICE:-}" ] && export RERANKER_DEVICE="cpu"
+        fi
+        export MONKEYGRAB_HEADLESS_PORT="$port"
+        export MONKEYGRAB_HEADLESS_TOKEN="$(scoped_env DAIMON_MONKEYGRAB_TOKEN)"
+        export MONKEYGRAB_RAG_BACKEND="$(scoped_env MONKEYGRAB_RAG_BACKEND openai)"
+        export MONKEYGRAB_CHAT_BACKEND="$(scoped_env MONKEYGRAB_CHAT_BACKEND openai)"
+        export MONKEYGRAB_CONTEXTUAL_BACKEND="$(scoped_env MONKEYGRAB_CONTEXTUAL_BACKEND openai)"
+        export MONKEYGRAB_RECOMP_BACKEND="$(scoped_env MONKEYGRAB_RECOMP_BACKEND openai)"
+        export MONKEYGRAB_OPENAI_BASE_URL="$(scoped_env MONKEYGRAB_OPENAI_BASE_URL "http://127.0.0.1:${host_py_port}/v1/models")"
+        export OLLAMA_RAG_MODEL="$(scoped_env OLLAMA_RAG_MODEL "$llm_model")"
+        export OLLAMA_CHAT_MODEL="$(scoped_env OLLAMA_CHAT_MODEL "$llm_model")"
+        export OLLAMA_CONTEXTUAL_MODEL="$(scoped_env OLLAMA_CONTEXTUAL_MODEL "$llm_model")"
+        export OLLAMA_RECOMP_MODEL="$(scoped_env OLLAMA_RECOMP_MODEL "$llm_model")"
+        # Cinturón: aunque el .env o la sesión traigan secretos del host,
+        # el headless no los ve. Lo que SÍ necesita (token/roles/modelos)
+        # ya quedó exportado arriba.
+        unset DAIMON_API_KEY DAIMON_CLOUD_API_KEY \
+          OPENROUTER_API_KEY OPENAI_API_KEY DASHSCOPE_API_KEY DEEPSEEK_API_KEY \
+          ZHIPU_API_KEY ZAI_API_KEY XIAOMI_API_KEY MIMO_API_KEY
+        clean_env setsid nohup .venv/bin/python -m rag.headless > "$RUN/rag.log" 2>&1 < /dev/null & ) ;;
+    voice)
+      # `voice:serve` (torch cu121): la GPU estaba OCIOSA — llama-server es un
+      # build de CPU — y XTTS en CPU rendía RTF ~3 con primer byte de 2,1s,
+      # además de robarle núcleos al modelo (7,5 → 0,67 tok/s con voz activa).
+      # En GPU fp16 entra en la GTX 1650 (ver voice_engines.py). El device se
+      # resuelve `auto`: sin CUDA cae a CPU solo. nice 10 por el fallback y
+      # por lo que XTTS sigue haciendo en CPU.
+      local vscript; vscript="$(resolve_voice_script)"
+      local cmd; cmd="$(python3 -c "import json;print(json.load(open('$REPO/package.json'))['scripts']['$vscript'])")"
+      ( cd "$REPO" && clean_env setsid nohup nice -n 10 bash -c "$cmd" > "$RUN/voice.log" 2>&1 < /dev/null & ) ;;
+    whisper)
+      # whisper.cpp en CPU (la GPU ya está tomada por llama-server). El shell
+      # manda WAV 16k mono con language=es al /inference; small multilingüe
+      # rinde bien para dictado. Modelo/binario overridables por env.
+      local wbin="${DAIMON_WHISPER_BIN:-$HOME/.local/src/whisper.cpp/build/bin/whisper-server}"
+      local wmodel; wmodel="$(resolve_whisper_model)"
+      if [ ! -x "$wbin" ] || [ ! -f "$wmodel" ]; then
+        echo "  oído (Whisper): falta $([ -x "$wbin" ] || echo "binario $wbin") $([ -f "$wmodel" ] || echo "modelo $wmodel") — el dictado queda sin transcriptor"
+        return 2
+      fi
+      # -sns: suprime los tokens de no-habla, que es de donde salen los
+      # "[MÚSICA]" y "[BLANK_AUDIO]" que se colaban al chat cuando el micrófono
+      # agarraba la cola de la voz de Marvin o un ruido de la sala.
+      # El detector va de portero, no de tijera: con sus márgenes de fábrica recorta el audio y «Hola.» volvía
+      # «Lo lanzó el target.» (medido el 22/12/2026); con 1,5 s de margen y 2 s de pausa la frase llega entera.
+      local wvad; wvad="$(resolve_whisper_vad)"
+      local detector=()
+      if [ -n "$wvad" ]; then
+        detector=(--vad -vm "$wvad" -vp 1500 -vsd 2000)
+      else
+        echo "  oído (Whisper): sin detector de voz${DAIMON_WHISPER_VAD_MODEL:+ (no está $DAIMON_WHISPER_VAD_MODEL)} — el ruido y la música pueden volverse palabras"
+      fi
+      clean_env setsid nohup nice -n 10 "$wbin" -m "$wmodel" --host 127.0.0.1 --port "$port" \
+        -l "${DAIMON_WHISPER_LANG:-es}" -t "${DAIMON_WHISPER_THREADS:-6}" -sns "${detector[@]}" \
+        > "$RUN/whisper.log" 2>&1 < /dev/null & ;;
+    shell)
+      # `preview` NO compila: sirve apps/shell/dist tal cual. Sin build previo
+      # se compila con el perfil workbench, el mismo que usa
+      # start-daimon-workbench.sh. Con build previo se sirve el que hay y se
+      # dice DE CUÁNDO ES: servir un dist viejo en silencio es exactamente el
+      # "BUILD SUCCESSFUL y el cambio no estaba adentro" del CONTRIBUTING.
+      local dist="$REPO/apps/shell/dist/index.html"
+      if [ ! -f "$dist" ]; then
+        echo "    sin build: compilando el shell (la primera vez tarda)…"
+        ( cd "$REPO" && VITE_DAIMON_PROFILE="${VITE_DAIMON_PROFILE:-workbench}" \
+            pnpm --filter @daimon/shell build ) > "$RUN/shell.log" 2>&1 \
+          || { echo "    el build falló — mirá: daimon logs shell"; return 1; }
+      else
+        echo "    build del $(date -r "$dist" '+%d/%m %H:%M') (para rehacerlo: pnpm --filter @daimon/shell build)"
+      fi
+      ( cd "$REPO" && clean_env setsid nohup pnpm --filter @daimon/shell preview \
+          --host 127.0.0.1 --port "$port" >> "$RUN/shell.log" 2>&1 < /dev/null & ) ;;
+  esac
+}
+
+# Lo que tarda cada uno en abrir su puerto en el peor caso razonable. El modelo
+# y XTTS cargan pesos; los hosts son inmediatos.
+wait_secs() { case "$1" in llm|voice) echo 300;; shell) echo 90;; host|whisper|embed) echo 60;; *) echo 30;; esac; }
+
+wait_for() {
+  local svc="$1" port secs="${2:-180}"; port="$(port_of "$svc")"
+  if [ "$svc" = llm ] && codigo_apagado; then
+    echo "  código: apagado por el traje"
+    return 0
+  fi
+  # Reloj real, no vueltas del bucle: cada vuelta cuesta el sleep MÁS lo que
+  # tarden los sondeos, así que contar iteraciones hacía que un timeout de 300s
+  # fueran diez minutos largos de pared.
+  local limite=$((SECONDS + secs)) proximo=$((SECONDS + 8))
+  while [ "$SECONDS" -lt "$limite" ]; do
+    listening "$port" && { echo "  $(label_of "$svc") arriba (:$port)"; return 0; }
+    # Si ya no queda NINGÚN proceso suyo, no hay nada que esperar: el binario o
+    # el modelo no están y el log lo dice. Aguantar el timeout entero convierte
+    # un error legible en cinco minutos de pantalla muerta, que es justo lo que
+    # ve alguien que acaba de clonar el repo.
+    #
+    # Cada 8s y no en cada vuelta: pids_of recorre /proc entero leyendo cada
+    # cmdline, y a 2s por vuelta ese barrido era el que dominaba la espera. Los
+    # primeros 8s cubren además el hueco entre el fork y el exec, donde el
+    # proceso todavía no matchea su propio patrón.
+    if [ "$SECONDS" -ge "$proximo" ]; then
+      proximo=$((SECONDS + 8))
+      if [ -z "$(pids_of "$svc")" ]; then
+        echo "  $(label_of "$svc") no arrancó: $(tail -n 1 "$RUN/$svc.log" 2>/dev/null)"
+        echo "     (log completo: daimon logs $svc)"
+        return 1
+      fi
+    fi
+    sleep 2
+  done
+  echo "  $(label_of "$svc") NO levantó en ${secs}s — mirá: scripts/daimon logs $svc"
+  return 1
+}
+
+cmd_up() {
+  echo "Levantando Daimon…"
+  # Un clon recién bajado no tiene .env, y sin él los hosts arrancan sin
+  # DAIMON_API_KEY: todo contesta 401 y el stack lo disfraza de "caído" (el
+  # doctor ya mintió así una vez, CONTRIBUTING §0). Lo genera su dueño, que es
+  # setup-workbench.py, no este script.
+  if [ ! -f "$ENV_FILE" ]; then
+    echo "  primer arranque: generando services/host/.env…"
+    python3 "$REPO/scripts/setup-workbench.py" --no-prompt \
+      || { echo "  no se pudo generar el .env; el stack no arrancaría sano"; return 1; }
+  fi
+  # Orden a propósito: el modelo primero (es el que más tarda), el host de
+  # Python después porque sondea a los otros al arrancar, y el shell al final
+  # porque es la cara de todo lo anterior.
+  #
+  # Solo se espera a lo que se intentó arrancar: `start_one` devuelve 2 cuando
+  # se saltea un servicio a propósito (Whisper sin binario), y esperar su puerto
+  # imprimía un "no arrancó" vacío por algo que nadie había arrancado.
+  # El traje va antes que los motores: calibra (o recalibra lo que puede subir) con el equipo libre.
+  traje_preparar
+  local pendientes=()
+  for svc in "${SERVICES[@]}"; do
+    start_one "$svc" && pendientes+=("$svc")
+  done
+  echo
+  if [ "${#pendientes[@]}" -gt 0 ]; then
+    for svc in "${pendientes[@]}"; do wait_for "$svc" "$(wait_secs "$svc")"; done
+  fi
+  # El vigía se levanta al final: sólo vigila motores que ya están.
+  traje_arrancar_vigia
+  echo; cmd_status
+}
+
+# Los PID que son NUESTROS para un servicio: los que matchean su patrón y no son
+# este script. Se lee /proc/<pid>/cmdline, no `ps | grep`, que se matchea a sí mismo.
+# ¿Esta línea de comando es del servicio? El modelo y el núcleo de Daimon son los de SU puerto. El
+# patrón de `llm` («llama-server --model») también calza con el auxiliar, que arranca igual en otro
+# puerto (`DAIMON_SERVICES=llm daimon down` apagaba los dos, 25/11), y con el Daimon-O suelto de
+# `scripts/daimon-o` o una prueba a mano, que no son de este lanzador.
+is_service_cmd() {
+  local svc="$1" cmd="$2" port
+  printf '%s' "$cmd" | grep -qE "$(pattern_of "$svc")" || return 1
+  case "$svc" in llm|nucleo) ;; *) return 0 ;; esac
+  # El envoltorio `start-*.sh` todavía no tiene puerto y sí es nuestro.
+  printf '%s' "$cmd" | grep -q 'llama-server' || return 0
+  port="$(port_of "$svc")"
+  printf '%s' "$cmd" | grep -qE -- "--port ${port}( |\$)"
+}
+
+# Lo de arriba mira la línea de comando; los dos hosts no llevan ahí ni el puerto ni la carpeta, así
+# que `daimon down` apagaba también los de otro clon y el host de rama de otra sesión (25/11). Un
+# host es de este lanzador si corre desde esta carpeta y con el puerto de este `.env`.
+is_service_proc() {
+  local svc="$1" pid="$2" cmd="$3" variable carpeta declarado
+  is_service_cmd "$svc" "$cmd" || return 1
+  case "$svc" in
+    hostrs) variable=DAIMON_HOST_PORT; carpeta="$REPO/services/host-rs" ;;
+    host)   variable=DAIMON_HOST_PYTHON_PORT; carpeta="$REPO/services/host" ;;
+    *) return 0 ;;
+  esac
+  [ "$(readlink "/proc/$pid/cwd" 2>/dev/null)" = "$(readlink -f "$carpeta")" ] || return 1
+  # El host de una rama puede correr el binario de esta carpeta en otro puerto: el puerto con que
+  # arrancó está en su entorno. Si no lo declara, alcanza con la carpeta.
+  declarado="$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n "s/^${variable}=//p" | head -1)"
+  [ -z "$declarado" ] || [ "$declarado" = "$(port_of "$svc")" ]
+}
+
+pids_of() {
+  local svc="$1"
+  local self=$$ pid cmd
+  for pid in $(ls /proc 2>/dev/null | grep -E '^[0-9]+$'); do
+    [ "$pid" = "$self" ] && continue
+    # El proceso puede morir entre listar /proc y leerlo: no es un error.
+    [ -r "/proc/$pid/cmdline" ] || continue
+    cmd="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)" || continue
+    [ -z "$cmd" ] && continue
+    case "$cmd" in *daimon" "up*|*daimon" "down*|*daimon" "restart*) continue ;; esac
+    is_service_proc "$svc" "$pid" "$cmd" && echo "$pid"
+  done
+}
+
+cmd_down() {
+  echo "Parando Daimon…"
+  # El vigía va primero: si siguiera vivo, reiniciaría los motores que estamos parando.
+  traje_parar_vigia
+  # Ollama no se para (no es nuestro), pero lo que cargó el chat sale de memoria.
+  case " ${SERVICES[*]} " in
+    *" llm "*) [ "$(resolve_llm_provider)" = ollama ] && ollama_unload_all ;;
+  esac
+  for svc in "${SERVICES[@]}"; do
+    local pids; pids="$(pids_of "$svc" | tr '\n' ' ')"
+    if [ -n "${pids// /}" ]; then
+      # SIGTERM a los NUESTROS (nunca al padre: sería systemd --user).
+      for pid in $pids; do kill "$pid" 2>/dev/null; done
+      echo "  $(label_of "$svc") parado (PID: ${pids% })"
+    else
+      echo "  $(label_of "$svc") no estaba corriendo"
+    fi
+  done
+  sleep 3
+  # Los que no se fueron con SIGTERM (XTTS deja hijos colgados).
+  for svc in "${SERVICES[@]}"; do
+    local left; left="$(pids_of "$svc" | tr '\n' ' ')"
+    [ -n "${left// /}" ] && { for pid in $left; do kill -9 "$pid" 2>/dev/null; done; echo "  $(label_of "$svc"): forzado"; }
+  done
+  true
+}
+
+# El primer archivo de código de host-rs más nuevo que su binario, o nada. `up` no recompila: con el
+# binario viejo arranca el viejo, y lo que se le agregó (una ruta nueva) falta sin que nada lo diga.
+# El 28/11/2026 el reloj del chat pasó a host-rs y con un binario anterior quedaba apagado.
+hostrs_stale_source() {
+  local dir="$REPO/services/host-rs" bin="$REPO/services/host-rs/target/release/host-rs"
+  local deps="$dir/target/release/host-rs.d"
+  [ -f "$bin" ] || return 0  # sin binario lo avisa el arranque, que no tiene qué correr
+  if [ -f "$deps" ]; then
+    # Sólo lo que el binario usa de verdad: los .rs que cargo anotó al compilarlo y los Cargo.toml de
+    # esas carpetas. Mirar todo el workspace avisaba en falso cuando cambiaba otra cosa (15/12: el
+    # traje tocó Cargo.lock y su crate, cargo no tenía nada que recompilar y el aviso seguía).
+    # Cargo.lock solo no cuenta: un cambio de dependencias de host-rs viene con su Cargo.toml.
+    local f
+    for f in $(cut -d: -f2- "$deps") "$dir/Cargo.toml" $(grep -o "$dir/crates/[^/]*/" "$deps" | sort -u | sed 's|$|Cargo.toml|'); do
+      if [ -f "$f" ] && [ "$f" -nt "$bin" ]; then echo "$f"; return 0; fi
+    done
+    return 0
+  fi
+  find "$dir" -path "$dir/target" -prune -o -type f \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'Cargo.lock' \) \
+    -newer "$bin" -print -quit 2>/dev/null
+}
+
+cmd_status() {
+  echo "Estado:"
+  local all=0 shell_ajeno=0
+  for svc in "${SERVICES[@]}"; do
+    local port pid; port="$(port_of "$svc")"; pid="$(owner_pid "$port")"
+    if [ "$svc" = llm ] && [ "$(resolve_llm_provider)" = ollama ]; then
+      if curl -s -m 3 -o /dev/null "$(ollama_url)/api/version"; then
+        printf "  ✓ %-14s :%-5s externo, en memoria: %s\n" "Ollama" "$(ollama_port)" "$(ollama_loaded | tr '\n' ' ')"
+      else
+        printf "  ✗ %-14s :%-5s no responde\n" "Ollama" "$(ollama_port)"; all=1
+      fi
+      continue
+    fi
+    if [ -n "$pid" ]; then
+      port_owner_is_ours "$svc" "$pid"; local propio=$?
+      if [ "$propio" = 1 ]; then
+        local vecino; vecino="$(other_daimon_dir "$svc" "$pid")"
+        if [ -n "$vecino" ]; then
+          printf "  ✗ %-14s :%-5s lo ocupa otro Daimon (PID %s, en %s)\n" "$(label_of "$svc")" "$port" "$pid" "$vecino"
+        else
+          printf "  ✗ %-14s :%-5s lo ocupa un proceso ajeno (PID %-7s) — NO es Daimon\n" "$(label_of "$svc")" "$port" "$pid"
+        fi
+        [ "$svc" = shell ] && shell_ajeno=1
+        all=1
+      else
+        printf "  ✓ %-14s :%-5s PID %-7s up %s\n" "$(label_of "$svc")" "$port" "$pid" "$(ps -o etime= -p "$pid" 2>/dev/null | tr -d ' ')"
+      fi
+    elif [ "$svc" = llm ] && codigo_apagado; then
+      echo "  · código: apagado por el traje"
+    else
+      printf "  ✗ %-14s :%-5s caído\n" "$(label_of "$svc")" "$port"; all=1
+    fi
+  done
+  echo
+  traje_linea_estado
+  local viejo; viejo="$(hostrs_stale_source)"
+  if [ -n "$viejo" ]; then
+    echo
+    echo "  ⚠ host-rs: el binario es más viejo que su código (${viejo#"$REPO"/})."
+    echo "    Recompilalo con: (cd services/host-rs && cargo build --release -j 2), y después: scripts/daimon restart"
+  fi
+  local python_port; python_port="$(port_of host)"
+  if listening "$python_port"; then
+    echo
+    # /health sólo repite el último sondeo de misMEM, y recién arrancado el
+    # host no hizo ninguno: sin esto, misMEM viva salía "no responde".
+    curl -s -m 8 -o /dev/null "http://127.0.0.1:${python_port}/v1/memory/status?probe_now=true" 2>/dev/null
+    curl -s -m 8 "http://127.0.0.1:${python_port}/health" 2>/dev/null | python3 -c "
+import json,sys
+try:
+    d=json.load(sys.stdin)
+    print('  modelo :', d.get('local_backend_status'))
+    print('  nube   :', d.get('cloud_model') or 'sin configurar')
+    m=d.get('memory') or {}; print('  misMEM :', ('conectada' + ((' (copia en esta compu' + (', faltan subir %d' % m['unsent'] if m.get('unsent') else '') + ')') if m.get('local') else '')) if m.get('reachable') else 'no responde')
+    if m.get('copy_error'): print('           copia en esta compu:', ' '.join(m['copy_error'].split())[:160])
+except Exception: pass" 2>/dev/null
+  fi
+  # rag_profile se llama directo (no en `$(...)`, que correría en un subshell y
+  # perdería rag_profile_reason): deja perfil y motivo en sus globales.
+  rag_profile > /dev/null
+  echo "  perfil RAG: ${rag_profile_value} (${rag_profile_reason})"
+  echo "  datos: $(resolve_data_dir)"
+  echo "  script de voz: $(resolve_voice_script)"
+  if nucleo_on; then
+    # Lo que de verdad recibe el host con el núcleo (ver `start_one host`), no el perfil de siempre.
+    echo "  modelo local: núcleo (charla daimon-charla en :$(port_of nucleo), sin pensar)"
+    echo "  ventana de la charla: $(resolve_charla_ctx)"
+    echo "  modelo de código: fijo en :$(port_of llm) ($(code_model_config))"
+  else
+    echo "  modelo local: $(resolve_llm_provider)$([ "$(resolve_llm_provider)" = ollama ] && echo " ($(resolve_ollama_model))")"
+    echo "  ventana del modelo: $(resolve_model_ctx)"
+    echo "  pensamiento del modelo: $(resolve_llm_thinking)"
+  fi
+  echo "  modelo de oído: $(resolve_whisper_model)"
+  # Con el shell en manos de un proceso ajeno, la URL señalaría la web de otro
+  # proyecto: no imprimirla (issue #265).
+  if [ "$shell_ajeno" != 1 ]; then
+    listening "$(port_of shell)" && { echo; echo "  la app: http://127.0.0.1:$(port_of shell)/"; }
+  fi
+  return $all
+}
+
+cmd_logs() { local svc="${1:-}"; [ -n "$svc" ] && tail -f "$RUN/$svc.log" || tail -f "$RUN"/*.log; }
+
+# Auditoría: qué procesos considera SUYOS. `down` mata exactamente estos y nada
+# más — nunca al padre, que con setsid es `systemd --user` (matarlo cierra la
+# sesión del usuario; pasó el 2026-08-22).
+cmd_pids() {
+  local danger=0 systemd_pid gnome_pid
+  systemd_pid="$(pgrep -u "$USER" -x systemd | head -1)"
+  gnome_pid="$(pgrep -u "$USER" -x gnome-shell | head -1)"
+  for svc in "${SERVICES[@]}"; do
+    local pids; pids="$(pids_of "$svc" | tr '\n' ' ')"
+    printf "  %-14s %s\n" "$(label_of "$svc")" "${pids:-—}"
+    for pid in $pids; do
+      case "$pid" in
+        1|"$systemd_pid"|"$gnome_pid")
+          echo "     PELIGRO: $pid es un proceso de la sesión"; danger=1 ;;
+      esac
+    done
+  done
+  echo
+  echo "  (sesión: systemd --user=$systemd_pid  gnome-shell=$gnome_pid)"
+  [ "$danger" = 0 ] && echo "  seguro: ninguno es de la sesión" || echo "  INSEGURO"
+  return $danger
+}
+
+# Para UN motor (llm o nucleo) por PID y espera a que libere su puerto. El vigía del traje lo usa antes de
+# reiniciarlo: un motor que sigue en su puerto no se reemplaza en silencio.
+cmd_stop_one() {
+  local svc="${1:-}"
+  case "$svc" in llm|nucleo) ;; *) echo "stop-one sólo sabe parar: llm o nucleo" >&2; return 2 ;; esac
+  local pids port limite
+  pids="$(pids_of "$svc" | tr '\n' ' ')"
+  port="$(port_of "$svc")"
+  if [ -z "${pids// /}" ]; then
+    echo "  $(label_of "$svc") no estaba corriendo"
+    return 0
+  fi
+  for pid in $pids; do kill "$pid" 2>/dev/null; done
+  limite=$((SECONDS + 30))
+  while listening "$port" && [ "$SECONDS" -lt "$limite" ]; do sleep 0.5; done
+  if listening "$port"; then
+    echo "  $(label_of "$svc") sigue en :$port a los 30 s (PID: ${pids% })" >&2
+    return 1
+  fi
+  echo "  $(label_of "$svc") parado (PID: ${pids% })"
+}
+
+# Reinicia UN servicio: whisper (lo usa el host cuando en Cerebro → Modelos se elige otro oído) y, desde el
+# traje, llm y nucleo. Los modelos de llm y nucleo se paran primero con stop-one (con su plazo).
+cmd_restart_one() {
+  local svc="${1:-}"
+  case "$svc" in
+    whisper)
+      local pids; pids="$(pids_of "$svc" | tr '\n' ' ')"
+      for pid in $pids; do kill "$pid" 2>/dev/null; done
+      local limite=$((SECONDS + 15))
+      while listening "$(port_of "$svc")" && [ "$SECONDS" -lt "$limite" ]; do sleep 0.5; done
+      start_one "$svc" || return 1
+      wait_for "$svc" "$(wait_secs "$svc")" ;;
+    llm|nucleo)
+      cmd_stop_one "$svc" || return 1
+      # El código apagado por el traje no se levanta: se para (arriba) y se dice. `start_one` da 2 ahí,
+      # y el vigía lo leería como fallo y revertiría el Apagar.
+      if [ "$svc" = llm ] && codigo_apagado; then
+        echo "  código: apagado por el traje (DAIMON_LLM_APAGADO=1): no se levanta el llama-server"
+        return 0
+      fi
+      start_one "$svc" || return 1
+      wait_for "$svc" "$(wait_secs "$svc")" ;;
+    *) echo "restart-one sólo sabe reiniciar: whisper, llm o nucleo" >&2; return 2 ;;
+  esac
+}
+
+case "${1:-up}" in
+  up)      cmd_up ;;
+  pids)    cmd_pids ;;
+  down)    cmd_down ;;
+  restart) cmd_down; sleep 3; cmd_up ;;
+  restart-one) cmd_restart_one "${2:-}" ;;
+  stop-one)    cmd_stop_one "${2:-}" ;;
+  status)  cmd_status ;;
+  logs)    cmd_logs "${2:-}" ;;
+  *)       echo "uso: daimon {up|down|restart|restart-one whisper|llm|nucleo|stop-one llm|nucleo|status|pids|logs [llm|embed|nucleo|hostrs|host|rag|voice|whisper|shell]}" >&2
+           echo "     DAIMON_SERVICES=a,b limita el arranque a esos servicios (p.ej. DAIMON_SERVICES=llm,hostrs,host,shell)" >&2
+           exit 2 ;;
+esac

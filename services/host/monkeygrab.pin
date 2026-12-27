@@ -1,0 +1,5 @@
+# Checkout de localOllamaRAG (main, RAG completo) contra el que se probó este
+# Daimon en el perfil standard. /v1/projects/health compara este commit con el
+# que corre y avisa si no coincide. Actualizarlo es un commit.
+repo=https://github.com/iDiagoValeta/localOllamaRAG
+commit=712dc7e2c549b414c22aab938234700d6584c984

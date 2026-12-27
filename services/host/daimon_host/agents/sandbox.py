@@ -1,0 +1,251 @@
+"""El encierro de los comandos del agente: sin red y sin ver las claves de la persona.
+
+`run_command` confina los argumentos al worktree (`workspace_policy`), pero
+`pytest`, `pnpm test` o `cargo test` ejecutan código que el propio agente escribió,
+con los permisos de la persona. Sin encierro ese código podía:
+
+- **Hablarle al host.** El host acepta sin clave a los procesos locales que no
+  mandan `Origin` (`auth_middleware.py`), así que podía aprobar lo que el agente
+  pidió, o cualquier otra cosa de la API.
+- **Leer las claves** (las conexiones de proveedor, la sesión de GitHub, SSH) e
+  imprimirlas en la salida, que vuelve al contexto del modelo, quizás de nube.
+
+El encierro usa bubblewrap (`bwrap`, en Linux): una red propia sin nada (ni
+siquiera el 127.0.0.1 de afuera), el sistema de sólo lectura, las carpetas de
+claves tapadas con una vacía, `/tmp` y `~/.cache` propios, y el worktree como
+única carpeta donde se escribe de verdad (ninguna, para el revisor).
+
+La carpeta personal lleva una capa descartable: los tests pueden escribir ahí
+(WCP crea `~/.wcp` y con la carpeta de sólo lectura no corría ni un test), pero
+lo escrito se tira al salir. Leer no cambia: lo mismo de antes, menos las claves.
+
+El paso que prepara el entorno de pruebas (`test_env.py`) es el único que pide
+red y escribe además en sus carpetas (el entorno y la caché del instalador).
+
+`DAIMON_AGENT_SANDBOX`:
+- `auto` (por defecto): encierra si hay bubblewrap; si no, corre como antes y lo
+  dice una vez en el log.
+- `required`: sin bubblewrap, el comando no corre.
+- `off`: sin encierro (para diagnosticar; no dejarlo así).
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from ..paths import DAIMON_ROOT
+
+logger = logging.getLogger(__name__)
+
+SANDBOX_ENV = "DAIMON_AGENT_SANDBOX"
+_warned = False
+
+
+class SandboxUnavailable(RuntimeError):
+    """Se pidió el encierro (`required`) y esta máquina no lo tiene."""
+
+
+def _kernel_db_paths() -> list[Path]:
+    """La base del kernel (y su WAL y memoria compartida): guarda el cuerpo de los correos propuestos.
+
+    Import perezoso: el paquete del kernel carga el store entero y este módulo se importa antes.
+    """
+    from ..agent_kernel._base import default_kernel_path
+
+    base = default_kernel_path()
+    return [base, Path(f"{base}-wal"), Path(f"{base}-shm")]
+
+
+def _data_dir_paths() -> list[Path]:
+    """La carpeta de datos de la persona, entera: chats, bots, proyectos, teléfono, historial.
+
+    Sólo cuando vive fuera del clon. Con los datos adentro (`.daimon-runtime`) ahí mismo están las
+    copias de trabajo de los agentes: taparla entera les taparía su propio worktree, y de sus datos
+    se tapa la base del kernel, como siempre.
+    """
+    from ..paths import DAIMON_RUNTIME, data_dir
+
+    carpeta = data_dir()
+    if DAIMON_RUNTIME.resolve().is_relative_to(carpeta.resolve()):
+        return []
+    return [carpeta]
+
+
+#: Archivos que guardan claves: el agente no los lee (ni `file_read`, ni `grep_search`, ni `cat`, ni el
+#: código que corre adentro del encierro). Para conectar una API, `conectar_proveedor` los lee del lado
+#: del host y la clave no llega al modelo (14/12: buscando «aimlapi», la búsqueda le mostró la clave).
+_SECRET_NAME = re.compile(
+    r"(api[_-]?key|apikey|secret|credential|passw|\.pem$|\.key$|\.p12$|\.pfx$|\.jks$|^id_(rsa|ed25519|ecdsa)$"
+    r"|^\.env$|^\.env\.|^\.netrc$|^\.npmrc$|^\.pgpass$|^\.git-credentials$)",
+    re.IGNORECASE,
+)
+_NOT_SECRET = re.compile(r"\.(example|sample|template|dist)$|\.(py|ts|tsx|js|md|rs)$", re.IGNORECASE)
+#: Carpetas que no se recorren buscando claves: dependencias y artefactos, enormes y ajenos.
+_SKIP_DIRS = frozenset({".git", "node_modules", ".venv", "venv", "target", "dist", "build", "__pycache__", ".cache"})
+#: Tope del recorrido: un worktree gigante no puede demorar cada comando.
+MAX_SCANNED_ENTRIES = 20000
+
+
+def is_secret_file(path: Path) -> bool:
+    """Si el nombre dice que guarda una clave (`.env`, `*apikey*`, `*.pem`…); el código y los ejemplos no."""
+    name = path.name
+    return bool(_SECRET_NAME.search(name)) and not _NOT_SECRET.search(name)
+
+
+def secret_files_in(root: Path) -> list[Path]:
+    """Los archivos de claves dentro del worktree (un `.env` del proyecto, `apikey.txt`…).
+
+    `run_command` ya rechaza `cat .env`, pero `python x.py` o `pytest` corren código que puede
+    abrirlo: dentro del encierro se tapan con un archivo vacío.
+    """
+    found: list[Path] = []
+    seen = 0
+    for current, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in _SKIP_DIRS]
+        seen += len(dirs) + len(files)
+        found += [Path(current) / f for f in files if is_secret_file(Path(f))]
+        if seen > MAX_SCANNED_ENTRIES:
+            logger.warning("encierro: el worktree %s es enorme; se taparon las claves de lo recorrido", root)
+            break
+    return found
+
+
+def secret_paths() -> list[Path]:
+    """Lo que el agente no tiene por qué ver: claves, sesiones, llaves y datos de la persona."""
+    home = Path.home()
+    config = Path(os.environ.get("APPDATA") or home / ".config")
+    return [
+        *_kernel_db_paths(),
+        *_data_dir_paths(),
+        config / "daimon",  # conexiones de proveedor, host.json, sesión
+        home / ".config" / "daimon",
+        home / ".local" / "share" / "daimon",  # cuentas locales
+        home / ".config" / "gh",  # la sesión de GitHub
+        home / ".ssh",
+        home / ".gnupg",
+        home / ".aws",
+        home / ".git-credentials",
+        home / ".netrc",
+        home / ".docker" / "config.json",
+        home / ".claude.json",
+        DAIMON_ROOT / ".env",
+        DAIMON_ROOT / "services" / "host" / ".env",
+    ]
+
+
+def sandbox_prefix(
+    root: Path,
+    *,
+    allow_writes: bool,
+    network: bool = False,
+    writable: tuple[Path, ...] = (),
+    chdir: Path | None = None,
+    hidden: tuple[Path, ...] = (),
+) -> list[str]:
+    """Lo que va antes del comando para encerrarlo; vacío si no se encierra.
+
+    Args:
+        root: El worktree; la única carpeta donde se escribe (si `allow_writes`).
+        allow_writes: False para el revisor: ni en su worktree.
+        network: Sólo para preparar el entorno de pruebas (bajar dependencias).
+        writable: Carpetas extra donde se escribe de verdad (el entorno, la caché
+            del instalador). Se crean si no existen.
+        chdir: Dónde arranca el comando, dentro de `root` (la carpeta de un subproyecto de un
+            monorepo). Por defecto, `root`.
+        hidden: Más rutas que el comando no tiene por qué ver, además de `secret_paths()` (la
+            consola de Claude Code no ve la carpeta del propio programa, donde está su sesión).
+
+    Raises:
+        SandboxUnavailable: `DAIMON_AGENT_SANDBOX=required` y no hay bubblewrap.
+    """
+    global _warned
+    mode = os.environ.get(SANDBOX_ENV, "auto").strip().lower()
+    if mode == "off":
+        return []
+    bwrap = shutil.which("bwrap") if sys.platform == "linux" else None
+    if bwrap is None:
+        if mode == "required":
+            raise SandboxUnavailable("los comandos del agente piden encierro y esta máquina no tiene bubblewrap")
+        if not _warned:
+            logger.warning("comandos del agente SIN encierro: instalá bubblewrap (bwrap) para cerrarles la red")
+            _warned = True
+        return []
+
+    home = Path.home()
+    workdir = str(root.resolve())
+    args = [
+        bwrap,
+        # Procesos propios: si se mata a bwrap (plazo vencido, corrida cancelada),
+        # muere todo lo de adentro. Sin esto, el hijo quedaba huérfano y vivo.
+        "--unshare-pid",
+        "--die-with-parent",
+        "--new-session",
+        "--ro-bind",
+        "/",
+        "/",
+        "--dev",
+        "/dev",
+        "--proc",
+        "/proc",
+        "--tmpfs",
+        "/tmp",
+    ]
+    if not network:
+        args.insert(1, "--unshare-net")  # una red propia, vacía: ni el host ni internet
+    if home.is_dir() and _supports_tmp_overlay(bwrap):
+        # Lo que escriba en la carpeta personal va a una capa que se tira al salir.
+        args += ["--overlay-src", str(home), "--tmp-overlay", str(home)]
+    if (home / ".cache").is_dir():
+        args += ["--tmpfs", str(home / ".cache")]
+    masks: list[str] = []
+    covered = [p for p in (*secret_paths(), *hidden) if p.is_dir()]
+    # Las claves del worktree, salvo las que ya quedan adentro de una carpeta tapada entera: montar el
+    # archivo vacío ahí lo haría aparecer en una carpeta que tiene que verse vacía.
+    inner = [f for f in secret_files_in(root) if not any(f.is_relative_to(d) for d in covered)]
+    for secret in (*secret_paths(), *hidden, *inner):
+        if secret.is_dir():
+            masks += ["--tmpfs", str(secret)]
+        elif secret.exists():
+            masks += ["--ro-bind", str(_empty_file()), str(secret)]
+    for extra in writable:
+        extra.mkdir(parents=True, exist_ok=True)
+        args += ["--bind", str(extra.resolve()), str(extra.resolve())]
+    # El worktree va antes que las máscaras. Bwrap aplica en orden y lo último manda: si una
+    # clave vive dentro del worktree (el repo de Daimon mismo, o su .daimon-runtime), el bind
+    # la destapaba. Con las máscaras después, queda tapada aunque esté adentro.
+    args += ["--bind" if allow_writes else "--ro-bind", workdir, workdir]
+    args += masks
+    args += ["--chdir", str(chdir.resolve()) if chdir is not None else workdir, "--"]
+    return args
+
+
+def _empty_file() -> Path:
+    """Un archivo vacío para tapar claves: `/dev/null` en una carpeta `nodev` daba «permiso denegado»,
+    y un test del proyecto que abre su `.env` se caía en vez de leerlo vacío."""
+    import tempfile
+
+    empty = Path(tempfile.gettempdir()) / f"daimon-encierro-vacio-{os.getuid() if hasattr(os, 'getuid') else 0}"
+    if not empty.is_file() or empty.stat().st_size:
+        empty.unlink(missing_ok=True)
+        empty.touch(mode=0o444)
+    return empty
+
+
+_overlay_support: dict[str, bool] = {}
+
+
+def _supports_tmp_overlay(bwrap: str) -> bool:
+    """`--tmp-overlay` llegó en bubblewrap 0.10; sin él, la carpeta personal queda de sólo lectura."""
+    if bwrap not in _overlay_support:
+        try:
+            help_text = subprocess.run([bwrap, "--help"], capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            help_text = ""
+        _overlay_support[bwrap] = "--tmp-overlay" in help_text
+    return _overlay_support[bwrap]

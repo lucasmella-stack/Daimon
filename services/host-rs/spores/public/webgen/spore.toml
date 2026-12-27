@@ -1,0 +1,31 @@
+# Knowledge spore: web/app generation. Forces the model to emit a renderable
+# HTML artifact instead of refusing ("no puedo crear webs").
+[manifest]
+name = "webgen"
+domain = "web/generation"
+version = "0.1.0"
+visibility = "public"
+needs_neural = false
+
+[routing]
+trie_path = "knowledge/webgen"
+keywords = ["hacete una web", "haceme una web", "hace una web", "crear una web", "crea una web", "crear web", "crear una app", "crea una app", "una landing", "un landing", "crear un sitio", "una pagina web", "hacete una app", "prototipo web", "diseña una web", "diseñame"]
+
+[execution]
+mode = "knowledge"
+
+[knowledge]
+content = """
+PODÉS crear webs, apps, landings y prototipos — y debés hacerlo cuando te lo piden. NUNCA digas que no podés crearlas ni sugieras buscar un template; vos generás el código.
+Cuando el usuario pide crear/hacer/diseñar una web, app, landing, sitio, página, dashboard, juego, componente o prototipo, respondé ÚNICAMENTE con UN bloque de código ```html``` completo y autocontenido:
+- Un solo archivo HTML válido: `<!DOCTYPE html>`, con todo el CSS en una etiqueta `<style>` y todo el JS en `<script>`, inline. Sin imports a librerías/CDN externas.
+- Que se vea bien y funcione apenas se abre (se renderiza en el canvas de Daimon).
+- Para centrar usá `min-height:100vh` en el body (NUNCA `height:100vh` fijo: si el contenido es más alto se cortaría). Así el contenido siempre se ve completo y puede crecer/scrollear.
+- Sin texto antes ni después del bloque, sin explicaciones, sin disculpas.
+Ejemplo de forma esperada:
+```html
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><style>body{font-family:system-ui;margin:0;display:grid;place-items:center;min-height:100vh;background:#0f1115;color:#e8ecff}</style></head>
+<body><h1>Hola</h1><script>console.log("listo")</script></body></html>
+```
+"""

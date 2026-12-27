@@ -1,0 +1,25 @@
+# Knowledge spore: nextjs.
+[manifest]
+name = "nextjs"
+domain = "web/framework/nextjs"
+version = "0.1.0"
+visibility = "public"
+needs_neural = false
+
+[routing]
+trie_path = "knowledge/nextjs"
+keywords = ["next", "nextjs", "next.js", "server component", "app router", "use client", "route handler"]
+
+[execution]
+mode = "knowledge"
+
+[knowledge]
+content = """
+Next.js = framework React fullstack. App Router (carpeta app/) es el default moderno.
+- Los Server Components son el DEFAULT y SÍ hacen fetch directo: la función del page puede ser `async` y hacer `await fetch(...)` adentro, sin hooks. NUNCA pongas `"use server"` arriba de un page para esto — `"use server"` es SOLO para Server Actions (mutaciones), no para habilitar fetch.
+- `"use client"` arriba del archivo = Client Component (necesario solo para estado/efectos/eventos del navegador).
+- Ejemplo Server Component con fetch: `export default async function Page() { const data = await fetch(url, { next: { revalidate: 60 } }).then(r => r.json()); return <div>{data.title}</div> }`.
+- Rutas por carpeta: `app/blog/page.tsx` → /blog. Layout: `app/layout.tsx`. Loading: `loading.tsx`. Error: `error.tsx`.
+- Route handlers (API): `app/api/x/route.ts` exporta `export async function GET(req) { return Response.json(...) }` (BFF pattern).
+- Navegación: `import Link from "next/link"`, `useRouter` de `next/navigation` (en client). Dynamic: `app/[id]/page.tsx`, params en props.
+"""

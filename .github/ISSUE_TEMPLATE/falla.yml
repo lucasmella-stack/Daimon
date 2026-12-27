@@ -1,0 +1,23 @@
+name: Algo no anda
+description: Contá qué pasó. También podés hacerlo desde la app, con la llavecita.
+labels: [falla, por revisar]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué pasó
+      description: Qué hiciste, qué esperabas y qué pasó. Esto es público; no pegues claves, correos ni charlas.
+    validations:
+      required: true
+  - type: dropdown
+    id: donde
+    attributes:
+      label: Dónde
+      options: [Escritorio, Móvil, Navegador, Instalador]
+    validations:
+      required: true
+  - type: input
+    id: sistema
+    attributes:
+      label: Versión y sistema
+      placeholder: "Daimon 0.1.1-beta.1, Ubuntu 24.04, NVIDIA de 6 GB"

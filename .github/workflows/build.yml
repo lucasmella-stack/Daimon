@@ -1,0 +1,209 @@
+# Lo que corre en cada PR: la interfaz, los dos hosts, el núcleo y los instaladores.
+name: ci
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  shell:
+    name: apps/shell (typecheck + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # package.json exige >=22
+          cache: pnpm
+
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm --filter @daimon/shell typecheck
+
+      - name: Tests
+        run: pnpm --filter @daimon/shell test
+
+      # El build es el check que importa de verdad: es el bundle que Tauri embebe y el que
+      # se copia al APK. Si esto rompe, el desktop y el móvil salen rotos.
+      - name: Build Workbench profile
+        env:
+          VITE_DAIMON_PROFILE: workbench
+        run: pnpm --filter @daimon/shell build
+
+      # Las secciones posteriores siguen mantenidas aunque no entren al lanzamiento
+      # inicial. Este build impide que el perfil full se pudra detrás del feature gate.
+      - name: Build Full profile
+        env:
+          VITE_DAIMON_PROFILE: full
+        run: pnpm --filter @daimon/shell build
+
+  host-python:
+    name: services/host (ruff + pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/host
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Sync host dependencies
+        run: uv sync --frozen --extra workbench --extra dev
+
+      - name: Install browser runtime
+        run: uv run playwright install --with-deps chromium
+
+      # Sin bubblewrap, las pruebas del encierro de los agentes se saltean calladas.
+      # Ubuntu 24.04 no deja crear espacios de nombres sin permiso: acá se habilita.
+      - name: Install the agents' sandbox
+        run: |
+          sudo apt-get update && sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          bwrap --ro-bind / / --unshare-all true
+
+      - name: Lint (ruff)
+        run: uv run ruff check .
+
+      - name: Tests (pytest)
+        run: uv run pytest -q -rs tests
+
+  core:
+    name: engines/core (ruff + mypy + pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engines/core
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.6"
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Sync deps (runtime + dev)
+        run: uv sync --frozen
+
+      - name: Lint (ruff)
+        run: uv run ruff check .
+
+      - name: Format check (ruff)
+        run: uv run ruff format --check .
+
+      - name: Typecheck (mypy)
+        run: uv run mypy daimon_core
+
+      - name: Tests (pytest)
+        run: uv run pytest -q
+
+  host-rs:
+    name: services/host-rs (fmt + clippy + test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/host-rs
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Format check (rustfmt)
+        run: cargo fmt --all -- --check
+
+      - name: Lint (clippy)
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace
+
+  mobile:
+    name: apps/mobile (typecheck + test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm --filter @daimon/mobile typecheck
+
+      - name: Tests
+        run: pnpm --filter @daimon/mobile test
+
+  scripts:
+    name: scripts (installer, launchers and voice)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/host
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Sync host dependencies
+        run: uv sync --frozen --extra workbench --extra dev
+
+      - name: Tests (pytest)
+        run: uv run pytest -q -rs --rootdir=../.. ../../tests
+
+  desktop-windows:
+    name: apps/desktop/src-tauri (windows clippy + test)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      # The Win32 modules only compile on Windows; without this job the crate
+      # gets no compiler check at all (ring blocks a reliable cross-compile).
+      - name: Lint (clippy)
+        run: cargo clippy --tests -- -D warnings
+
+      - name: Tests
+        run: cargo test

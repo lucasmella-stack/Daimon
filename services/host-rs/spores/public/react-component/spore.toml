@@ -1,0 +1,38 @@
+# First CREATIVE spore. The model extracts the declared variables from the
+# user request (the "physicist" filling the equation), then a template/the
+# model produces the component. Sits at web/react so the root gains a binary
+# code-vs-web fork without disturbing the existing code/* paths.
+
+[manifest]
+name = "react-component"
+domain = "web/frontend/react"
+version = "0.1.0"
+visibility = "public"
+needs_neural = false
+
+[routing]
+trie_path = "web/react"
+keywords = ["react", "componente", "component", "botón", "button", "jsx", "hook", "web", "ui", "input", "card", "modal"]
+
+[[variables]]
+name = "component_type"
+required = true
+description = "tipo de elemento (button, input, card, modal, form, ...)"
+
+[[variables]]
+name = "label"
+required = false
+description = "texto visible que muestra el componente"
+
+[[variables]]
+name = "color"
+required = false
+description = "color principal o de acento mencionado"
+
+[[variables]]
+name = "behavior"
+required = false
+description = "qué hace al interactuar (ej: onClick envía el formulario)"
+
+[execution]
+mode = "creative"

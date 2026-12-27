@@ -1,0 +1,11 @@
+[package]
+name = "daimon-cortex"
+version = "0.1.0"
+edition = "2024"
+description = "Bayesian inference for Daimon's binary router: priors, likelihoods, posteriors, and decision theory. Pure, deterministic, no I/O."
+
+# Pure Bayesian inference for the router. No I/O, no async, no network — every
+# function is deterministic and unit-testable. The model call stays in the host;
+# this crate only turns evidence into a calibrated posterior and a decision.
+[dependencies]
+serde = { workspace = true }

@@ -1,0 +1,640 @@
+{"cuenta": "((((-1e16))))", "da": {"resultado": "-10.000.000.000.000.000", "exacto": true}}
+{"cuenta": "(((+-1e16)))", "da": {"resultado": "-10.000.000.000.000.000", "exacto": true}}
+{"cuenta": "(((-.5)))", "da": {"resultado": "-0,5", "exacto": true, "fraccion": "-1/2"}}
+{"cuenta": "(((-1.5)%-100 % 2.5e10))", "da": {"resultado": "24.999.999.998,5", "exacto": true, "fraccion": "49999999997/2"}}
+{"cuenta": "(((-7)))", "da": {"resultado": "-7", "exacto": true}}
+{"cuenta": "(((2) - ((-1.5))))", "da": {"resultado": "3,5", "exacto": true, "fraccion": "7/2"}}
+{"cuenta": "((-+raiz(7)))", "da": {"resultado": "-2,6457513111", "exacto": false}}
+{"cuenta": "((-.5) ** 0b101 ^ (-2.675) / 2300)", "da": {"error": "un número negativo elevado a un exponente con decimales no es real", "mal": false}}
+{"cuenta": "((-0.1)) * 8 ^ 99999999999999999999 % sen(1234.5678)", "da": {"error": "el exponente pasa de 1000", "mal": false}}
+{"cuenta": "((-0.333) % -+4 ^ -0b101)", "da": {"resultado": "-0,00096875", "exacto": true}}
+{"cuenta": "((-10)+2300 ** (-17))", "da": {"resultado": "-10", "exacto": true}}
+{"cuenta": "((-2.5e10 % 37) % -64)", "da": {"resultado": "-52", "exacto": true}}
+{"cuenta": "((-37))", "da": {"resultado": "-37", "exacto": true}}
+{"cuenta": "((-37)) % max(((-1_000)), e) / (-0.1e1) / 123456789012345678901234567890 % 1e-3", "da": {"resultado": "0,001", "exacto": false}}
+{"cuenta": "((0.1e1) ^ 99999999999999999999)", "da": {"error": "el exponente pasa de 1000", "mal": false}}
+{"cuenta": "((0.1e1)) / (-9) ** 0.0", "da": {"resultado": "1", "exacto": true}}
+{"cuenta": "((010.5) * 4)", "da": {"resultado": "42", "exacto": true}}
+{"cuenta": "((10) ^ 3 ^ (-5e-324)) % e**2", "da": {"resultado": "2,6109439011", "exacto": false}}
+{"cuenta": "((12) ** -15 + (-0.2))", "da": {"resultado": "-0,2", "exacto": true, "redondeado": true}}
+{"cuenta": "((144)) - e**2", "da": {"resultado": "136,6109439011", "exacto": false}}
+{"cuenta": "((1e16 * -0)) ^ (log(9, -2)) / 0b101 / 1 // --37", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "((2300))", "da": {"resultado": "2.300", "exacto": true}}
+{"cuenta": "((3 - 1e3)) ** (1234.5678)", "da": {"error": "el exponente pasa de 1000", "mal": false}}
+{"cuenta": "((4 * 0.1) / e)", "da": {"resultado": "0,1471517765", "exacto": false}}
+{"cuenta": "((7) ** 3 % 17 ** (-17))", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "((8) * -37 ** 8)+log(0.1, 10)", "da": {"resultado": "-28.099.835.631.369", "exacto": false}}
+{"cuenta": "((log(0.333, 0)) * 1e400 * 1e-3 / 2300)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "((redondear(4)) - +64/1)", "da": {"resultado": "-60", "exacto": true}}
+{"cuenta": "((round(1e16, 0)*64))", "da": {"resultado": "640.000.000.000.000.000", "exacto": true}}
+{"cuenta": "((tan((7))))", "da": {"resultado": "0,8714479827", "exacto": false}}
+{"cuenta": "(+)/3", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "(+100)", "da": {"resultado": "100", "exacto": true}}
+{"cuenta": "(-+-37)", "da": {"resultado": "37", "exacto": true}}
+{"cuenta": "(-+2.5e10 + 3 ** 0.1e1)", "da": {"resultado": "-24.999.999.997", "exacto": true}}
+{"cuenta": "(--(-1e16) + -144)", "da": {"resultado": "-10.000.000.000.000.144", "exacto": true}}
+{"cuenta": "(--0.0)*0.000001*(log(round(1e3, 0), 2))", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "(-0) * 2.5e10", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "(-0.0 % (1e-3))", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "(-0.333)", "da": {"resultado": "-0,333", "exacto": true, "fraccion": "-333/1000"}}
+{"cuenta": "(-0.333) ^ -64 + 1234.5678 - 1 * (1.5 / 0.0)%(100-0.1)", "da": {"error": "no se puede dividir por cero", "mal": false}}
+{"cuenta": "(-0.5) * 2300", "da": {"resultado": "-1.150", "exacto": true}}
+{"cuenta": "(-00)-redondear(1000) // min(1e15, 1e999) / 15 * 99999999999999999999 ^ log(0x1F, 10)", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "(-1.)", "da": {"resultado": "-1", "exacto": true}}
+{"cuenta": "(-1.) % log(12, 0) ^ 7 - (-10) * 123456789 // --12 ** (2)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "(-1.5 - 0.333*log(2.675, e) / log10((1.5)))", "da": {"resultado": "-3,360712141", "exacto": false}}
+{"cuenta": "(-10) / 3", "da": {"resultado": "-3,3333333333", "exacto": true, "fraccion": "-10/3", "redondeado": true}}
+{"cuenta": "(-123456789012345678901234567890 + sin(-1.5)) + +((-4)) + (010.5)", "da": {"resultado": "-123.456.789.012.345.677.877.719.597.056", "exacto": false}}
+{"cuenta": "(-1_000) - 0.333", "da": {"resultado": "-1.000,333", "exacto": true, "fraccion": "-1000333/1000"}}
+{"cuenta": "(-1e15) * -17", "da": {"resultado": "17.000.000.000.000.000", "exacto": true}}
+{"cuenta": "(-1e16) % 1e-3", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "(-1e16) + max(3, 99999999999999999999 // 1, round(2300, 2.5)) / 0x1F", "da": {"error": "redondear pide una cantidad entera de decimales", "mal": false}}
+{"cuenta": "(-1e3) - pi*2 ^ (1e16) / tan(8) + 0.5 ** -2300 + pi/2 ** abs(log(48))", "da": {"error": "el exponente pasa de 1000", "mal": false}}
+{"cuenta": "(-1e400 ** 12 ** 0.5 // 3)", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "(-2300) % 0o17 ** 2.675 / max(15, 1_000) / 17 / 0.2 / sin(1e3)", "da": {"resultado": "0,1776555146", "exacto": false}}
+{"cuenta": "(-2300) ** +(1e3) + (-17)", "da": {"error": "el resultado tiene más de 1000 dígitos", "mal": false}}
+{"cuenta": "(-48 - 2300)", "da": {"resultado": "-2.348", "exacto": true}}
+{"cuenta": "(-48 / 2.5e10)", "da": {"resultado": "-0,0000000019", "exacto": true, "redondeado": true}}
+{"cuenta": "(-7 ^ 1e400) / +0.1e1+0.1e1 + 48 - -1234.5678", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "(-8) * 4", "da": {"resultado": "-32", "exacto": true}}
+{"cuenta": "(-abs(48))", "da": {"resultado": "-48", "exacto": true}}
+{"cuenta": "(0.0 * sen((-1000)))", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "(0.0 ^ 0 ** 37 * 0.0)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "(0.1 ** (0.2)) - ((2300)) / 0.2 / (123456789)", "da": {"resultado": "0,6308641945", "exacto": false}}
+{"cuenta": "(0.1 - 1. // (-00))", "da": {"error": "no se puede dividir por cero", "mal": false}}
+{"cuenta": "(0.1)^1_000", "da": {"error": "el resultado tiene más de 1000 dígitos", "mal": false}}
+{"cuenta": "(0.2 ** 0.333 / 0.5 * ---0.1 + 100 % 2)", "da": {"resultado": "-0,1170234734", "exacto": false}}
+{"cuenta": "(0.333 + (3.14159 - 37))", "da": {"resultado": "-33,52541", "exacto": true}}
+{"cuenta": "(00 ** 1000) * redondear(17 / 1, -2) / (-2300)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "(0x1F - 3.14159)", "da": {"resultado": "27,85841", "exacto": true}}
+{"cuenta": "(1", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "(1 * 144 ^ 144)", "da": {"resultado": "63.708.717.381.247.861.841.182.616.291.356.534.373.711.642.773.756.847.120.291.210.786.024.386.828.110.496.195.538.408.541.399.667.331.347.621.162.040.492.392.564.612.493.395.424.177.880.628.868.686.935.437.933.360.262.424.507.198.720.775.910.419.712.130.236.624.297.480.419.399.634.557.904.200.517.799.815.616.339.247.475.658.150.180.595.343.449.836.054.056.764.117.784.476.948.835.303.036.764.959.289.320.144.896", "exacto": true}}
+{"cuenta": "(1.) / -17 + 2.675 ^ 2", "da": {"resultado": "7,0968014706", "exacto": true, "redondeado": true}}
+{"cuenta": "(1.5 // redondear(4, 3) % 1e999 % (-2.675) // 15)", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "(1/1000)+1", "da": {"resultado": "1,001", "exacto": true, "fraccion": "1001/1000"}}
+{"cuenta": "(1/1024)/3", "da": {"resultado": "0,0003255208", "exacto": true, "redondeado": true}}
+{"cuenta": "(100) - pi/2 ^ (-1) % ((-1)) / log((abs((-0.5))), 2)", "da": {"resultado": "99,2831853072", "exacto": false}}
+{"cuenta": "(12) / -17", "da": {"resultado": "-0,7058823529", "exacto": true, "fraccion": "-12/17", "redondeado": true}}
+{"cuenta": "(1234.5678) + 37", "da": {"resultado": "1.271,5678", "exacto": true}}
+{"cuenta": "(123456789 % 123456789)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "(123456789)+-0x1F", "da": {"resultado": "123.456.758", "exacto": true}}
+{"cuenta": "(144 + (-0o17) - -1_000) ^ 1000", "da": {"error": "el resultado tiene más de 1000 dígitos", "mal": false}}
+{"cuenta": "(144) ** 007", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "(1_000) % 1234.5678", "da": {"resultado": "1.000", "exacto": true}}
+{"cuenta": "(1_000) + 15", "da": {"resultado": "1.015", "exacto": true}}
+{"cuenta": "(1_000) - 1e16//12//-8-1000 - 00 * √(.5) ** min((-3), 100, 9, 0.0)", "da": {"resultado": "104.166.666.666.667", "exacto": false}}
+{"cuenta": "(1e-3 ^ raiz(.5))", "da": {"resultado": "0,0075627485", "exacto": false}}
+{"cuenta": "(1e-3) / -10 % 100 / 37*0.5 ** 1e-3 ** (1e-3) + 00 * (-0o17)", "da": {"resultado": "1,3578134987", "exacto": false}}
+{"cuenta": "(1e-3-010.5)", "da": {"resultado": "-10,499", "exacto": true, "fraccion": "-10499/1000"}}
+{"cuenta": "(1e15 - 8 ^ 0o17 ** 0.000001 * sin(1.5 ** 123456789012345678901234567890))", "da": {"error": "el exponente pasa de 1000", "mal": false}}
+{"cuenta": "(1e15) - log(pi*2, e)", "da": {"resultado": "999.999.999.999.998,125", "exacto": false}}
+{"cuenta": "(1e15) / 48", "da": {"resultado": "20.833.333.333.333,3333333333", "exacto": true, "fraccion": "62500000000000/3", "redondeado": true}}
+{"cuenta": "(1e16 / 1_000)", "da": {"resultado": "10.000.000.000.000", "exacto": true}}
+{"cuenta": "(1e16 ^ 48)", "da": {"resultado": "1.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000", "exacto": true}}
+{"cuenta": "(1e16//(-007))", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "(1e400 ^ 007 ^ 0x1F // 9)", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "(1e400) + sen(99999999999999999999 - 0.333 / √(1_000))", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "(2.5e10) - (-0.333) / log(-3.14159*48)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "(2.675 / e**2 / .5 / 1.)", "da": {"resultado": "0,7240437653", "exacto": false}}
+{"cuenta": "(3 % (-1.5))", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "(3.14159 + 1e3)", "da": {"resultado": "1.003,14159", "exacto": true}}
+{"cuenta": "(3.14159) - 0o17", "da": {"resultado": "-11,85841", "exacto": true}}
+{"cuenta": "(4 ^ 17 - 1e15 / 3)", "da": {"resultado": "-333.316.153.464.149,3333333333", "exacto": true, "fraccion": "-999948460392448/3", "redondeado": true}}
+{"cuenta": "(4)//(-2300) / 0.5", "da": {"resultado": "-2", "exacto": true}}
+{"cuenta": "(48 - (0.2 ** 2))", "da": {"resultado": "47,96", "exacto": true, "fraccion": "1199/25"}}
+{"cuenta": "(48 // √(144)) + (pi*2)", "da": {"resultado": "10,2831853072", "exacto": false}}
+{"cuenta": "(48) + 2.675 % 48", "da": {"resultado": "50,675", "exacto": true, "fraccion": "2027/40"}}
+{"cuenta": "(64 % (0b101) ** log(7))", "da": {"resultado": "18,1686319486", "exacto": false}}
+{"cuenta": "(64 - 0 / cos(0.2))", "da": {"resultado": "64", "exacto": false}}
+{"cuenta": "(7//-2)*2", "da": {"resultado": "-8", "exacto": true}}
+{"cuenta": "(8 * 1e-3)", "da": {"resultado": "0,008", "exacto": true, "fraccion": "1/125"}}
+{"cuenta": "(abs(-12.5))+1", "da": {"resultado": "13,5", "exacto": true, "fraccion": "27/2"}}
+{"cuenta": "(abs(1e16 + 1^100 + 4))", "da": {"resultado": "10.000.000.000.000.005", "exacto": true}}
+{"cuenta": "(abs(48))", "da": {"resultado": "48", "exacto": true}}
+{"cuenta": "(abs(redondear(4)))", "da": {"resultado": "4", "exacto": true}}
+{"cuenta": "(cos(.5 + 1.5 / -0.5))", "da": {"resultado": "-0,8011436155", "exacto": false}}
+{"cuenta": "(cos(0b101) + log(4))", "da": {"resultado": "1,6699565466", "exacto": false}}
+{"cuenta": "(cos(2.675))", "da": {"resultado": "-0,8931062501", "exacto": false}}
+{"cuenta": "(cos(pi/2) // -+-10)", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "(e - (-2300) // 10) + pi", "da": {"resultado": "235,859874482", "exacto": false}}
+{"cuenta": "(e**2)^sen(1e15 / 8)", "da": {"resultado": "0,3691009952", "exacto": false}}
+{"cuenta": "(ln(0.1e1 + 1e-3) + 0.2 // (0.333))", "da": {"resultado": "0,0009995003", "exacto": false}}
+{"cuenta": "(log((-5e-324), 10))/-5e-324", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "(log((-7)) - 1e400) // (-4)*-0b101 * -1. ** (-0.1 - 37)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "(log((1.), e)) % 2300 / 5e-324 * tan(-2)", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "(log((144), 2) * 0.2)", "da": {"resultado": "1,4339850003", "exacto": false}}
+{"cuenta": "(log(-123456789012345678901234567890 // (-1.), e) % 48%(-48) * -9)", "da": {"resultado": "261,1288015277", "exacto": false}}
+{"cuenta": "(log(8,-2)) - 0.5", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "(log(99999999999999999999 * (-48)) - 007 ^ -123456789 // log(9, 0))", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "(log10(7))", "da": {"resultado": "0,84509804", "exacto": false}}
+{"cuenta": "(max((-.5), 64))", "da": {"resultado": "64", "exacto": true}}
+{"cuenta": "(max(64 / 1000, 00)) / -15 ** (-00) * min((-0o17), (-1e16)) ** 2", "da": {"resultado": "-6.400.000.000.000.000.000.000.000.000.000", "exacto": true}}
+{"cuenta": "(max(e**2, (48))**8/48)", "da": {"resultado": "587.068.342.272", "exacto": true}}
+{"cuenta": "(min(--pi, (-12)%17 + 0.2, (-4)+15 * 123456789))", "da": {"resultado": "3,1415926536", "exacto": false}}
+{"cuenta": "(min(7, round(1234.5678 + -3, -1)))", "da": {"resultado": "7", "exacto": true}}
+{"cuenta": "(min(pi/2 + round((-1000), 30), -+3 % (010.5)))", "da": {"resultado": "-998,4292036732", "exacto": false}}
+{"cuenta": "(pi*2) * 100", "da": {"resultado": "628,318530718", "exacto": false}}
+{"cuenta": "(pi/2) ^ +-1", "da": {"resultado": "0,6366197724", "exacto": false}}
+{"cuenta": "(pi/2) ^ round((48), -1) / log(010.5, 0.5) - 123456789 + -1 + 1e-3", "da": {"resultado": "-2.009.264.333,3968374729", "exacto": false}}
+{"cuenta": "(raiz(2.675))", "da": {"resultado": "1,6355427234", "exacto": false}}
+{"cuenta": "(redondear((-00)))", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "(round((-0.1e1), -2))", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "(round((48), -1) - 48)", "da": {"resultado": "2", "exacto": true}}
+{"cuenta": "(round(-0.1e1 % 007)) ** sin((8 / 2.5e10))", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "(round(-0.2, 31))", "da": {"error": "redondear acepta de -30 a 30 decimales", "mal": false}}
+{"cuenta": "(round(0, 30))", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "(round(0.333, -1)%(log(-1e3, -2)))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "(round(pi*2, 10))", "da": {"resultado": "6,2831853072", "exacto": false}}
+{"cuenta": "(round(pi*2, 30)) ** +sen(100) // (-0.000001)", "da": {"resultado": "-394.303", "exacto": false}}
+{"cuenta": "(round(redondear(37) ^ .5 / 0.0))", "da": {"error": "no se puede dividir por cero", "mal": false}}
+{"cuenta": "(sqrt(48))", "da": {"resultado": "6,9282032303", "exacto": false}}
+{"cuenta": "(tan(0x1F) // (-1e15)//10) ^ 5e-324 + sqrt(2) - (-1234.5678) - 9 ** 0.333", "da": {"resultado": "1.233,903452652", "exacto": false}}
+{"cuenta": "+(-0b101)", "da": {"resultado": "-5", "exacto": true}}
+{"cuenta": "+(-12) + 1_000 * (144)", "da": {"resultado": "143.988", "exacto": true}}
+{"cuenta": "+(1_000 ^ -8 / log(0.2))", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "+(1e3)^e + 2.5e10", "da": {"resultado": "25.142.838.567,2660865784", "exacto": false}}
+{"cuenta": "+(2.675)", "da": {"resultado": "2,675", "exacto": true, "fraccion": "107/40"}}
+{"cuenta": "+(log(9))", "da": {"resultado": "2,1972245773", "exacto": false}}
+{"cuenta": "++(1e15 ** 0.5)", "da": {"resultado": "31.622.776,6016837917", "exacto": false}}
+{"cuenta": "+---0x1F // (00)", "da": {"error": "no se puede dividir por cero", "mal": false}}
+{"cuenta": "+-007 // max(7, 0.1) % 0x1F + 100", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "+0.1e1 + -0.5 % 8 + (-4) // e", "da": {"resultado": "6,5", "exacto": false}}
+{"cuenta": "+0.333 - min(-4**48, 1e3)", "da": {"resultado": "79.228.162.514.264.337.593.543.950.336,333", "exacto": true, "fraccion": "79228162514264337593543950336333/1000"}}
+{"cuenta": "+0.5", "da": {"resultado": "0,5", "exacto": true, "fraccion": "1/2"}}
+{"cuenta": "+1 ** 100", "da": {"resultado": "1", "exacto": true}}
+{"cuenta": "+log(min(1e16, 2.675, 1., (-12)), -2)%99999999999999999999", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "+raiz(1e16) ^ abs(log(1e-3, -2))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "+redondear(1e3, -2)", "da": {"resultado": "1.000", "exacto": true}}
+{"cuenta": "+round(1, 30)", "da": {"resultado": "1", "exacto": true}}
+{"cuenta": "-(-144) % min(0.2, 144, -64) - 1e400 + -00", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "-(2.5e10) + redondear(pi/2-3, 0)", "da": {"resultado": "-25.000.000.001", "exacto": false}}
+{"cuenta": "-(sen(sen(3.14159)))", "da": {"resultado": "-0,0000026536", "exacto": false}}
+{"cuenta": "-+((0.0)) ** sqrt((-.5))", "da": {"error": "no hay raíz cuadrada real de un número negativo", "mal": false}}
+{"cuenta": "-+(-1) % e**2", "da": {"resultado": "1", "exacto": false}}
+{"cuenta": "-+(0.0 + 37)", "da": {"resultado": "-37", "exacto": true}}
+{"cuenta": "-+-(-48) * 1. + 144", "da": {"resultado": "96", "exacto": true}}
+{"cuenta": "-+--1234.5678", "da": {"resultado": "-1.234,5678", "exacto": true}}
+{"cuenta": "-+0.2", "da": {"resultado": "-0,2", "exacto": true, "fraccion": "-1/5"}}
+{"cuenta": "-+0.333 - 2.5e10 // -1234.5678", "da": {"resultado": "20.250.001,667", "exacto": true, "fraccion": "20250001667/1000"}}
+{"cuenta": "-+8 + log(64, 2) / 1e3 // 48", "da": {"resultado": "-8", "exacto": false}}
+{"cuenta": "-+log(48, 0.5) // -010.5", "da": {"resultado": "-1", "exacto": false}}
+{"cuenta": "-+log(√(1e999) - -1e-3, 0)", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "-+pi*2 + (sen(-10))", "da": {"resultado": "-5,7391641963", "exacto": false}}
+{"cuenta": "-+redondear(00)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "-+round(-(-0.333), 31) / (1e16 + 1000)//log10(max(-1e999, (-.5)))", "da": {"error": "redondear acepta de -30 a 30 decimales", "mal": false}}
+{"cuenta": "-+sen(00 % 100 - -0 - -0o17)", "da": {"resultado": "-0,6502878402", "exacto": false}}
+{"cuenta": "--(-0o17)", "da": {"resultado": "-15", "exacto": true}}
+{"cuenta": "--(-1e3)", "da": {"resultado": "-1.000", "exacto": true}}
+{"cuenta": "--(0.0-0o17) % min((17), 010.5 + 0.2, 123456789012345678901234567890) % 007", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "--(0.2) + √(0.333) - 0", "da": {"resultado": "0,7770615219", "exacto": false}}
+{"cuenta": "--(abs(log10(0.1e1)))", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "--(log(-0o17, e))-5e-324", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "--+1234.5678", "da": {"resultado": "1.234,5678", "exacto": true}}
+{"cuenta": "--+log(ln(5e-324), 2)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "---0o17", "da": {"resultado": "-15", "exacto": true}}
+{"cuenta": "---round((-2), 2) % (1.5)", "da": {"resultado": "0,5", "exacto": true, "fraccion": "1/2"}}
+{"cuenta": "--00 + round(17, 3)", "da": {"resultado": "17", "exacto": true}}
+{"cuenta": "--010.5 * 5e-324 // (123456789012345678901234567890) ** raiz(pi/2)", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "--0x1F ^ max(-010.5, 12 ^ (-123456789))", "da": {"error": "el exponente pasa de 1000", "mal": false}}
+{"cuenta": "--1.*(1e16)%(-1) % 0o17", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "--100 % -3.14159", "da": {"resultado": "-0,53088", "exacto": true}}
+{"cuenta": "--100 ^ 0.1", "da": {"resultado": "1,5848931925", "exacto": false}}
+{"cuenta": "--15", "da": {"resultado": "15", "exacto": true}}
+{"cuenta": "--4 % 0.1", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "--7 ** (-00)^48", "da": {"resultado": "1", "exacto": true}}
+{"cuenta": "--log((tan(7)), -2)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "--pi/2 % 100 + 0.000001", "da": {"resultado": "1,5707973268", "exacto": false}}
+{"cuenta": "--raiz(0.000001 - ln(0.5))", "da": {"resultado": "0,8325552117", "exacto": false}}
+{"cuenta": "--redondear(-1 ** 1e-3//-2300, -2)", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "--sen(0.333) * pi*2", "da": {"resultado": "2,0538456841", "exacto": false}}
+{"cuenta": "--sin(-123456789012345678901234567890 % (-0o17) - 7)", "da": {"resultado": "-0,6569865987", "exacto": false}}
+{"cuenta": "-.5*37", "da": {"resultado": "-18,5", "exacto": true, "fraccion": "-37/2"}}
+{"cuenta": "-0.0 % sen((9)) * -64", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "-0.0 + 3 // 15 ** 1.5 / 2.675", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "-0.000001 ** -7", "da": {"resultado": "-1.000.000.000.000.000.000.000.000.000.000.000.000.000.000", "exacto": true}}
+{"cuenta": "-0.1 / --1e3 % 1 / ((-0.5)) - ln(log(64))", "da": {"resultado": "-3,4250465486", "exacto": false}}
+{"cuenta": "-0.333 % --(-007)", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "-1. / round((-123456789012345678901234567890), 0) // 1e15 % 0.1e1 ** sin(00 // 1e3)", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "-10 ^ (48)**-+17 + 3/√(0.2) // 010.5", "da": {"resultado": "-1", "exacto": false}}
+{"cuenta": "-100 + 12", "da": {"resultado": "-88", "exacto": true}}
+{"cuenta": "-12 ^ pi ^ 0.1e1", "da": {"resultado": "-2.456,6759512017", "exacto": false}}
+{"cuenta": "-123456789012345678901234567890 ** 007", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "-15 - 3.14159 * 2 * 1e3 // 0.000001", "da": {"resultado": "-6.283.180.015", "exacto": true}}
+{"cuenta": "-15+log(e**2 / (-1000) - -2300)", "da": {"resultado": "-7,2593388107", "exacto": false}}
+{"cuenta": "-17 % ((2300)) * raiz(1)", "da": {"resultado": "2.283", "exacto": true}}
+{"cuenta": "-17 ** 0.000001", "da": {"resultado": "-1,0000028332", "exacto": false}}
+{"cuenta": "-17 / (1e15)", "da": {"resultado": "0", "exacto": true, "redondeado": true}}
+{"cuenta": "-17*sin((1e400))-3.14159", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "-1e-3 * 100", "da": {"resultado": "-0,1", "exacto": true, "fraccion": "-1/10"}}
+{"cuenta": "-1e15 % (-5e-324) + 1e16", "da": {"resultado": "10.000.000.000.000.000", "exacto": true}}
+{"cuenta": "-1e400 ** 007", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "-1e999 // (-0.0) ^ 0.2/1 + 1e3 ^ 3 / 1 ^ √(100 ** redondear((-48), -30))", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "-2 % 100", "da": {"resultado": "98", "exacto": true}}
+{"cuenta": "-2 + 0o17", "da": {"resultado": "13", "exacto": true}}
+{"cuenta": "-2300 / (15)", "da": {"resultado": "-153,3333333333", "exacto": true, "fraccion": "-460/3", "redondeado": true}}
+{"cuenta": "-5.5%2", "da": {"resultado": "0,5", "exacto": true, "fraccion": "1/2"}}
+{"cuenta": "-5e-324 / 1000", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "-64 * 0.1e1", "da": {"resultado": "-64", "exacto": true}}
+{"cuenta": "-7", "da": {"resultado": "-7", "exacto": true}}
+{"cuenta": "-8/100", "da": {"resultado": "-0,08", "exacto": true, "fraccion": "-2/25"}}
+{"cuenta": "-9 / 0.5 - 0b101", "da": {"resultado": "-23", "exacto": true}}
+{"cuenta": "-cos(log((5e-324), 0.5))", "da": {"resultado": "-0,9111675273", "exacto": false}}
+{"cuenta": "-log(0.1, e) - -17 - 37 * -2.5e10 % 0.2%abs(007)", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "-log(1_000, e) ^ (pi/2)", "da": {"resultado": "-20,8174431664", "exacto": false}}
+{"cuenta": "-pi*2", "da": {"resultado": "-6,2831853072", "exacto": false}}
+{"cuenta": "-redondear(1)", "da": {"resultado": "-1", "exacto": true}}
+{"cuenta": "-sin(99999999999999999999) % tan(√(7))", "da": {"resultado": "-0,4365785245", "exacto": false}}
+{"cuenta": "-tan(round(8, 1))", "da": {"resultado": "6,7997114552", "exacto": false}}
+{"cuenta": ".5 % abs(0o17) - ln(e)", "da": {"resultado": "-0,5", "exacto": false}}
+{"cuenta": ".5 % pi/2", "da": {"resultado": "0,25", "exacto": false}}
+{"cuenta": ".5 * (√(log(0o17)))", "da": {"resultado": "0,8228077238", "exacto": false}}
+{"cuenta": ".5 * abs(log(48 / 0.1e1))", "da": {"resultado": "1,9356005055", "exacto": false}}
+{"cuenta": ".5 + 12", "da": {"resultado": "12,5", "exacto": true, "fraccion": "25/2"}}
+{"cuenta": "0 % 17", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "0 * 64 + 1000 ** 1000 ^ -99999999999999999999 * (round(007, 2))", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "0 * e**2", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "0 ** log10(max(-+(-48), (-2.5e10), (37)))", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "0 - 123456789", "da": {"resultado": "-123.456.789", "exacto": true}}
+{"cuenta": "0.0 % 2.5e10", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "0.0 * -0.0", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "0.0 ** round((√(15)), 1)", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "0.0 + sen(1e15)", "da": {"resultado": "0,8582727932", "exacto": false}}
+{"cuenta": "0.0 // (raiz(2.5e10) ** max((-00), 010.5))", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "0.0 // e**2", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "0.0-64", "da": {"resultado": "-64", "exacto": true}}
+{"cuenta": "0.000001 * 0.0", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "0.1 % 15 % redondear(37, 30) % ((-2.675)) + min(2300, 123456789, -0.000001) - 7", "da": {"resultado": "-9,575001", "exacto": true}}
+{"cuenta": "0.1 - 0.333", "da": {"resultado": "-0,233", "exacto": true, "fraccion": "-233/1000"}}
+{"cuenta": "0.1e1 % 15", "da": {"resultado": "1", "exacto": true}}
+{"cuenta": "0.1e1 * (-.5) % -8//(15 / -0.333) + -1000", "da": {"resultado": "-1.000", "exacto": true}}
+{"cuenta": "0.1e1 / (1e3)", "da": {"resultado": "0,001", "exacto": true, "fraccion": "1/1000"}}
+{"cuenta": "0.2 + redondear(2.675, 3) / -15 + 0.000001 - (-1.) - 8 ** (-8)", "da": {"resultado": "1,0216676071", "exacto": true, "redondeado": true}}
+{"cuenta": "0.2 - 123456789 // (round(cos(1e16)))", "da": {"resultado": "123.456.789,200000003", "exacto": false}}
+{"cuenta": "0.2 ^ 48", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "0.333 % (123456789012345678901234567890 // (0.5))", "da": {"resultado": "0,333", "exacto": true, "fraccion": "333/1000"}}
+{"cuenta": "0.333 ** (-0)", "da": {"resultado": "1", "exacto": true}}
+{"cuenta": "0.333 ** 1e-3", "da": {"resultado": "0,9989009916", "exacto": false}}
+{"cuenta": "0.333 + 1234.5678", "da": {"resultado": "1.234,9008", "exacto": true, "fraccion": "771813/625"}}
+{"cuenta": "0.5 % (-2)", "da": {"resultado": "-1,5", "exacto": true, "fraccion": "-3/2"}}
+{"cuenta": "0.5 + -1.5", "da": {"resultado": "-1", "exacto": true}}
+{"cuenta": "0.5 + min(1234.5678 ** (-.5) ** 0.1, min(e, -37), 0, 1 + 1000 - -9 / 1e999)", "da": {"error": "un número negativo elevado a un exponente con decimales no es real", "mal": false}}
+{"cuenta": "00 + round((-0x1F))", "da": {"resultado": "-31", "exacto": true}}
+{"cuenta": "00 / 2 * pi", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "007 * -144", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "007 / ln(-0.1e1)", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "010.5 + -0.000001 % (3)", "da": {"resultado": "13,499999", "exacto": true}}
+{"cuenta": "010.5 // ((e**2))", "da": {"resultado": "1", "exacto": false}}
+{"cuenta": "010.5^15", "da": {"resultado": "2.078.928.179.411.367,2577209473", "exacto": true, "redondeado": true}}
+{"cuenta": "0b101 ^ redondear(1., 2) + -1e3", "da": {"resultado": "-995", "exacto": true}}
+{"cuenta": "0o17 % round((-0.1e1) // 144, 2.5) ^ tan(12) ^ 0.1", "da": {"error": "redondear pide una cantidad entera de decimales", "mal": false}}
+{"cuenta": "0o17 - --4", "da": {"resultado": "11", "exacto": true}}
+{"cuenta": "0o17 / (8)", "da": {"resultado": "1,875", "exacto": true, "fraccion": "15/8"}}
+{"cuenta": "0o17 // 1000 ** 5e-324 ^ log(10, 10) - 0.0", "da": {"resultado": "15", "exacto": false}}
+{"cuenta": "0o17-(1.5)", "da": {"resultado": "13,5", "exacto": true, "fraccion": "27/2"}}
+{"cuenta": "0x1F ** 0.5", "da": {"resultado": "5,5677643628", "exacto": false}}
+{"cuenta": "1 % (0.1e1)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "1 ** 17 / 123456789 ^ 0o17 // (1e16) * (-15) * tan((00))", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "1 ^ 5e-324", "da": {"resultado": "1", "exacto": false}}
+{"cuenta": "1) - 0.5", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "1. * 0.000001", "da": {"resultado": "0,000001", "exacto": true}}
+{"cuenta": "1. ** (0) % 3.14159", "da": {"resultado": "1", "exacto": true}}
+{"cuenta": "1.5 / (-9 / (-3) * pi/2)", "da": {"resultado": "0,3183098862", "exacto": false}}
+{"cuenta": "1.5 / 37 - pi*2", "da": {"resultado": "-6,2426447666", "exacto": false}}
+{"cuenta": "1.5 // 37 ^ (-.5)", "da": {"resultado": "9", "exacto": false}}
+{"cuenta": "1/1000/3", "da": {"resultado": "0,0003333333", "exacto": true, "redondeado": true}}
+{"cuenta": "1/3+1", "da": {"resultado": "1,3333333333", "exacto": true, "fraccion": "4/3", "redondeado": true}}
+{"cuenta": "10 ** 3.14159 // 12 / 0.2 // (2300) - 0.0 + cos((--12))", "da": {"resultado": "0,8438539587", "exacto": false}}
+{"cuenta": "100 * 1.21+1", "da": {"resultado": "122", "exacto": true}}
+{"cuenta": "100 ** (0x1F)", "da": {"resultado": "100.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000.000", "exacto": true}}
+{"cuenta": "100 ^ (1)", "da": {"resultado": "100", "exacto": true}}
+{"cuenta": "1000 + 0b101 - 0.5 ^ 00 + 0.000001 ^ --1. % e**2", "da": {"resultado": "1.004,000001", "exacto": false}}
+{"cuenta": "1000 - 1e16", "da": {"resultado": "-9.999.999.999.999.000", "exacto": true}}
+{"cuenta": "1000 / log10(pi)", "da": {"resultado": "2.011,4658675881", "exacto": false}}
+{"cuenta": "1000%0.333 + 0.1 // max(37, (1.5)) ^ (0.0)", "da": {"resultado": "0,001", "exacto": true, "fraccion": "1/1000"}}
+{"cuenta": "12 * (-1e15)", "da": {"resultado": "-12.000.000.000.000.000", "exacto": true}}
+{"cuenta": "1234.5678 ** -1e-3 // 8", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "1234.5678 - 0.5", "da": {"resultado": "1.234,0678", "exacto": true}}
+{"cuenta": "1234.5678 ^ 100", "da": {"resultado": "1.417.406.927.168.925.542.593.023.973.361.596.553.446.916.262.881.615.330.377.781.662.256.845.604.488.286.934.993.888.924.351.227.535.244.962.354.717.814.243.712.120.215.586.999.269.338.558.509.810.866.862.629.775.872.939.392.748.940.097.588.767.437.177.461.128.314.474.565.839.836.426.629.684.484.129.581.833.351.054.801.154.169.516.659.870.816.188.690.016.519.101.155.924.994.702.622.286.020.988.932.185.519.076,9435366203", "exacto": true, "redondeado": true}}
+{"cuenta": "1234.5678+7 ** 0.0", "da": {"resultado": "1.235,5678", "exacto": true}}
+{"cuenta": "123456789 - 2.5e10", "da": {"resultado": "-24.876.543.211", "exacto": true}}
+{"cuenta": "123456789012345678901234567890 ** 5e-324 % (-1) * 100 ^ 007/1.5 + 1e3 * 1e3 // 0.333", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "144 * (round((00)))", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "144 + (pi/2) % 48", "da": {"resultado": "145,5707963268", "exacto": false}}
+{"cuenta": "144 / (-37)", "da": {"resultado": "-3,8918918919", "exacto": true, "fraccion": "-144/37", "redondeado": true}}
+{"cuenta": "15 % 0.333", "da": {"resultado": "0,015", "exacto": true, "fraccion": "3/200"}}
+{"cuenta": "15 % 37", "da": {"resultado": "15", "exacto": true}}
+{"cuenta": "15 + 0.1e1", "da": {"resultado": "16", "exacto": true}}
+{"cuenta": "17 % 0.2 // 0.333 % 64 ** round(0x1F)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "17 + 2300", "da": {"resultado": "2.317", "exacto": true}}
+{"cuenta": "17 - 3.14159 // .5 - (-0b101) - log(log(1.), 2)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "17 / ((-100) * 1000 + 1_000 + 0o17)", "da": {"resultado": "-0,0001717432", "exacto": true, "redondeado": true}}
+{"cuenta": "1_000 * ((15)) - 2.675", "da": {"resultado": "14.997,325", "exacto": true, "fraccion": "599893/40"}}
+{"cuenta": "1_000 * (-.5) ^ -1e3 / 1e15 ^ -4-1.", "da": {"resultado": "10.715.086.071.862.673.209.484.250.490.600.018.105.614.048.117.055.336.074.437.503.883.703.510.511.249.361.224.931.983.788.156.958.581.275.946.729.175.531.468.251.871.452.856.923.140.435.984.577.574.698.574.803.934.567.774.824.230.985.421.074.605.062.371.141.877.954.182.153.046.474.983.581.941.267.398.767.559.165.543.946.077.062.914.571.196.477.686.542.167.660.429.831.652.624.386.837.205.668.069.375.999.999.999.999.999.999.999.999.999.999.999.999.999.999.999.999.999.999.999.999.999", "exacto": true}}
+{"cuenta": "1_000 * 2.5e10 + (123456789012345678901234567890) + 1e16**0.0", "da": {"resultado": "123.456.789.012.345.703.901.234.567.891", "exacto": true}}
+{"cuenta": "1_000 ** (+123456789012345678901234567890)", "da": {"error": "el exponente pasa de 1000", "mal": false}}
+{"cuenta": "1_000 / 0.333 ^ 010.5 ** 1 + 7 + 15 ** (-0.000001) // -123456789012345678901234567890", "da": {"resultado": "103.355.971,4729628712", "exacto": false}}
+{"cuenta": "1e-3 ** round(37, 30) + 3 // 123456789012345678901234567890 ^ 2 // (-5e-324)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "1e15 % (((1e-3)))", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "1e15 % (((64)))", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "1e15 % 8", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "1e16 ** 1.", "da": {"resultado": "10.000.000.000.000.000", "exacto": true}}
+{"cuenta": "1e16 - min(8, 2.5e10, 0.1e1, 1.5) + (2 ** 0.333) + 3", "da": {"resultado": "10.000.000.000.000.004", "exacto": false}}
+{"cuenta": "1e16 ^ 0.1", "da": {"resultado": "39,8107170553", "exacto": false}}
+{"cuenta": "1e3 % e ^ -.5 / 12//4", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "1e3 * 1e16", "da": {"resultado": "10.000.000.000.000.000.000", "exacto": true}}
+{"cuenta": "1e3**ln(0.5 + 1e16) ** (5e-324 + 1_000) ** 144", "da": {"error": "el resultado tiene más de 1000 dígitos", "mal": false}}
+{"cuenta": "1e400*--3.14159 ** 0.1e1 ^ 100 + 123456789012345678901234567890", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "1e999 * 1e999 + 010.5 % -2300 ** log((-8), 0)", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "1e999**(-1234.5678) ^ redondear(0, 0) % 0o17 ^ 8 % (-0.000001)", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "2 * e**2", "da": {"resultado": "14,7781121979", "exacto": false}}
+{"cuenta": "2 ** (3 + 1 % 12)", "da": {"resultado": "16", "exacto": true}}
+{"cuenta": "2 - (2.5e10)", "da": {"resultado": "-24.999.999.998", "exacto": true}}
+{"cuenta": "2 ^ -010.5 ** 0.000001 / 4 / 1. / (2300 ^ 0.0)", "da": {"resultado": "0,1249997963", "exacto": false}}
+{"cuenta": "2 ^ 0o17 + (-100)", "da": {"resultado": "32.668", "exacto": true}}
+{"cuenta": "2.5e10 ** sen(.5)", "da": {"resultado": "96.613,5386033357", "exacto": false}}
+{"cuenta": "2.675 * (-2) * --15 % -0.2--3.14159 + (00 / 00)", "da": {"error": "no se puede dividir por cero", "mal": false}}
+{"cuenta": "2.675 ** 3", "da": {"resultado": "19,141296875", "exacto": true}}
+{"cuenta": "2.675 - (2)", "da": {"resultado": "0,675", "exacto": true, "fraccion": "27/40"}}
+{"cuenta": "2.675 // (-1)*+1e16 % (-8) // 17 // 9 / .5", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "2300 % -48", "da": {"resultado": "-4", "exacto": true}}
+{"cuenta": "2300 * 3.14159", "da": {"resultado": "7.225,657", "exacto": true, "fraccion": "7225657/1000"}}
+{"cuenta": "2300 * log(round(round(0.333, 3), 2), 0)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "2300 + 8", "da": {"resultado": "2.308", "exacto": true}}
+{"cuenta": "2300 ^ pi", "da": {"resultado": "36.406.545.577,0177459717", "exacto": false}}
+{"cuenta": "3.14159 ^ 8", "da": {"resultado": "9.488,4668993059", "exacto": true, "redondeado": true}}
+{"cuenta": "37 ** 0.5 // 1. - 1e15", "da": {"resultado": "-999.999.999.999.994", "exacto": false}}
+{"cuenta": "37 / 10 * abs(1e3) - 007", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "4 - (-1e3) ^ 1_000", "da": {"error": "el resultado tiene más de 1000 dígitos", "mal": false}}
+{"cuenta": "4 - pi/2", "da": {"resultado": "2,4292036732", "exacto": false}}
+{"cuenta": "48 * 7", "da": {"resultado": "336", "exacto": true}}
+{"cuenta": "48 + (00)", "da": {"resultado": "48", "exacto": true}}
+{"cuenta": "48 + 64 - cos(00) * 2", "da": {"resultado": "110", "exacto": false}}
+{"cuenta": "5e-324 / -(2.5e10) % 4", "da": {"resultado": "4", "exacto": true}}
+{"cuenta": "5e-324 / 2300", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "64 % sin(17) / min(+37, 2.675 // 1, 123456789012345678901234567890)", "da": {"resultado": "-0,206815978", "exacto": false}}
+{"cuenta": "64 * 0.000001", "da": {"resultado": "0,000064", "exacto": true}}
+{"cuenta": "64 ** (-15)", "da": {"resultado": "0", "exacto": true, "redondeado": true}}
+{"cuenta": "64 ** 0.333", "da": {"resultado": "3,9944586644", "exacto": false}}
+{"cuenta": "64 + -10", "da": {"resultado": "54", "exacto": true}}
+{"cuenta": "64 / 0b101", "da": {"resultado": "12,8", "exacto": true, "fraccion": "64/5"}}
+{"cuenta": "7 * -0", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "7 * redondear(-37 % e, 10)", "da": {"resultado": "7,3916191888", "exacto": false}}
+{"cuenta": "7 - 1. - -0.333", "da": {"resultado": "6,333", "exacto": true, "fraccion": "6333/1000"}}
+{"cuenta": "7-max(1e-3, 9, 1e400) + sqrt(ln(e**2))", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "8 + -00", "da": {"resultado": "8", "exacto": true}}
+{"cuenta": "8 - (pi)", "da": {"resultado": "4,8584073464", "exacto": false}}
+{"cuenta": "8 ^ (0x1F)", "da": {"resultado": "9.903.520.314.283.042.199.192.993.792", "exacto": true}}
+{"cuenta": "9 + 2.675 * -1e16", "da": {"resultado": "-26.749.999.999.999.991", "exacto": true}}
+{"cuenta": "9 + log(123456789012345678901234567890)", "da": {"resultado": "75,9856887191", "exacto": false}}
+{"cuenta": "9 - 0 ** 4 + abs(0.000001 / -144)", "da": {"resultado": "9,0000000069", "exacto": true, "redondeado": true}}
+{"cuenta": "9 ^ 5e-324 / 37 // -1000**round(abs(0.5)) ** 1.", "da": {"resultado": "-1", "exacto": false}}
+{"cuenta": "9 ^ log(-2 / 123456789012345678901234567890) // max(-1_000%0b101)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "99999999999999999999 * round(((-0b101)), 2.5)", "da": {"error": "redondear pide una cantidad entera de decimales", "mal": false}}
+{"cuenta": "abs((-(1e15)))", "da": {"resultado": "1.000.000.000.000.000", "exacto": true}}
+{"cuenta": "abs(-9)", "da": {"resultado": "9", "exacto": true}}
+{"cuenta": "abs(0.0)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "abs(1e15)", "da": {"resultado": "1.000.000.000.000.000", "exacto": true}}
+{"cuenta": "abs(3 // 1234.5678 / 48 ^ 1e16 ** log(0.2) - -8)", "da": {"resultado": "8", "exacto": false}}
+{"cuenta": "abs(3.14159)-sen((redondear(1_000, 2)))", "da": {"resultado": "2,3147104595", "exacto": false}}
+{"cuenta": "abs(3.14159+(-0.333) * (-1) % 8) ^ 2.675 * (123456789)", "da": {"resultado": "3.454.872.420,4022865295", "exacto": false}}
+{"cuenta": "abs(cos(((-0.1))))", "da": {"resultado": "0,9950041653", "exacto": false}}
+{"cuenta": "abs(log(1e16 ** 1, 2))", "da": {"resultado": "53,1508495182", "exacto": false}}
+{"cuenta": "abs(min(0.1e1, .5) - 1e999 / (-1_000)) ^ log(144, 10)", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "abs(sqrt(2))", "da": {"resultado": "1,4142135624", "exacto": false}}
+{"cuenta": "abs(√((0.2))) ^ 0.5", "da": {"resultado": "0,668740305", "exacto": false}}
+{"cuenta": "cos(((4 % 1e15)))", "da": {"resultado": "-0,6536436209", "exacto": false}}
+{"cuenta": "cos(((log10(1e3))))", "da": {"resultado": "-0,9899924966", "exacto": false}}
+{"cuenta": "cos((-0.1))", "da": {"resultado": "0,9950041653", "exacto": false}}
+{"cuenta": "cos((2.5e10))", "da": {"resultado": "-0,2933399792", "exacto": false}}
+{"cuenta": "cos((abs(-0.000001)))*0.1e1", "da": {"resultado": "1", "exacto": false}}
+{"cuenta": "cos(00)", "da": {"resultado": "1", "exacto": false}}
+{"cuenta": "cos(144)", "da": {"resultado": "0,871147401", "exacto": false}}
+{"cuenta": "cos(15 - e**2)", "da": {"resultado": "0,2406521905", "exacto": false}}
+{"cuenta": "cos(1e16)", "da": {"resultado": "-0,6261681981", "exacto": false}}
+{"cuenta": "cos(round(64 / -99999999999999999999, -2) % 0.0)", "da": {"error": "no se puede dividir por cero", "mal": false}}
+{"cuenta": "e ^ log(1. + (-123456789012345678901234567890) - -99999999999999999999, 0.5)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "e*(3.14159 ^ 9) % 144", "da": {"resultado": "100,9170584516", "exacto": false}}
+{"cuenta": "e**2 % 0b101", "da": {"resultado": "2,3890560989", "exacto": false}}
+{"cuenta": "e**2 ** 3.14159+1e16", "da": {"resultado": "10.000.000.000.006.802", "exacto": false}}
+{"cuenta": "e**2 + 1.", "da": {"resultado": "8,3890560989", "exacto": false}}
+{"cuenta": "e**2 + round((-17), 31)", "da": {"error": "redondear acepta de -30 a 30 decimales", "mal": false}}
+{"cuenta": "e**2 - 1e3", "da": {"resultado": "-992,6109439011", "exacto": false}}
+{"cuenta": "e**2 // abs(max(0.000001, 0 * 2))", "da": {"resultado": "7.389.056", "exacto": false}}
+{"cuenta": "e-ln(3.14159) ** pi/2 // -1e3", "da": {"resultado": "3,7182818285", "exacto": false}}
+{"cuenta": "ln((-2.5e10))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "ln((1. - 123456789012345678901234567890 - -1e-3))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "ln((99999999999999999999) // max((-0o17), 0.1) + 5e-324)", "da": {"resultado": "48,3542869529", "exacto": false}}
+{"cuenta": "ln(1e15 ** 1234.5678)", "da": {"error": "el exponente pasa de 1000", "mal": false}}
+{"cuenta": "ln(e + 123456789012345678901234567890 + -0.000001 - 0.0)", "da": {"resultado": "66,9856887191", "exacto": false}}
+{"cuenta": "ln(max(log(10, 0) - (37), (-1) + 1000-0.1e1, pi*2, 100))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "ln(redondear((10 // 0), 1))", "da": {"error": "no se puede dividir por cero", "mal": false}}
+{"cuenta": "ln(√(max(0.333, (-64) - (-123456789))))", "da": {"resultado": "9,3157006239", "exacto": false}}
+{"cuenta": "log(((-0.1e1) + (-1234.5678) - 4))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log(((0b101))+(1e16) ** 0.000001, e)", "da": {"resultado": "1,7917656095", "exacto": false}}
+{"cuenta": "log(((2.5e10) ** -7 + -8), -2)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log((-0 + 0.333) ** 0b101//-0.333, e)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log((-144)) + ln(-4) * sen(max((-2), 100, 9)) * 8", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log((-7), 2) + min((-1e15)) ^ ((-00))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log((pi), 2)", "da": {"resultado": "1,6514961295", "exacto": false}}
+{"cuenta": "log(-(-1e-3), -2)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log(--0.5, 2)", "da": {"resultado": "-1", "exacto": false}}
+{"cuenta": "log(-0o17 + pi, 1)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log(0.5, 0.5)", "da": {"resultado": "1", "exacto": false}}
+{"cuenta": "log(0.5, 10)", "da": {"resultado": "-0,3010299957", "exacto": false}}
+{"cuenta": "log(00, 0.5)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log(1, 2) + ((-9) - 0o17 * -1)", "da": {"resultado": "6", "exacto": false}}
+{"cuenta": "log(1_000, 10) * (1 - 2 % (-17))", "da": {"resultado": "48", "exacto": false}}
+{"cuenta": "log(1e-3 / (12), 0.5)", "da": {"resultado": "13,5507467854", "exacto": false}}
+{"cuenta": "log(1e-3, 1)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log(2 + log10((-00))) / sen(redondear(0.2, 10) * (1e3))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log(2, e)", "da": {"resultado": "0,6931471806", "exacto": false}}
+{"cuenta": "log(2.675, e) // 17", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "log(2300, 2)", "da": {"resultado": "11,1674181458", "exacto": false}}
+{"cuenta": "log(37)", "da": {"resultado": "3,6109179126", "exacto": false}}
+{"cuenta": "log(37, 10)", "da": {"resultado": "1,5682017241", "exacto": false}}
+{"cuenta": "log(48, 1) // log(sin(1e400), 10) % -(-0.1)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log(5e-324)", "da": {"resultado": "-744,4400719214", "exacto": false}}
+{"cuenta": "log(99999999999999999999, e) % +-9 - (-00)//pi/2", "da": {"resultado": "-7,9482981401", "exacto": false}}
+{"cuenta": "log(abs(2.675), 0.5)", "da": {"resultado": "-1,4195388915", "exacto": false}}
+{"cuenta": "log(log((123456789012345678901234567890 % 0.2)))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log(log(010.5))", "da": {"resultado": "0,8550003728", "exacto": false}}
+{"cuenta": "log(pi/2, 0) - -0.1", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log(round((1234.5678 ** 8)), -2)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log10(((0.000001/12)))", "da": {"resultado": "-7,079181246", "exacto": false}}
+{"cuenta": "log10((100) // 9) ** 15", "da": {"resultado": "1,8374597831", "exacto": false}}
+{"cuenta": "log10((5e-324 * 0x1F//.5))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "log10((sin(log(0.000001, 10))))", "da": {"resultado": "-0,5537495088", "exacto": false}}
+{"cuenta": "log10(0.001)+1", "da": {"resultado": "-2", "exacto": false}}
+{"cuenta": "log10(0x1F) % 4", "da": {"resultado": "1,4913616938", "exacto": false}}
+{"cuenta": "log10(1234.5678 % 0b101)", "da": {"resultado": "0,6597070802", "exacto": false}}
+{"cuenta": "log10(3.14159) - -4 // -48 * 123456789012345678901234567890/-99999999999999999999+-9", "da": {"resultado": "-8,5028504941", "exacto": false}}
+{"cuenta": "log10(48)", "da": {"resultado": "1,6812412374", "exacto": false}}
+{"cuenta": "log10(5e-324)", "da": {"resultado": "-323,3062153431", "exacto": false}}
+{"cuenta": "log10(sen(log(2, 10)))", "da": {"resultado": "-0,5279693816", "exacto": false}}
+{"cuenta": "max((-2.675), e**2, 0.000001)^00", "da": {"resultado": "1", "exacto": false}}
+{"cuenta": "max((1) - -144 / 0.5 // ---0.1e1 ** log10(1.), ((ln((-1e400)))))", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "max((10), 15) / (4) - 2.675 // (-0.1e1)", "da": {"resultado": "6,75", "exacto": true, "fraccion": "27/4"}}
+{"cuenta": "max(---15 / -1e-3, 0.2)", "da": {"resultado": "15.000", "exacto": true}}
+{"cuenta": "max(-2.5e10, 1e400, (pi*2), 99999999999999999999)", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "max(1e16 ** (1e15 // 1e400))", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "max(48, abs(e) ** 0b101 % (-2.5e10))", "da": {"resultado": "48", "exacto": true}}
+{"cuenta": "max(cos(max(1e-3 / (-1), 123456789 - -0.0)), 1_000)", "da": {"resultado": "1.000", "exacto": true}}
+{"cuenta": "max(ln(123456789012345678901234567890), 0, ---3 + log10(1.5))", "da": {"resultado": "66,9856887191", "exacto": false}}
+{"cuenta": "max(log(redondear(007, 2.5)) // 1e-3)", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "max(min(((0.333)), round(-3, 0), log(37, 0) // -15, max((-1e16), max(-1e999))), 1.5)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "max(pi/2, (redondear(-1., 1) - 8), abs(e**2))", "da": {"resultado": "7,3890560989", "exacto": false}}
+{"cuenta": "max(redondear(010.5, -2), (0), 00 ** 1, 9 // 17) % 010.5 / max((redondear(2.5e10, 3)), -3)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "min(((-0x1F)), -+1.5 ^ -0x1F ^ (7), .5, 0x1F/0x1F * sqrt(-3))", "da": {"error": "el exponente pasa de 1000", "mal": false}}
+{"cuenta": "min((-0.5), -10) % -+(-100) ** 0 + 9 // (0o17 / 1.)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "min((-10), (0b101))", "da": {"resultado": "-10", "exacto": true}}
+{"cuenta": "min((-12) ** pi // pi)", "da": {"error": "un número negativo elevado a un exponente con decimales no es real", "mal": false}}
+{"cuenta": "min((1e999) % 15)", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "min((8), 1e16, 7)", "da": {"resultado": "7", "exacto": true}}
+{"cuenta": "min((log(-3.14159, 2) // 1e16 / (-10)), max(e**2, log(3.14159), (-2), (-0x1F)) // 3.14159)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "min(0o17, e, 0.2) - (min((10), 2.5e10, 12 ^ 0.0))", "da": {"resultado": "-0,8", "exacto": true, "fraccion": "-4/5"}}
+{"cuenta": "min(100, 1e16, (round(4, 31)) / 1e400%8 // 0.1 % (-37))", "da": {"error": "redondear acepta de -30 a 30 decimales", "mal": false}}
+{"cuenta": "min(1e16 * -12, 0.5 - 0o17, 2300, 12) // pi*2 % redondear(-12 + -1e-3) * 0x1F", "da": {"resultado": "-124", "exacto": false}}
+{"cuenta": "min(log(round(0o17), 1) / √(2) // 2.675 * -1_000, -9, 123456789, 1e400)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "min(pi*2, 1e15)", "da": {"resultado": "6,2831853072", "exacto": false}}
+{"cuenta": "min(redondear(pi), 10, redondear((min(0.0, 0.1, (-144), 144)), 3), 64)", "da": {"resultado": "-144", "exacto": true}}
+{"cuenta": "pi % -0.5", "da": {"resultado": "-0,3584073464", "exacto": false}}
+{"cuenta": "pi % 1. % e**2", "da": {"resultado": "0,1415926536", "exacto": false}}
+{"cuenta": "pi % e", "da": {"resultado": "0,4233108251", "exacto": false}}
+{"cuenta": "pi * (--redondear(-4, -1))", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "pi + (redondear(123456789, 1))", "da": {"resultado": "123.456.792,1415926516", "exacto": false}}
+{"cuenta": "pi - (-00)", "da": {"resultado": "3,1415926536", "exacto": false}}
+{"cuenta": "pi*2 ** 1.5", "da": {"resultado": "8,8857658763", "exacto": false}}
+{"cuenta": "pi*2 + (123456789)", "da": {"resultado": "123.456.795,2831853032", "exacto": false}}
+{"cuenta": "pi*2 - ln(15) ** 0x1F", "da": {"resultado": "-25.843.899.205.198,86328125", "exacto": false}}
+{"cuenta": "pi*2 ^ round(-0x1F) / 1e999 // 99999999999999999999 ^ ln((-0.0))", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "pi/2 % 0b101", "da": {"resultado": "1,5707963268", "exacto": false}}
+{"cuenta": "pi/2 ** 8 / pi", "da": {"resultado": "0,00390625", "exacto": false}}
+{"cuenta": "pi/2 - (0.000001 ^ e)", "da": {"resultado": "1,5707963268", "exacto": false}}
+{"cuenta": "raiz((1)) // (0.333) // (1_000) % 8 % -3 * 0.1e1", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "raiz((e))", "da": {"resultado": "1,6487212707", "exacto": false}}
+{"cuenta": "raiz(0o17/9)", "da": {"resultado": "1,2909944487", "exacto": false}}
+{"cuenta": "raiz(e)", "da": {"resultado": "1,6487212707", "exacto": false}}
+{"cuenta": "redondear((-.5), -2)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "redondear((-007) ^ (log(1e999, 0)), 2)", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "redondear((0.1e1 // 0*64), 3)", "da": {"error": "no se puede dividir por cero", "mal": false}}
+{"cuenta": "redondear((1e-3), 30)", "da": {"resultado": "0,001", "exacto": true, "fraccion": "1/1000"}}
+{"cuenta": "redondear((2.5e10), -30) // sen(144) // (-4) / log(37, 10)", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "redondear((4) - 1, -30)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "redondear((7 / 0), 3)", "da": {"error": "no se puede dividir por cero", "mal": false}}
+{"cuenta": "redondear((e), -30)", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "redondear((log(007, 1))**0.1e1 - (-10) % round(1e15))", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "redondear((sen(1e3)), 3)", "da": {"resultado": "0,827", "exacto": false}}
+{"cuenta": "redondear(-007, 2.5)", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "redondear(-2.5e10, -30)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "redondear(-2300 - log((-0.0), 0.5) ^ min(1e999, 0.1e1))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "redondear(-4, 3)", "da": {"resultado": "-4", "exacto": true}}
+{"cuenta": "redondear(0.2, -1)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "redondear(00 * 2, -2)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "redondear(00, -1)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "redondear(010.5, 1)", "da": {"resultado": "10,5", "exacto": true, "fraccion": "21/2"}}
+{"cuenta": "redondear(010.5, 30)", "da": {"resultado": "10,5", "exacto": true, "fraccion": "21/2"}}
+{"cuenta": "redondear(1000, -2)", "da": {"resultado": "1.000", "exacto": true}}
+{"cuenta": "redondear(1234.5678 / 2.5e10 ** cos(1e15) ** log(-2300, -2))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "redondear(123456789, 1)", "da": {"resultado": "123.456.789", "exacto": true}}
+{"cuenta": "redondear(15, -30)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "redondear(1e15)", "da": {"resultado": "1.000.000.000.000.000", "exacto": true}}
+{"cuenta": "redondear(1e15, -2)", "da": {"resultado": "1.000.000.000.000.000", "exacto": true}}
+{"cuenta": "redondear(1e16, 10)", "da": {"resultado": "10.000.000.000.000.000", "exacto": true}}
+{"cuenta": "redondear(2 ^ e, 1)", "da": {"resultado": "6,6", "exacto": false}}
+{"cuenta": "redondear(3.14159,2)+1", "da": {"resultado": "4,14", "exacto": true, "fraccion": "207/50"}}
+{"cuenta": "redondear(e) - ((010.5)) ** (5e-324)", "da": {"resultado": "2", "exacto": false}}
+{"cuenta": "redondear(log10(0.1e1 / 3))", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "round(((-007)), 2.5) * e", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "round(((-1e16)), 10)%e % (.5 // 0x1F)", "da": {"error": "no se puede dividir por cero", "mal": false}}
+{"cuenta": "round((-0x1F), 30)", "da": {"resultado": "-31", "exacto": true}}
+{"cuenta": "round((-1_000))", "da": {"resultado": "-1.000", "exacto": true}}
+{"cuenta": "round((-2.675) * 007 ** 0x1F / ((7)))", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "round((-2.675)) * 37", "da": {"resultado": "-111", "exacto": true}}
+{"cuenta": "round((-64), -1)", "da": {"resultado": "-60", "exacto": true}}
+{"cuenta": "round((-99999999999999999999), 0)", "da": {"resultado": "-99.999.999.999.999.999.999", "exacto": true}}
+{"cuenta": "round((1.5), 10)", "da": {"resultado": "1,5", "exacto": true, "fraccion": "3/2"}}
+{"cuenta": "round((100), -30) % (-123456789012345678901234567890) ** (9)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "round((8))", "da": {"resultado": "8", "exacto": true}}
+{"cuenta": "round(-(0.1e1 / 1e3))", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "round(-1.5 ** 1**3, 10)", "da": {"resultado": "-1,5", "exacto": true, "fraccion": "-3/2"}}
+{"cuenta": "round(-7)", "da": {"resultado": "-7", "exacto": true}}
+{"cuenta": "round(0%(log(1_000, e)), 31)", "da": {"error": "redondear acepta de -30 a 30 decimales", "mal": false}}
+{"cuenta": "round(0.333, -2)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "round(0.333, 1)", "da": {"resultado": "0,3", "exacto": true, "fraccion": "3/10"}}
+{"cuenta": "round(00, 3)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "round(007 * 0x1F + -010.5 * 4 ** 2 ^ 2.675 ** 00, 2)", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "round(010.5 + 1e-3, 2)", "da": {"resultado": "10,5", "exacto": true, "fraccion": "21/2"}}
+{"cuenta": "round(0b101) ** (-1234.5678)", "da": {"error": "el exponente pasa de 1000", "mal": false}}
+{"cuenta": "round(0b101) / -48", "da": {"resultado": "-0,1041666667", "exacto": true, "fraccion": "-5/48", "redondeado": true}}
+{"cuenta": "round(0b101, 1)", "da": {"resultado": "5", "exacto": true}}
+{"cuenta": "round(1.5, -30)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "round(1.5, 10)", "da": {"resultado": "1,5", "exacto": true, "fraccion": "3/2"}}
+{"cuenta": "round(123456789 % (((-37))), 30)", "da": {"resultado": "-1", "exacto": true}}
+{"cuenta": "round(1e3, -30)", "da": {"resultado": "0", "exacto": true}}
+{"cuenta": "round(4, 3)", "da": {"resultado": "4", "exacto": true}}
+{"cuenta": "round(64 % 2300, 0)", "da": {"resultado": "64", "exacto": true}}
+{"cuenta": "round(8 ** max(1e15, 1., (-1e999), (-64)) / 123456789012345678901234567890 - 10, -30)", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "round(8 + 0.5, 10)", "da": {"resultado": "8,5", "exacto": true, "fraccion": "17/2"}}
+{"cuenta": "round(99999999999999999999) + 0x1F % (-.5)**(4) ^ abs((0.0) * 1_000 + 0.1e1)", "da": {"resultado": "99.999.999.999.999.999.999", "exacto": true}}
+{"cuenta": "round(abs(2.675) - ((1)), 0)", "da": {"resultado": "2", "exacto": true}}
+{"cuenta": "round(ln(0.333) * 0b101) - -12 + 0b101 // (1e400) ** (-007)", "da": {"error": "la cuenta no está bien escrita", "mal": true}}
+{"cuenta": "round(log((-010.5) * 0x1F, 0), -2) // (sin(-1e15) + 12)", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "round(log(12 % 0.1e1, 2)) ^ round(((-12)//-99999999999999999999))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "round(max(log(1., 10) // (-100) ^ 9, round((17), 2), .5, -1e400 + 1. % (2.675)))", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "round(pi/2)", "da": {"resultado": "2", "exacto": false}}
+{"cuenta": "round(pi/2, 1)", "da": {"resultado": "1,6", "exacto": false}}
+{"cuenta": "round(raiz(9) / -3, 2)", "da": {"resultado": "-1", "exacto": true}}
+{"cuenta": "round(redondear((100), 2.5) - (0x1F) * --0.5, 2.5)", "da": {"error": "redondear pide una cantidad entera de decimales", "mal": false}}
+{"cuenta": "round(redondear(-144, 2) ** pi*2 + 2.675, 2)", "da": {"error": "un número negativo elevado a un exponente con decimales no es real", "mal": false}}
+{"cuenta": "round(redondear(2300, 30) // pi, 2)", "da": {"resultado": "732", "exacto": false}}
+{"cuenta": "round(redondear(pi * 1_000 ** 0.2))", "da": {"resultado": "13", "exacto": false}}
+{"cuenta": "round(redondear(pi/2, 2), 1)", "da": {"resultado": "1,6", "exacto": false}}
+{"cuenta": "round(redondear(sin(.5) + 00 / 123456789), 10)", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "round(round(1000 - 7 + 0.2, 2.5), 31)", "da": {"error": "redondear pide una cantidad entera de decimales", "mal": false}}
+{"cuenta": "round(sen((-144)) / -10 // redondear(log(0.333), 30), 2)", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "round(sqrt(2))*2", "da": {"resultado": "2", "exacto": false}}
+{"cuenta": "round(tan(e**2)) % 1", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "sen((0.1e1))", "da": {"resultado": "0,8414709848", "exacto": false}}
+{"cuenta": "sen((48)-1_000 - 100 + log((48)))", "da": {"resultado": "0,9180554112", "exacto": false}}
+{"cuenta": "sen(100) ^ round(.5+1e400, 1) / max(sen(0.333 % -1234.5678), -+(-2.675) / (-1e16))", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "sen(round(raiz(2.5e10)) + (-5e-324) // -37 - 1e999)", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "sen(sqrt((-00)+-1e999)) ^ 2300", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "sin((-1e400 ** 1234.5678)) / raiz(-100 / sqrt(1e15))", "da": {"error": "un número es demasiado grande", "mal": false}}
+{"cuenta": "sin((2.675))", "da": {"resultado": "0,4498457802", "exacto": false}}
+{"cuenta": "sin((8) * 1.5)", "da": {"resultado": "-0,536572918", "exacto": false}}
+{"cuenta": "sin((log10(0x1F) + pi/2))", "da": {"resultado": "0,0793511224", "exacto": false}}
+{"cuenta": "sin(--(37))", "da": {"resultado": "-0,6435381334", "exacto": false}}
+{"cuenta": "sin(-3 % 0.1e1) % 10", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "sin(0.5)", "da": {"resultado": "0,4794255386", "exacto": false}}
+{"cuenta": "sin(100) - (-0.5) ** 1e16", "da": {"error": "el exponente pasa de 1000", "mal": false}}
+{"cuenta": "sin(64) + (pi*2)", "da": {"resultado": "7,2032113454", "exacto": false}}
+{"cuenta": "sin(e**2)", "da": {"resultado": "0,8938549549", "exacto": false}}
+{"cuenta": "sin(round(max(123456789012345678901234567890, 0.000001, 1e3-64), -30))", "da": {"resultado": "0", "exacto": false}}
+{"cuenta": "sqrt((min(0.333, 4) - log(0x1F, 2)))", "da": {"error": "no hay raíz cuadrada real de un número negativo", "mal": false}}
+{"cuenta": "sqrt(abs((-1.5)))", "da": {"resultado": "1,2247448714", "exacto": false}}
+{"cuenta": "sqrt(log10((1_000)))-e", "da": {"resultado": "-0,9862310209", "exacto": false}}
+{"cuenta": "sqrt(pi) + 0.333", "da": {"resultado": "2,1054538509", "exacto": false}}
+{"cuenta": "sqrt(round(2300, -2))", "da": {"resultado": "47,9583152331", "exacto": false}}
+{"cuenta": "sqrt(sqrt(√(1_000) - 1))", "da": {"resultado": "2,3523998418", "exacto": false}}
+{"cuenta": "tan((3.14159))", "da": {"resultado": "-0,0000026536", "exacto": false}}
+{"cuenta": "tan((cos(2) * 100))", "da": {"resultado": "-0,9774188619", "exacto": false}}
+{"cuenta": "tan((ln(((-0o17)))))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "tan(--17) // -0b101", "da": {"resultado": "-1", "exacto": false}}
+{"cuenta": "tan(-10)", "da": {"resultado": "-0,6483608275", "exacto": false}}
+{"cuenta": "tan(-2.5e10)", "da": {"resultado": "3,259044987", "exacto": false}}
+{"cuenta": "tan(0.000001 % 64 / redondear(2300, 31)) ^ e * -2.675 / -1e15 - pi/2", "da": {"error": "redondear acepta de -30 a 30 decimales", "mal": false}}
+{"cuenta": "tan(3)", "da": {"resultado": "-0,1425465431", "exacto": false}}
+{"cuenta": "tan(pi % -+(-3.14159))", "da": {"resultado": "0,0000026536", "exacto": false}}
+{"cuenta": "√((1_000))", "da": {"resultado": "31,6227766017", "exacto": false}}
+{"cuenta": "√(--+0x1F) ** pi*2", "da": {"resultado": "440,2055018888", "exacto": false}}
+{"cuenta": "√(1.5)", "da": {"resultado": "1,2247448714", "exacto": false}}
+{"cuenta": "√(123456789012345678901234567890 ** 4) - 1234.5678 ** (15//2300 + 0x1F)", "da": {"resultado": "-687.010.398.897.329.460.072.927.640.199.552.021.713.522.039.458.093.926.239.182.757.937.099.622.335.962.837.287.814.379.148.724,2659958785", "exacto": true, "redondeado": true}}
+{"cuenta": "√(144)*2", "da": {"resultado": "24", "exacto": true}}
+{"cuenta": "√(2) ** (0o17)/pi*2 % pi*2 ^ round(3.14159)+2300", "da": {"resultado": "2.317,145223511", "exacto": false}}
+{"cuenta": "√(2.675)", "da": {"resultado": "1,6355427234", "exacto": false}}
+{"cuenta": "√(2300) // 010.5", "da": {"resultado": "4", "exacto": false}}
+{"cuenta": "√(64) - -+17 + e + .5", "da": {"resultado": "28,2182818285", "exacto": false}}
+{"cuenta": "√(99999999999999999999)", "da": {"resultado": "10.000.000.000", "exacto": false}}
+{"cuenta": "√(log(15, e) % 1. - (log(0.0)))", "da": {"error": "el logaritmo pide un número positivo y una base positiva distinta de 1", "mal": false}}
+{"cuenta": "√(pi)", "da": {"resultado": "1,7724538509", "exacto": false}}
+{"cuenta": "√(redondear(1000 ** 99999999999999999999, 30)) * 1", "da": {"error": "el exponente pasa de 1000", "mal": false}}

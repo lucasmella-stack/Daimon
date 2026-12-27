@@ -1,0 +1,28 @@
+# El relevo, detrás de Traefik y de Cloudflare (proxy naranja). No guarda nada: sin volúmenes.
+# RELAY_PCS va en el .env de al lado (no en el repo): `host-rs relay-registration` en cada PC da su línea.
+name: relevo
+
+services:
+  relevo:
+    image: daimon-relevo:latest
+    container_name: relevo
+    restart: unless-stopped
+    env_file: .env
+    mem_limit: 256m
+    cpus: 0.5
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks: [traefik-network]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-network"
+      - "traefik.http.routers.relevo.rule=Host(`relevo.daimon.soy`)"
+      - "traefik.http.routers.relevo.entrypoints=websecure"
+      - "traefik.http.routers.relevo.tls=true"
+      - "traefik.http.services.relevo.loadbalancer.server.port=8080"
+
+networks:
+  traefik-network:
+    external: true

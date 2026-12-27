@@ -1,0 +1,20 @@
+# Daimon local voice (XTTS-v2 / coqui-tts) — version set verified on Windows + Python 3.11.
+#
+# Hard-won pins (don't loosen without re-testing a real synth):
+#  - coqui-tts declares transformers>=4.57 but its tortoise layer imports
+#    isin_mps_friendly (removed in transformers 5.x) AND its __init__ uses
+#    is_torchcodec_available (added in 4.5x) → transformers must be 4.57.x.
+#  - torch <2.9 avoids the torchcodec/ffmpeg requirement that 2.9+ enforces.
+#  - CPU torch keeps the voice engine off the GPU that llama-server uses.
+#
+# Install into an isolated venv (NOT the host SFT venv):
+#   uv venv scripts/.venv-voice --python 3.11
+#   uv pip install --python scripts/.venv-voice/Scripts/python.exe -r scripts/voice-requirements.txt
+#  - piper-tts is the real-time CPU engine for live chat (RTF ~0.3 on this box).
+#    It only adds onnxruntime/numpy>=1.21 — no torch/transformers conflict, so it
+#    shares this venv with XTTS (selected per voice pack via manifest "engine").
+coqui-tts==0.27.5
+transformers>=4.57,<5
+torch==2.6.0
+torchaudio==2.6.0
+piper-tts==1.4.2

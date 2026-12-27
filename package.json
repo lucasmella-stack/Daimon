@@ -1,0 +1,27 @@
+{
+  "name": "daimon",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "version": "0.0.0",
+  "description": "Daimon: a local-first AI companion — chat, voice, code agents, bots and a mobile app.",
+  "packageManager": "pnpm@10.26.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:shell": "pnpm --filter @daimon/shell dev",
+    "voice:serve": "COQUI_TOS_AGREED=1 uv run --python 3.11 --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cu121 --with TTS --with \"piper-tts==1.4.2\" --with \"torch==2.5.1+cu121\" --with \"torchaudio==2.5.1+cu121\" --with \"transformers==4.35.2\" python scripts/local_voice_server.py",
+    "voice:serve:cpu": "DAIMON_TTS_DEVICE=cpu COQUI_TOS_AGREED=1 uv run --python 3.11 --with TTS --with \"piper-tts==1.4.2\" --with \"torch==2.5.1\" --with \"torchaudio==2.5.1\" --with \"transformers==4.35.2\" python scripts/local_voice_server.py",
+    "voice:serve:piper": "DAIMON_TTS_DEVICE=cpu uv run --no-project --python 3.11 --with \"piper-tts==1.4.2\" python scripts/local_voice_server.py",
+    "whisper:serve": "node -e \"console.error('whisper:serve es sólo Windows. En Linux el dictado usa la Web Speech API del navegador; no hace falta servidor.'); process.exit(1)\"",
+    "prod:install": "pwsh scripts/install-daimon-prod.ps1",
+    "prod:start": "pwsh scripts/start-daimon-prod.ps1",
+    "prod:stop": "pwsh scripts/stop-daimon-prod.ps1",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "@typescript/native-preview": "7.0.0-dev.20260707.2"
+  }
+}

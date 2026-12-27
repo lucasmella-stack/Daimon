@@ -1,0 +1,7 @@
+{
+  "id": "ald",
+  "label": "Ald (es-MX)",
+  "language": "es",
+  "engine": "piper",
+  "voice": "es_MX-ald-medium"
+}
