@@ -22,7 +22,7 @@ const base: SummaryPaneProps = {
   onOpenConnections: () => {},
   artifacts: [{ id: 'a1', kind: 'agent-output', name: 'Investigar el ruteo', metadata: {} }],
   diff: { files: 2, additions: 484, deletions: 22 },
-  diffState: { loading: false, error: null, archived: false },
+  diffState: { error: null, archived: false },
   runFinished: false,
   onOpenDiff: () => {},
   runs: {
@@ -44,7 +44,7 @@ const empty: SummaryPaneProps = {
 };
 
 describe('SummaryPane', () => {
-  it('muestra las seis secciones en el orden de Claude', () => {
+  it('muestra las seis secciones, en orden', () => {
     render(<SummaryPane {...base} />);
     expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual([
       'Entorno',
@@ -101,11 +101,13 @@ describe('SummaryPane', () => {
     expect(screen.queryByText('main')).toBeNull();
   });
 
-  it('vacío dice qué falta en vez de romper', () => {
+  it('vacío muestra sólo lo que tiene algo que contar', () => {
     render(<SummaryPane {...empty} />);
-    for (const text of ['Sin resultados', 'Sin cambios', 'Ninguna corriendo', 'Ninguno conectado', 'sin corridas']) {
-      expect(screen.getByText(text)).toBeTruthy();
-    }
+    expect(screen.getAllByRole('region').map((section) => section.getAttribute('aria-label'))).toEqual([
+      'Entorno',
+      'Modelos',
+    ]);
+    expect(screen.getByText('Ninguno conectado')).toBeTruthy();
   });
 
   it('Cambios, Modelos y la conexión remota llevan a su lugar', () => {
@@ -128,17 +130,16 @@ describe('SummaryPane', () => {
       <SummaryPane
         {...empty}
         hasRun
-        diffState={{ loading: false, error: 'No se pudo leer el diff del worktree.', archived: false }}
+        diffState={{ error: 'No se pudo leer el diff del worktree.', archived: false }}
       />,
     );
     expect(screen.queryByText('Sin cambios')).toBeNull();
     expect(screen.getByText('No se pudo leer el diff')).toBeTruthy();
   });
 
-  it('mientras carga el diff tampoco dice "Sin cambios"', () => {
-    render(<SummaryPane {...empty} hasRun diffState={{ loading: true, error: null, archived: false }} />);
-    expect(screen.queryByText('Sin cambios')).toBeNull();
-    expect(screen.getByText('Leyendo el diff…')).toBeTruthy();
+  it('mientras carga el diff la sección Cambios no aparece', () => {
+    render(<SummaryPane {...empty} hasRun diffState={{ error: null, archived: false }} />);
+    expect(screen.queryByRole('region', { name: 'Cambios' })).toBeNull();
   });
 
   it('con el diff guardado lo muestra y avisa que es guardado', () => {
@@ -146,7 +147,7 @@ describe('SummaryPane', () => {
       <SummaryPane
         {...base}
         diff={{ files: 1, additions: 2, deletions: 1 }}
-        diffState={{ loading: false, error: null, archived: true }}
+        diffState={{ error: null, archived: true }}
         runFinished
       />,
     );
@@ -160,7 +161,7 @@ describe('SummaryPane', () => {
         {...empty}
         hasRun
         runFinished
-        diffState={{ loading: false, error: 'El workspace no existe', archived: false }}
+        diffState={{ error: 'El workspace no existe', archived: false }}
       />,
     );
     expect(screen.getByText('El diff ya no está')).toBeTruthy();

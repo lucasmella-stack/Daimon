@@ -191,46 +191,45 @@ function SummaryPane({
         <Row icon={<IconFolder size={15} color={colors.inkMuted} strokeWidth={ICON_STROKE} />}>{folder}</Row>
         {branch && <Row icon={<IconGitBranch size={15} color={colors.inkMuted} strokeWidth={ICON_STROKE} />}>{branch}</Row>}
       </Section>
-      <Section title="Contexto" aside={context.text}>
-        {context.percent !== null && (
-          <View accessibilityRole="progressbar" accessibilityLabel="Contexto usado" style={styles.meter}>
-            <View style={[styles.meterFill, { width: `${context.percent}%` }]} />
-          </View>
-        )}
-      </Section>
-      <Section title="Cambios">
-        {diff.files === null ? (
-          <T style={styles.empty}>Leyendo los cambios…</T>
-        ) : diff.error ? (
-          <T style={styles.error}>{diff.error}</T>
-        ) : totals.files === 0 ? (
-          <T style={styles.empty}>{run ? "Sin cambios" : "Sin corridas"}</T>
-        ) : (
-          <Pressable accessibilityRole="button" onPress={onOpenDiff} style={({ pressed }) => [styles.rowButton, pressed && { backgroundColor: colors.edge }]}>
-            <IconFileDiff size={15} color={colors.inkMuted} strokeWidth={ICON_STROKE} />
-            <T style={styles.rowText}>
-              {totals.files === 1 ? "1 archivo" : `${totals.files} archivos`} <T style={styles.add}>+{totals.additions}</T>{" "}
-              <T style={styles.del}>−{totals.deletions}</T>
-            </T>
-          </Pressable>
-        )}
-      </Section>
-      <Section title="Tareas en segundo plano">
-        {running.length === 0 ? (
-          <T style={styles.empty}>Ninguna corriendo</T>
-        ) : (
-          running.map((item) => (
+      {/* Una sección sin nada que contar no se dibuja, como en el escritorio. */}
+      {run && (
+        <Section title="Contexto" aside={context.text}>
+          {context.percent !== null && (
+            <View accessibilityRole="progressbar" accessibilityLabel="Contexto usado" style={styles.meter}>
+              <View style={[styles.meterFill, { width: `${context.percent}%` }]} />
+            </View>
+          )}
+        </Section>
+      )}
+      {(diff.error || totals.files > 0) && (
+        <Section title="Cambios">
+          {diff.error ? (
+            <T style={styles.error}>{diff.error}</T>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={onOpenDiff} style={({ pressed }) => [styles.rowButton, pressed && { backgroundColor: colors.edge }]}>
+              <IconFileDiff size={15} color={colors.inkMuted} strokeWidth={ICON_STROKE} />
+              <T style={styles.rowText}>
+                {totals.files === 1 ? "1 archivo" : `${totals.files} archivos`} <T style={styles.add}>+{totals.additions}</T>{" "}
+                <T style={styles.del}>−{totals.deletions}</T>
+              </T>
+            </Pressable>
+          )}
+        </Section>
+      )}
+      {runs.length > 0 && (
+        <Section title="Tareas en segundo plano">
+          {running.map((item) => (
             <Row key={item.id} icon={<IconCircleDashed size={15} color={colors.inkMuted} strokeWidth={ICON_STROKE} />}>
               {item.objective}
             </Row>
-          ))
-        )}
-        {finished > 0 && (
-          <Row icon={<IconCircleDashed size={15} color={colors.inkFaint} strokeWidth={ICON_STROKE} />}>
-            {finished === 1 ? "1 finalizada" : `${finished} finalizadas`}
-          </Row>
-        )}
-      </Section>
+          ))}
+          {finished > 0 && (
+            <Row icon={<IconCircleDashed size={15} color={colors.inkFaint} strokeWidth={ICON_STROKE} />}>
+              {finished === 1 ? "1 finalizada" : `${finished} finalizadas`}
+            </Row>
+          )}
+        </Section>
+      )}
     </ScrollView>
   );
 }

@@ -9,13 +9,11 @@ import {
   MODULE_STATUS_LABEL,
   moduleDescription,
   moduleDetailRows,
-  moduleEngineLabel,
   moduleLabel,
   MODULE_THEMES,
   moduleTheme,
   newModuleReady,
   parseKeywords,
-  tokenLabel,
   type KernelModule,
   type ModuleTheme,
   type ModuleThemeId,
@@ -86,9 +84,6 @@ function ModuleTile({ module, onOpen, onToggle }: { module: KernelModule; onOpen
       <View pointerEvents="none" style={styles.tileText}>
         <T numberOfLines={2} style={[styles.tileName, !enabled && { color: colors.inkMuted }]}>
           {moduleLabel(module)}
-        </T>
-        <T style={styles.tileSub}>
-          {tokenLabel(module.corpusTokens)} · {moduleEngineLabel(module)}
         </T>
       </View>
     </View>

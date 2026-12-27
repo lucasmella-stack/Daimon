@@ -21,15 +21,16 @@ function Tile({ id, title, what, connected }: { id: string; title: string; what?
         <ConnectorIcon id={id} />
         <View style={styles.flex}>
           <View style={styles.nameRow}>
-            <T numberOfLines={1} style={styles.name}>
+            <T numberOfLines={1} accessibilityLabel={connected === false ? `${title}, sin conectar` : title} style={styles.name}>
               {title}
             </T>
             {what ? <HelpButton label={title} open={open} onPress={() => setOpen((value) => !value)} /> : null}
           </View>
-          {connected !== null && (
+          {/* Casi todas están sin conectar: sólo se escribe lo que sí lo está. */}
+          {connected && (
             <View style={styles.stateRow}>
-              <View style={[styles.dot, { backgroundColor: connected ? "#10b981" : "#94a3b8" }]} />
-              <T style={styles.tileState}>{connected ? "conectado" : "sin conectar"}</T>
+              <View style={[styles.dot, { backgroundColor: "#10b981" }]} />
+              <T style={styles.tileState}>conectado</T>
             </View>
           )}
         </View>
@@ -123,7 +124,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 14, color: colors.ink },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   tile: { width: "48.6%", backgroundColor: colors.userBubble, borderRadius: 12, padding: 12 },
-  tileRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  tileRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 36 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   name: { flexShrink: 1, fontSize: 13.5, color: colors.ink },
   stateRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 },

@@ -26,6 +26,18 @@ describe('FileTree en el modo Argos', () => {
   });
 });
 
+describe('FileTree con un archivo elegido', () => {
+  it('se distingue del resto: con relleno propio, no con el color del panel', () => {
+    const files = [{ name: 'a.py', path: 'a.py', isDir: false }, { name: 'b.py', path: 'b.py', isDir: false }];
+    render(<FileTree files={files} loaded loadError={null} selectedPath="a.py" onSelectFile={vi.fn()} />);
+    const chosen = screen.getByRole('button', { name: 'a.py' });
+    expect(chosen.getAttribute('aria-current')).toBe('true');
+    expect(chosen.className).toContain('bg-field');
+    expect(chosen.className).not.toContain('bg-surface-raised');
+    expect(screen.getByRole('button', { name: 'b.py' }).getAttribute('aria-current')).toBeNull();
+  });
+});
+
 describe('FileTree sin archivos', () => {
   it('mientras carga lo dice; cargada y vacía, también — no "cargando" para siempre', () => {
     const { rerender } = render(<FileTree files={[]} loaded={false} loadError={null} selectedPath={null} onSelectFile={vi.fn()} />);

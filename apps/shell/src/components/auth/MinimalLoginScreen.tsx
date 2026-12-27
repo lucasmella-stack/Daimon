@@ -271,6 +271,8 @@ function BrandLockup() {
       <img
         src="/daimon-palabra.png"
         alt="Daimon"
+        width={1231}
+        height={220}
         className="daimon-wordmark mt-2 h-auto w-28 sm:mt-2.5 sm:w-36"
       />
     </div>

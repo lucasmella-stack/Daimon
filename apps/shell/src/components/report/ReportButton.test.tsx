@@ -38,10 +38,12 @@ describe("la llavecita", () => {
     expect(openWebLink).toHaveBeenCalledWith(url);
   });
 
-  it("muestra tapado lo que parece privado, igual que se manda", async () => {
+  it("qué se publica y cómo sale lo tapado están en el «?», no escritos en el cuadro", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ ok: true })));
     write("No anda el correo de ana@correo.com");
-    expect(screen.getByTestId("report-shown").textContent).toBe("No anda el correo de [correo]");
+    expect(screen.queryByText(/GitHub|Tapamos/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Qué es «Contanos qué pasó»" }));
+    expect(screen.getByText(/Queda público en GitHub.*Sale así: «No anda el correo de \[correo\]»/)).toBeTruthy();
     send();
     await screen.findByRole("status");
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body).text).toBe("No anda el correo de [correo]");

@@ -48,7 +48,7 @@ export function ProposalTypesSection({
     <>
       <Row
         title="Notificaciones"
-        help="De qué te avisa Daimon arriba a la derecha y en el monitorcito. Salen de un escaneo real de tu equipo, no inventadas; cada aviso trae lo que se puede hacer."
+        help="De qué te avisa Daimon arriba a la derecha y en el monitorcito."
       />
       {PROPOSAL_TYPE_META.filter((meta) => meta.id !== "drivers" || ON_WINDOWS).map((meta) => {
         const config = settings.proposalTypes[meta.id];
@@ -77,8 +77,9 @@ export function ProposalTypesSection({
             </Row>
             {meta.executable && config.enabled && (
               <Row
-                title={`Ejecutar ${meta.label}`}
-                help="Permitir que Daimon ejecute la acción (siempre tras tu confirmación)."
+                title="Que lo haga Daimon"
+                help="Cada vez te pregunta antes."
+                helpLabel={`Que lo haga Daimon: ${meta.label}`}
               >
                 <Switch
                   checked={config.canExecute}

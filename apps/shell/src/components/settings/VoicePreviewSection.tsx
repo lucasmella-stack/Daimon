@@ -16,13 +16,13 @@ interface VoicePreviewSectionProps {
 export function BargeInRow({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
   return (
     <Row
-      title="Interrumpir a Daimon por voz (micrófono abierto mientras habla)."
+      title="Interrumpirlo hablando"
       help="Sólo con auriculares o cancelación de eco real: con un parlante, el micrófono lo oye a él y se contesta solo."
     >
       <Switch
         checked={checked}
         onChange={onChange}
-        aria-label="Interrumpir a Daimon por voz (micrófono abierto mientras habla). Sólo con auriculares o cancelación de eco real: con un parlante, el micrófono lo oye a él y se contesta solo."
+        aria-label="Interrumpirlo hablando. Sólo con auriculares o cancelación de eco real: con un parlante, el micrófono lo oye a él y se contesta solo."
       />
     </Row>
   );

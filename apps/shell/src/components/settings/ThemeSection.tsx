@@ -25,7 +25,7 @@ export function ThemeSection({ settings, onUpdateSettings }: { settings: DaimonS
   }, []);
   return (
     <>
-      <Row title="Tema" help="Automático de noche o un tema fijo.">
+      <Row title="Tema">
         <Select
           aria-label="Tema"
           value={settings.editorTheme}

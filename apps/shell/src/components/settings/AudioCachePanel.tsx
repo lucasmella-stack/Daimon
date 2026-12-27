@@ -133,13 +133,13 @@ export function AudioCachePanel({ voiceId, onPregenerate }: AudioCachePanelProps
       ))}
 
       {entries.length > 0 && (
-        <Row title="Limpiar cache" help="Borra todas las frases guardadas.">
+        <Row title="Frases guardadas">
           <ConfirmButton
             danger
-            label="Limpiar cache"
+            label="Borrar todas"
             question="¿Borrar todas las frases?"
-            confirmLabel="Limpiar"
-            doneLabel="Limpiada"
+            confirmLabel="Borrar"
+            doneLabel="Borradas"
             onConfirm={() => void handleClearAll()}
           />
         </Row>

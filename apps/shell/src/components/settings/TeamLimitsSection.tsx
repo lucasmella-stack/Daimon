@@ -85,17 +85,17 @@ export function TeamLimitsSection() {
           edit={{ value: prefs.maxTokens, label: "Tokens máximos", onChange: (maxTokens) => update({ maxTokens }) }}
         />
       </Row>
-      <Row title="Timeout" help={`Cuánto puede durar una corrida antes de cortarse sola. Entre ${MIN_TIMEOUT_MINUTES} y ${MAX_TIMEOUT_MINUTES} minutos.`}>
+      <Row title="Tiempo máximo" help={`Cuánto puede durar una corrida antes de cortarse sola. Entre ${MIN_TIMEOUT_MINUTES} y ${MAX_TIMEOUT_MINUTES} minutos.`}>
         <Stepper
           value={`${Math.round(prefs.timeoutSeconds / 60)} min`}
-          decreaseLabel="Reducir timeout"
-          increaseLabel="Aumentar timeout"
+          decreaseLabel="Reducir tiempo máximo"
+          increaseLabel="Aumentar tiempo máximo"
           // Se elige en minutos enteros: el piso es un minuto, no los 30 s que admite el host.
           onDecrease={() => update({ timeoutSeconds: Math.max(60, prefs.timeoutSeconds - 60) })}
           onIncrease={() => update({ timeoutSeconds: prefs.timeoutSeconds + 60 })}
           edit={{
             value: Math.round(prefs.timeoutSeconds / 60),
-            label: "Timeout, en minutos",
+            label: "Tiempo máximo, en minutos",
             onChange: (minutes) => update({ timeoutSeconds: Math.max(60, minutes * 60) }),
           }}
         />

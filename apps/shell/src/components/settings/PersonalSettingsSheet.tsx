@@ -286,7 +286,7 @@ export function PersonalSettingsSheet({
       closeOnOverlay={!guided}
       footer={guided ? <GuidedFooter step={step} onStep={setStep} onFinish={guided.onFinish} /> : undefined}
     >
-      {/* Los pasos a la izquierda, numerados; el elegido a la derecha. */}
+      {/* Los pasos a la izquierda (numerados sólo en el primer arranque); el elegido a la derecha. */}
       <div className="flex min-h-0 w-full flex-col sm:flex-row">
         <nav
           aria-label="Pasos de ajustes"
@@ -302,9 +302,11 @@ export function PersonalSettingsSheet({
                 step === item.id ? 'keycap text-ink' : 'border-transparent text-ink-muted hover:bg-edge/60 hover:text-ink'
               }`}
             >
-              <span aria-hidden className="w-4 shrink-0 text-center text-xs tabular-nums text-ink-faint">
-                {index + 1}
-              </span>
+              {guided && (
+                <span aria-hidden className="w-4 shrink-0 text-center text-xs tabular-nums text-ink-faint">
+                  {index + 1}
+                </span>
+              )}
               {item.label}
             </button>
           ))}

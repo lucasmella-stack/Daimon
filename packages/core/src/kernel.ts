@@ -281,12 +281,6 @@ export function moduleLabel(module: KernelModule): string {
   return module.name;
 }
 
-/** Miles con un decimal: 2.633 tokens se lee "2.6k" sin ruido. */
-export function tokenLabel(tokens: number | null | undefined): string {
-  if (!tokens) return "—";
-  return `${Math.round(tokens / 100) / 10}k`;
-}
-
 /** "uv, uv venv,  uvx" → ["uv", "uv venv", "uvx"]. */
 export function parseKeywords(raw: string): string[] {
   return raw
@@ -507,12 +501,6 @@ export function createKernelClient(options: BotsClientOptions): KernelApi {
 // ---------------------------------------------------------------------------------------------
 // Módulos: los módulos en palabras, para la cuadrícula y el detalle del escritorio
 // (`ModulesSection`, `ModuleDetail`) y del teléfono.
-
-/** Cómo entra al turno: por estado nativo (KV), por texto, o en el prompt de un agente. */
-export function moduleEngineLabel(module: KernelModule): string {
-  if (isPromptModule(module)) return "agente";
-  return module.status === "missing" ? "texto" : "nativo";
-}
 
 /** Qué hace el interruptor de un módulo, o por qué no se apaga. */
 export function modulePowerTitle(module: KernelModule): string {

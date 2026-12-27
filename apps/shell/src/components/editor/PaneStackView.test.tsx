@@ -21,7 +21,7 @@ const SUMMARY: SummaryPaneProps = {
   onOpenConnections: () => {},
   artifacts: [],
   diff: { files: 0, additions: 0, deletions: 0 },
-  diffState: { loading: false, error: null, archived: false },
+  diffState: { error: null, archived: false },
   runFinished: false,
   onOpenDiff: () => {},
   runs: { running: [], finished: 0 },
@@ -190,7 +190,7 @@ describe("PaneStackView", () => {
     localStorage.removeItem("daimon.editor.pane-weights");
   });
 
-  it("con un solo panel no hay encabezado: el ícono resaltado arriba ya dice cuál es (como Claude)", () => {
+  it("con un solo panel no hay encabezado: el ícono resaltado arriba ya dice cuál es", () => {
     const props = {
       onClosePane: () => {},
       scopedFilesApi: stubFilesApi(),
@@ -322,7 +322,7 @@ describe("PaneStackView · Carpeta y Git", () => {
   });
 });
 
-describe("PaneStackView · el alto (5/11, como Claude Code)", () => {
+describe("PaneStackView · el alto (5/11)", () => {
   const props = () => ({
     onClosePane: () => {},
     terminal: stubTerminal(),

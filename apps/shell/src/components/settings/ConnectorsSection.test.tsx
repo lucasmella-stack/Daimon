@@ -36,7 +36,10 @@ describe('Conexiones', () => {
     expect(screen.getAllByRole('button', { name: /^Qué es «/ })).toHaveLength(CONNECTORS.length);
     expect(tiles.every((tile) => tile.getAttribute('aria-pressed') === 'false')).toBe(true);
     expect(tiles.every((tile) => tile.className.includes('deck-block'))).toBe(true);
-    expect(screen.getAllByText('sin conectar')).toHaveLength(CONNECTORS.length);
+    const states = screen.getAllByText('sin conectar');
+    expect(states).toHaveLength(CONNECTORS.length);
+    // Es lo normal: queda para el lector de pantalla y no se repite a la vista en cada cajita.
+    for (const state of states) expect(state.closest('.sr-only')).toBeTruthy();
     expect(document.querySelector('[data-engine-panel]')).toBeNull();
   });
 

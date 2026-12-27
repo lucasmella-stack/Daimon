@@ -117,3 +117,10 @@ export async function sendReport(report: Report, fetcher: Fetcher = fetch): Prom
     clearTimeout(timer);
   }
 }
+
+/** Lo que explica el «?» de la llavecita: qué queda público y, si algo se tapó, cómo sale. */
+export function reportHelp(report: Report): string {
+  const shown = prepareReport(report);
+  const base = `Queda público en GitHub, con: ${reportDetails(shown)}. Tus charlas y archivos no se mandan.`;
+  return shown.text === report.text.trim() ? base : `${base} Tapamos lo que parecía privado. Sale así: «${shown.text}»`;
+}

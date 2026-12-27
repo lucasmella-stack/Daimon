@@ -14,18 +14,18 @@
 </p>
 
 <p align="center">
-  <a href="#-manifiesto">Manifiesto</a> ·
-  <a href="#-qué-es-daimon">Qué es</a> ·
-  <a href="#-instalar">Instalar</a> ·
-  <a href="#-el-móvil">El móvil</a> ·
-  <a href="#-arquitectura">Arquitectura</a> ·
-  <a href="#-filosofía">Filosofía</a> ·
-  <a href="#-licencia">Licencia</a>
+  <a href="#manifiesto">Manifiesto</a> ·
+  <a href="#qué-es-daimon">Qué es</a> ·
+  <a href="#instalar">Instalar</a> ·
+  <a href="#el-móvil">El móvil</a> ·
+  <a href="#arquitectura">Arquitectura</a> ·
+  <a href="#filosofía">Filosofía</a> ·
+  <a href="#licencia">Licencia</a>
 </p>
 
 ---
 
-## ✦ Manifiesto
+## Manifiesto
 
 <p align="center">
   <em>Inteligencia al servicio de la humanidad</em>
@@ -64,7 +64,7 @@ Nuestro horizonte es una humanidad **más consciente, más libre y más capaz de
 
 ---
 
-## 🧠 Qué es Daimon
+## Qué es Daimon
 
 Un **compañero de IA que corre en tu computadora**, también en una laptop con una placa de 4 GB o sin placa. Conversa,
 habla, ve la pantalla cuando se lo pedís, programa sobre tus carpetas y hace tareas por vos. Para lo sensible, pregunta.
@@ -74,13 +74,13 @@ habla, ve la pantalla cuando se lo pedís, programa sobre tus carpetas y hace ta
 
 | | Qué hace | Estado |
 |---|---|---|
-| 💬 **Charla** | Con un modelo local o uno de nube, con imágenes, archivos y un lienzo al lado. Un selector elige el modelo. | estable |
-| 🎤 **Voz** | Daimon habla con su propia voz, en el procesador. | estable · dictarle en el escritorio pide [un paso más](docs/guides/beta.md#que-te-escuche) |
-| 👀 **Acompañante** | Alt+Z para hablarle, Alt+X para escribirle, Alt+C para señalarle algo en la pantalla. | estable en Linux (Wayland) |
-| 🛠️ **Código** | Dos agentes, Arquitecto y Peón, trabajan en una copia aparte: tu carpeta no cambia hasta que aceptás. | estable |
-| 🤖 **Bots** | Agentes con nombre, misión y tareas programadas. Se crean hablándole a Mr. Bot Boss. | estable |
-| 📱 **Móvil** | La misma charla, los bots y el código desde Android, hablando con tu PC. | beta · iPhone, todavía no |
-| 🪟 **Windows** | Los mismos servicios, con PowerShell. | **sin probar en esta beta** |
+| **Charla** | Con un modelo local o uno de nube, con imágenes, archivos y un lienzo al lado. Un selector elige el modelo. | estable |
+| **Voz** | Daimon habla con su propia voz, en el procesador. | estable · dictarle en el escritorio pide [un paso más](docs/guides/beta.md#que-te-escuche) |
+| **Acompañante** | Alt+Z para hablarle, Alt+X para escribirle, Alt+C para señalarle algo en la pantalla. | estable en Linux (Wayland) |
+| **Código** | Dos agentes, Arquitecto y Peón, trabajan en una copia aparte: tu carpeta no cambia hasta que aceptás. | estable |
+| **Bots** | Agentes con nombre, misión y tareas programadas. Se crean hablándole a Mr. Bot Boss. | estable |
+| **Móvil** | La misma charla, los bots y el código desde Android, hablando con tu PC. | beta · iPhone, todavía no |
+| **Windows** | Los mismos servicios, con PowerShell. | **sin probar en esta beta** |
 
 ### Tus datos
 
@@ -95,7 +95,7 @@ El detalle está en [daimon.soy/privacidad](https://daimon.soy/privacidad/).
 
 ---
 
-## 🚀 Instalar
+## Instalar
 
 **Linux x86_64**, probado en Ubuntu 24.04 y 26.04.
 
@@ -128,7 +128,7 @@ desinstalar.
 
 ---
 
-## 📱 El móvil
+## El móvil
 
 1. Bajá el APK de [la última versión](https://github.com/lucasmella-stack/Daimon/releases) en tu Android
    (`arm64-v8a` es el de casi todos) e instalalo.
@@ -139,7 +139,7 @@ Tu PC tiene que estar prendida: el móvil es una ventana a ella.
 
 ---
 
-## 🏗️ Arquitectura
+## Arquitectura
 
 ```mermaid
 graph LR
@@ -170,7 +170,7 @@ corpora         los módulos de conocimiento      voice-packs        las voces
 
 ---
 
-## 🧬 Filosofía
+## Filosofía
 
 - **Accesible por diseño.** Tiene que andar en la máquina que la gente ya tiene. Lo caro es opcional.
 - **Ampliar, no reemplazar.** Explica, muestra y pide permiso; una aprobación cubre una sola acción.
@@ -179,14 +179,14 @@ corpora         los módulos de conocimiento      voice-packs        las voces
 
 ---
 
-## 🤝 Contribuir
+## Contribuir
 
 Un reporte claro ya ayuda. Para tocar el código, [CONTRIBUTING.md](CONTRIBUTING.md). Un problema de seguridad va
 [en privado](SECURITY.md), no en un issue.
 
 ---
 
-## 📄 Licencia
+## Licencia
 
 [AGPL-3.0](LICENSE): podés usarlo, estudiarlo, cambiarlo y compartirlo; si lo ofrecés como servicio, tus cambios también
 se comparten. La voz de Daimon y el código de terceros tienen sus propias condiciones, en [NOTICE.md](NOTICE.md).

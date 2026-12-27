@@ -331,6 +331,7 @@ export function MailSection({
               ? cuentas[0].email
               : estado,
           dot: punto,
+          quiet: estado === "sin configurar",
           hint: "Conectá tu Gmail para que los bots puedan leerlo y proponerte correos. Nada se manda sin que lo apruebes. El cliente de Google queda guardado en esta compu y el secreto no se vuelve a mostrar. Si Google deja de aceptar una cuenta, los bots no pueden leerla hasta que la reconectes.",
         },
         // Cada cuenta conectada (Outlook, iCloud…) en su propia cajita, con su logo y su dirección.
