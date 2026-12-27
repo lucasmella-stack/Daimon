@@ -142,7 +142,7 @@ su servicio, no lo vuelve a arrancar. Levanta siete servicios, uno más con
 Los puertos de los dos hosts **no** están hardcodeados.
 `scripts/setup-workbench.py` elige entre 8180/8280/8380/8080 según cuál esté
 libre y los escribe en `services/host/.env`; `scripts/daimon` los lee de ahí con
-`sed`, sin sourcear el archivo. 8180 y 8082 son los valores de esta máquina. Los
+`sed`, sin sourcear el archivo. 8180 y 8082 son los primeros que prueba. Los
 logs quedan en `.daimon-runtime/run/<servicio>.log` (`daimon logs` los
 sigue). La configuración por entorno vive en cuatro archivos no versionados:
 `services/host/.env` (perfil, clave de API, puertos, proveedor de nube),
@@ -151,6 +151,11 @@ sigue). La configuración por entorno vive en cuatro archivos no versionados:
 `.daimon-runtime/whisper.env` (qué modelo de Whisper escucha; lo escribe el
 host cuando se elige en Cerebro → Modelos, y `daimon restart-one whisper`
 reinicia sólo el oído).
+
+La app instalada con el `.deb` usa otra familia, para convivir con una copia compilada:
+18180 y 18082 los hosts, 18000 el modelo, 18001 el oído y 17869 la voz. Si alguno está ocupado, se
+corren todos juntos de a mil. Los elige `scripts/paquete/deb/daimon` la primera vez, y sus datos,
+su configuración y sus registros van en `~/.local/share/daimon-app`.
 
 ---
 
@@ -293,7 +298,7 @@ Por prefijo, con el conteo del perfil `full`:
   y crear uno (`POST /v1/kernel/modules`, a `spores/private/` y recargado en host-rs).
   Desde el 29/11/2026 un módulo se pide con palabras (`POST /v1/kernel/modules/draft`,
   `module_draft.py`): la persona escribe de qué lo quiere y puede sumar documentación; lo redacta
-  la nube si hay una configurada y si no el modelo local, siguiendo la guía de `corpora/README.md`
+  la nube si hay una configurada y si no el modelo local, siguiendo la guía que lleva adentro
   (datos clave «clave = valor» arriba, tamaño que entra en un turno, palabras clave propias). El
   host lo prueba antes de dejar guardarlo: la forma, sin modelo, y las preguntas de prueba hechas
   al modelo local con el manual adelante (el mismo texto con que va a entrar al chat,
@@ -387,15 +392,15 @@ tampoco lo usa el shell, pero sí `scripts/start-daimon-workbench.sh`.
 | **Módulo** | Un texto corto con datos exactos de un tema (git, uv, Tauri…). El chat le pasa al modelo el del tema de la pregunta. | En la app, siempre. Es el nombre de verdad. |
 | **Spore** (espora) | El nombre viejo del módulo. | Sólo en el código: `spores/public/`, `spore.toml`, `/v1/spore/knowledge`. Nunca a la vista (lo fija `CustomizePanel.test.tsx`). |
 | **Cerebro** | La pantalla de la app donde se ven y se prenden los módulos. | En la app. |
-| **Recomendado (estrella)** | En Ajustes → APIs, el modelo medido para una tarea lleva una estrella con el número que lo respalda y va primero en la lista. La tabla es `apps/shell/src/app/providers/recommendedModels.ts`; sólo entra lo medido (Hablationx: `scripts/banco_hablationx_modelos.py`). | En la app. |
+| **Recomendado (estrella)** | En Ajustes → APIs, el modelo medido para una tarea lleva una estrella con el número que lo respalda y va primero en la lista. La tabla es `apps/shell/src/app/providers/recommendedModels.ts`; sólo entra lo medido. | En la app. |
 | **Suscripción en el chat** | Claude Code y Gemini (Antigravity) con la suscripción de la persona contestan también en el chat (20/12): el desplegable manda `program:<programa>[:<modelo>]` y el host corre el programa sin herramientas, en una carpeta vacía y sin guardar la sesión (`backends/subscription_cli.py`). La elección se comparte con el Editor; el pedido sale con el programa sólo si está instalado, lo mismo que muestra el desplegable (`activeProgram`), y el pedido va por stdin, no en la línea de comandos. | Host y app. |
 | **Modo Argos** | El Editor con las sesiones en curso como pestañas arriba, de cualquier proyecto, cada una con su color (24/12/2026). Se prende y se apaga desde el «…» de una sesión; se guarda por máquina en `daimon.argos` (`apps/shell/src/app/argos.ts`, `components/editor/ArgosTabs.tsx`). Los paneles se ven como cubos que se abren en pantallas, con cables a la charla: son los mismos de siempre, ubicados por `app/argosLayout.ts`; en un lugar angosto queda la vista normal. Los bordes se arrastran y se guardan en `daimon.argos.sizes` (`hooks/useArgosSizes.ts`); lo que se abre en una ventana lleva el botón de `components/editor/OpenInWindow.tsx`. En la barra lateral sus sesiones van juntas arriba de todo, sea cual sea el proyecto. Daimon tiene su nodo abajo a la derecha (25/12/2026, `components/editor/ArgosDaimon.tsx`): abre el monitor de la bola y lo que se le escribe va a la Charla; late si otra sesión espera un permiso; desprenderlo saca la bola de siempre, y sólo ahí están señalar y Hablationx, que son de toda la pantalla. Abierto ocupa su lugar en la columna en vez de flotar: el Navegador es una webview nativa y lo taparía. | En la app. |
 | **Bóveda del proyecto** | Las claves que un proyecto necesita como variables de entorno (25/12/2026): el nodo de la llave del modo Argos (`VaultPane.tsx`). Se guardan cifradas por carpeta en `~/.config/daimon/project-vault.json` (`project_vault.py`, sobre `MailVault`). **El valor sólo llega a la Terminal de la persona**: host-rs lo lee al abrirla (`pty.rs::vault_env`) corriendo `python -m daimon_host.project_vault <carpeta>`; ninguna ruta HTTP lo devuelve (`/v1/project-vault` da nombres). El agente ve los nombres en su pedido (`prompts.py::_vault_block`) y sus comandos no las tienen; si le falta una escribe `[[clave:NOMBRE]]` y en la respuesta aparece «Poner NOMBRE». Lo que la persona corra en esa Terminal también las tiene, incluido un `claude` abierto a mano. Una terminal ya abierta no recibe las nuevas. Una carpeta abierta desde el navegador (`local:`) no tiene bóveda. | En la app. |
 | **Cuadro** | Lo que dibuja el chat cuando la persona pide una explicación: pasos con flechas, partes o barras, y definiciones. La charla agrega la consigna al final de la pregunta (`chat_pipeline.CUADRO_RULE`) y el chat dibuja el bloque ```cuadro (o un ```json con esa forma, como lo escribe el modelo local) en `chat/cuadro.tsx`. | En la app. |
 | **Kernel** | Un texto fijo sobre el propio Daimon que acompaña cada turno local. No se elige por tema. | En la app y en el código. |
 
-Un módulo se arma desde `corpora/<tema>_corpus.md` con `scripts/build_knowledge_roster.py`
-(reglas en `corpora/README.md`). Los módulos sólo los usa el chat: el agente de Work no los lee.
+Un módulo se arma desde `corpora/<tema>_corpus.md` con `scripts/build_knowledge_roster.py`.
+Los módulos sólo los usa el chat: el agente de Work no los lee.
 
 1. **El shell arma el mensaje.** `useChat.ts` construye el prompt de sistema
    (identidad y persona) y postea a `${CHAT_BASE_URL}/chat/completions` con
@@ -741,8 +746,7 @@ con dos usos, y **se sacó el 15/11/2026** porque ninguno mejoró la nota:
   **más**: +10 lecturas y +16 turnos por tarea, +39 % de tokens, +26 % de tiempo y 11 intentos
   sin pasos contra 4. A 167 de los 229 archivos que recibió como esqueleto (73 %) los volvió a leer
   de a tramos.
-El código está en la historia de git (crate, `agents/code_passages.py`, sus tests y las perillas
-`DAIMON_CODE_PASSAGES` y `DAIMON_FILE_SKELETON`) en main hasta `ed355ce5`.
+El código se sacó.
 
 Medido y **sacado del código** el 15/11/2026 (si no suma, no se mantiene apagado; está en la
 historia de git, main hasta `ed355ce5`): las herramientas del Peón (`DAIMON_LINE_EDITS`,
@@ -1788,16 +1792,15 @@ auth por fuera se comía un 401.
 
 ## 10. Cómo se prueba y cómo se compila
 
-Comandos corridos en esta máquina (los de Python y el shell, el 5/11/2026; los de Rust,
-el 6/9/2026):
+Cada comando dice al final cuántas pruebas pasaron; si dice menos que antes, algo dejó de correr:
 
 ```bash
-cd services/host && .venv/bin/python -m pytest -q          # 2882 pasados
-services/host/.venv/bin/python -m pytest tests/ -q         # raíz: 298 pasados
-cd apps/shell && npx vitest run                            # 2761 tests en 337 archivos
-cd services/host-rs && cargo test                          # 115 (sólo el paquete host-rs)
-cd services/host-rs && cargo test --workspace              # 241 en 22 binarios, con los crates
-cd apps/desktop/src-tauri && cargo test                    # 29
+cd services/host && uv run pytest -q
+cd services/host && uv run pytest -q --rootdir=../.. ../../tests   # voz, scripts e instaladores
+pnpm --filter @daimon/shell test
+pnpm --filter @daimon/mobile test
+cd services/host-rs && cargo test --workspace
+cd apps/desktop/src-tauri && cargo test
 ```
 
 Con la máquina cargada (el modelo arriba y una compilación) la suite del shell da a veces
@@ -1811,7 +1814,8 @@ Si `cargo` no está en el PATH, los comandos de Rust y el build de escritorio ne
 Si se cambió `services/host-rs` (por ejemplo la lista de cabeceras CORS), recompilarlo antes de
 probar la app empaquetada: el binario viejo sigue respondiendo como antes (ver "Seguridad y orígenes").
 
-El build de escritorio:
+El instalador completo, con la app, los hosts y la voz, se arma en Docker con
+`bash scripts/paquete/armar-deb.sh`. Sólo la ventana:
 
 ```bash
 PATH="$HOME/.cargo/bin:$PATH" CARGO_BUILD_JOBS=2 \

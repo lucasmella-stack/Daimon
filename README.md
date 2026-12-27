@@ -118,8 +118,8 @@ desinstalar.
 
 ## El móvil
 
-1. Bajá el APK de [la última versión](https://github.com/lucasmella-stack/Daimon/releases) en tu Android
-   (`arm64-v8a` es el de casi todos) e instalalo.
+1. En tu Android, bajá [`daimon-android.apk`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-android.apk)
+   e instalalo. Si es viejo y no lo acepta, [la de 32 bits](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-android-32.apk).
 2. En la PC, abajo a la izquierda, tocá tu nombre → **Conectar el teléfono**: aparece un QR.
 3. En el móvil, **QR**, y apuntá a la pantalla.
 

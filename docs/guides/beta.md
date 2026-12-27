@@ -23,7 +23,7 @@ Lo que Daimon va a hacer sobre tus archivos te lo pregunta antes. Una aprobació
 
 ## El móvil
 
-Bajá el APK de [las versiones](https://github.com/lucasmella-stack/Daimon/releases) e instalalo: Android te va a pedir
+Bajá [`daimon-android.apk`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-android.apk) e instalalo: Android te va a pedir
 permiso para instalar desde el navegador. En la PC, abajo a la izquierda, **tu nombre → Conectar el teléfono** muestra el QR; vence a los 10 minutos.
 
 - La PC tiene que estar prendida y con Daimon andando.
