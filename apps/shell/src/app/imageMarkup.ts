@@ -1,5 +1,5 @@
 /**
- * Marcar una foto antes de mandarla, como en Claude: lápiz, las formas de
+ * Marcar una foto antes de mandarla: lápiz, las formas de
  * Claude (línea, flecha, rectángulo, elipse, paso y ocultar, 29/10) y texto encima de la imagen. Las marcas viven en píxeles de la imagen original, así el
  * dibujo en pantalla (SVG sobre la foto) y la imagen que se manda (canvas) coinciden.
  */
@@ -22,7 +22,7 @@ export type Mark =
   | { kind: 'step'; at: Point; n: number; color: string; radius: number }
   | { kind: 'text'; at: Point; text: string; color: string; size: number };
 
-/** El menú de formas, en el orden de Claude. */
+/** El menú de formas, en orden. */
 export const SHAPES: { id: ShapeTool; label: string }[] = [
   { id: 'line', label: 'Línea' },
   { id: 'arrow', label: 'Flecha' },

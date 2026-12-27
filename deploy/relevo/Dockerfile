@@ -1,4 +1,4 @@
-# El servidor del relevo (spec 2026-12-20-daimon-sin-pc). El binario lo compila `build.sh` en un contenedor con
+# El servidor del relevo. El binario lo compila `build.sh` en un contenedor con
 # tope de memoria (Debian trixie, la misma glibc que esta imagen); acá sólo se copia.
 FROM debian:trixie-slim
 RUN useradd --system --uid 10001 relevo

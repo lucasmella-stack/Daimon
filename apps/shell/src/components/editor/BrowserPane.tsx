@@ -27,7 +27,7 @@ interface BrowserTab {
   url: string | null;
 }
 
-/** El nombre de la pestaña: el sitio (con su puerto), sin «www.», como Claude. */
+/** El nombre de la pestaña: el sitio (con su puerto), sin «www.». */
 function tabLabel(url: string | null): string {
   if (!url) return 'Nueva pestaña';
   try {
@@ -67,7 +67,7 @@ interface BrowserPaneProps {
   onEmptyChange?: (empty: boolean) => void;
   /**
    * La fila del encabezado de la columna de paneles: las pestañas y su + van ahí, al lado del nombre
-   * (como Claude). `null` = el Navegador está detrás de otro panel, y la webview nativa
+   *. `null` = el Navegador está detrás de otro panel, y la webview nativa
    * se esconde; sin la prop, las pestañas van en su propia fila.
    */
   headerSlot?: HTMLElement | null;

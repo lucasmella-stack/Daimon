@@ -1,6 +1,6 @@
 """`POST /v1/spores/compile` no puede salirse de sus directorios.
 
-Issue #176: el endpoint armaba `out_spore_dir / f"{domain_label}.spore"` sin
+el endpoint armaba `out_spore_dir / f"{domain_label}.spore"` sin
 mirar el label, así que un `domain_label` con `..` o separadores depositaba la
 salida fuera de `data/spores`; y `input_path` se usaba tal cual, sin confinarlo
 a `DAIMON_ROOT`. Estos tests fijan ese contrato: label simple y lectura acotada

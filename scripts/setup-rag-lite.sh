@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala el RAG ligero de Daimon (issue #170) en un solo paso.
+# Instala el RAG ligero de Daimon en un solo paso.
 #
 # Baja el build CPU de llama.cpp b11669 (los builds viejos fallan con "unknown
 # model architecture: 'gemma-embedding2'") y los dos GGUFs de embeddinggemma-2.

@@ -4,8 +4,8 @@ import { useRunSnapshot } from "../../hooks/useRunSnapshot";
 import { RunTranscript, type RunAnswerActions, type RunTranscriptProps } from "./RunTranscript";
 
 /**
- * Los pedidos anteriores de la sesión, de más viejo a más nuevo: como en una sesión de Claude, el
- * segundo pedido queda abajo del primero en vez de reemplazarlo (#19, experimento del 16/11).
+ * Los pedidos anteriores de la sesión, de más viejo a más nuevo: el
+ * segundo pedido queda abajo del primero en vez de reemplazarlo (experimento del 16/11).
  */
 interface EarlierRunsProps {
   runs: readonly AgentRunSummary[];

@@ -24,7 +24,7 @@ describe('runSuggestions', () => {
     expect(runSuggestions(null, [])).toEqual([]);
   });
 
-  it('mientras trabaja no sugiere nada: se frena con el cuadrado, como en Claude, y Tab no la corta', () => {
+  it('mientras trabaja no sugiere nada: se frena con el cuadrado, y Tab no la corta', () => {
     for (const status of ['running', 'queued', 'paused'] as const) {
       expect(runSuggestions(run(status), [])).toEqual([]);
     }

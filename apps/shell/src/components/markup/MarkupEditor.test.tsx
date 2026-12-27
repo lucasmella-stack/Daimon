@@ -49,7 +49,7 @@ describe("MarkupEditor", () => {
     ]);
   });
 
-  it("el menú de formas trae las de Claude, en su orden", () => {
+  it("el menú de formas las trae todas, en orden", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: /^Formas/ }));
     const menu = screen.getByRole("dialog", { name: "Formas" });

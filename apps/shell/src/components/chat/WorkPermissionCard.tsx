@@ -7,7 +7,7 @@ import { PERMISSION_CARD, PERMISSION_PRIMARY, PERMISSION_SECONDARY } from "../ed
 import type { WorkPermissionRequest } from "./ChatPanel";
 
 /**
- * El permiso para cambiar archivos, en el momento de mandar el pedido (#20): antes llegaba
+ * El permiso para cambiar archivos, en el momento de mandar el pedido: antes llegaba
  * minutos después, cuando al programador le tocaba escribir, y si no estabas mirando la tarea
  * quedaba frenada esperándote.
  */

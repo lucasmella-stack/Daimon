@@ -1,4 +1,4 @@
-"""Modos de la corrida de código: Auto, Manual y Plan (como los de Claude Code)."""
+"""Modos de la corrida de código: Auto, Manual y Plan."""
 
 from __future__ import annotations
 

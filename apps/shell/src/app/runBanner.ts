@@ -32,7 +32,7 @@ function describe(run: AgentRunSummary, done: number, total: number, current: st
       return { tone: 'warn', label: 'En pausa' };
     default: {
       const step = total > 0 ? ` · tarea ${Math.min(done + 1, total)} de ${total}` : '';
-      // El nombre de la tarea ya se lee en la conversación: acá va lo que en Claude dice la ruedita (18/11).
+      // El nombre de la tarea ya se lee en la conversación: acá va cuánto lleva (18/11).
       return { tone: 'live', label: `${run.status === 'queued' ? 'En cola' : 'Trabajando'}${step}` };
     }
   }

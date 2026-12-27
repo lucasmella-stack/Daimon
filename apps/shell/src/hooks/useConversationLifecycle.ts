@@ -49,7 +49,7 @@ export interface ConversationLifecycleApi {
   handleSelectConversation: (id: string) => void;
   handleSelectSessionInEditor: (id: string) => void;
   handleDeleteConversation: (id: string) => void;
-  /** Cambia con cada chat nuevo o elegido: el hilo de Work es de un chat (#19, como Claude). */
+  /** Cambia con cada chat nuevo o elegido: el hilo de Work es de un chat. */
   threadEpoch: number;
 }
 

@@ -25,7 +25,7 @@ const run = (status: AgentRunSummary['status'], tasks = [task('Investigar', 'com
   ({ id: 'r1', sessionId: 's', objective: '', surface: '', workspace: '', mode: 'team', status, createdAt: 0, updatedAt: 200_000, tasks }) as AgentRunSummary;
 
 describe('RunBanner', () => {
-  // 18/11: el nombre del paso ya está en la conversación; acá va lo que en Claude dice la ruedita.
+  // 18/11: el nombre del paso ya está en la conversación; acá va cuánto lleva.
   it('mientras trabaja dice por qué tarea va y cuánto lleva, sin repetir su nombre', () => {
     expect(bannerFor(run('running'), 75_000).text).toBe('Trabajando · tarea 2 de 3 · 1:15');
   });
@@ -141,7 +141,7 @@ describe('RunBanner · el orden de las tareas', () => {
 });
 
 // 15/12: «al cuadro le ponés un botón de expandir al lado del de minimizar y que se abra
-// como la foto de Claude al lado del chat».
+// al lado del chat».
 describe('Las tareas al costado', () => {
   function Box({ onExpand }: { onExpand?: () => void }) {
     const { badge, box } = useRunTasks(run('running'), { onExpand });

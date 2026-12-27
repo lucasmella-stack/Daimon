@@ -71,11 +71,11 @@ interface AgentPromptProps {
   pickedElements?: PickedElement[];
   onRemovePicked?: (id: string) => void;
   submitting?: boolean;
-  /** Con la corrida trabajando, un cuadrado la para (Lucas, 8/11, como Claude). */
+  /** Con la corrida trabajando, un cuadrado la para. */
   onStop?: () => void;
   /**
    * Lo que se le puede contestar a la corrida (ver `runSuggestions`): se ve en
-   * gris en el cuadro vacío, como en Claude, y Tab la acepta.
+   * gris en el cuadro vacío, y Tab la acepta.
    */
   suggestion?: string | null;
   onAcceptSuggestion?: () => void;
@@ -86,7 +86,7 @@ interface AgentPromptProps {
 }
 
 /**
- * El input del editor, minimalista como el de Claude Code: la caja de texto
+ * El input del editor, minimalista: la caja de texto
  * y, abajo, el `+` de contexto, el modelo, el micrófono y —sólo mientras se
  * escribe— la flecha de enviar. Nada más.
  *
@@ -334,7 +334,7 @@ export function AgentPrompt({
           </div>
         }
       />
-      {/* Afuera del cuadro, debajo, como en Claude Code (pedido de Lucas, 6/11/2026): el modo, el
+      {/* Afuera del cuadro, debajo (pedido de Lucas, 6/11/2026): el modo, el
           modelo y el esfuerzo. `min-w-0`: la columna es redimensionable y lo que cede es el nombre
           del modelo (ModelSelect lo trunca); el desplegable sube desde acá y tapa el cuadro. */}
       <div className="flex w-full min-w-0 items-center gap-1 px-2">

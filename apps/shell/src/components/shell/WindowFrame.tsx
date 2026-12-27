@@ -156,7 +156,7 @@ export function WindowTitleBar({
     >
       {/* Los controles de la app (plegar el costado, secciones, Nuevo, tema). */}
       <div ref={slotRef} className={SLOT_CLASS} />
-      {/* Sin título a la vista, como Claude Desktop: lo vacío es para arrastrar. */}
+      {/* Sin título a la vista: lo vacío es para arrastrar. */}
       <div className="min-w-0 flex-1 self-stretch" />
       {/* La campanita de los avisos, al lado de minimizar. */}
       <div ref={endSlotRef} className={`${SLOT_CLASS} pr-1`} />

@@ -6,7 +6,7 @@ import { WorkPermissionCard } from "./WorkPermissionCard";
 
 afterEach(cleanup);
 
-describe("WorkPermissionCard (#20)", () => {
+describe("WorkPermissionCard", () => {
   it("pregunta por la carpeta por su nombre y manda cada respuesta", () => {
     const onAnswer = vi.fn(async () => undefined);
     render(

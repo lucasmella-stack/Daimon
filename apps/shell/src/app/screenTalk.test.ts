@@ -84,7 +84,7 @@ describe("la pantallita graba lo que se dice con Alt+Z", () => {
   });
 });
 
-// Spec 2026-10-18: Alt+Z prende también la estela; lo dibujado tiene que llegar a la principal
+// Alt+Z prende también la estela; lo dibujado tiene que llegar a la principal
 // ANTES que el texto, para que vaya con ese mensaje.
 describe("Alt+Z con la estela", () => {
   it("prende la estela al apretar y manda lo dicho recién después de mandar lo dibujado", async () => {

@@ -23,8 +23,7 @@ interface AnswerActionsProps {
 
 /**
  * Los botones al pie de lo que contesta Daimon, iguales en el chat y en el Editor: copiar,
- * bifurcar y fijar (donde hay sesión), leer en voz alta y la hora (Lucas, 22/11, con una captura de Claude: «ponele botones como estos a lo
- * que contesta Daimon en el Editor, en toda la app»).
+ * bifurcar y fijar (donde hay sesión), leer en voz alta y la hora.
  */
 export function AnswerActions({ text, at, onFork, pinned = false, onTogglePin, children, isPrivate = false }: AnswerActionsProps) {
   return (

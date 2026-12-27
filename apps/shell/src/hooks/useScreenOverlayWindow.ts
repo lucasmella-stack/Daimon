@@ -108,7 +108,7 @@ export function useScreenOverlayWindow(
 
   /**
    * Le señalaron algo para escribirle: abre la caja, pregunta qué pasa con eso y pide el
-   * teclado, como Alt+X (spec 2026-10-18, §2.2).
+   * teclado, como Alt+X.
    */
   const ask = useCallback(() => {
     say(ASK_PROMPT);

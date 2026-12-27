@@ -16,7 +16,7 @@ import { useSyncExternalStore } from "react";
 //
 // "new" y "modules" no son pestañas propias: los módulos (spores) se
 // mudaron enteros a Módulos — lista, encendido, "Módulo nuevo" y
-// detalle — ver MODULOS-BRIEF.md. Se sacan del tipo por la misma razón:
+// detalle. Se sacan del tipo por la misma razón:
 // el never-check de BrainViews obliga a actualizar cualquier caso
 // que todavía las mencione.
 export type BrainTab = "kernel" | "models" | "memory" | "connectors";

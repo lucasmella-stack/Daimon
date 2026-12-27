@@ -89,7 +89,7 @@ export function RunApprovals({
   return (
     <ul className="flex flex-col gap-2 text-xs">
       {pendingApprovals.map((approval) => (
-        // Un recuadro por pedido, como el de permisos de Claude: qué pide, lo que
+        // Un recuadro por pedido: qué pide, lo que
         // va a hacer a la vista y abajo los botones, con el de permitir relleno.
         <li key={approval.id} className={PERMISSION_CARD}>
           <div className="flex flex-col gap-1">

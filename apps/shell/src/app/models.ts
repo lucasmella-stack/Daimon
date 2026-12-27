@@ -152,7 +152,7 @@ function ollamaBrand(family: string | null): ModelBrand {
  *
  * `codeModel` es el que programa en Work y el Editor (`code_model` del host). Si es otro,
  * el activo se nombra con los dos: antes decía «daimon-charla + Daimon» y el código lo
- * escribía Mellum (16/11, hallazgo #17). `parts` es quién hace qué dentro de Daimon-O, según el host.
+ * escribía Mellum (16/11). `parts` es quién hace qué dentro de Daimon-O, según el host.
  */
 export function localCatalogEntries(
   models: LocalModelInfo[],

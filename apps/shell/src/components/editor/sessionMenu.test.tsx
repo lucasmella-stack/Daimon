@@ -7,7 +7,7 @@ import { openerActions, sessionMenuItems } from './sessionMenu';
 const s: AgentSessionSummary = { id: 's1', title: 'Uno', workspace: '', surface: 'editor', createdAt: 0, updatedAt: 0 };
 
 describe('sessionMenuItems', () => {
-  it('las opciones en el orden de Claude', () => {
+  it('las opciones, en orden', () => {
     const items = sessionMenuItems(s, { rename: () => {}, setFlags: () => {}, move: () => {}, canMoveUp: true, canMoveDown: true });
     expect(items.map((i) => i.label)).toEqual([
       'Cambiar nombre',
@@ -67,7 +67,7 @@ describe('sessionMenuItems · modo Argos', () => {
 describe('sessionMenuItems · abrir en', () => {
   const sub = (items: ReturnType<typeof sessionMenuItems>) => items.find((i) => i.id === 'open')?.submenu ?? [];
 
-  it('todo lo de abrir va en un submenú "Abrir en", como en Claude, antes de Cambiar nombre', () => {
+  it('todo lo de abrir va en un submenú "Abrir en", antes de Cambiar nombre', () => {
     const items = sessionMenuItems(s, {
       openSplit: () => {},
       openWindow: () => {},

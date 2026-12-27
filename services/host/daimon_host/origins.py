@@ -39,7 +39,7 @@ __all__ = [
 ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    # Puerto del preview del shell servido por el lanzador (issue #265):
+    # Puerto del preview del shell servido por el lanzador:
     # movido fuera del 5173, el default de Vite.
     "http://localhost:5273",
     "http://127.0.0.1:5273",

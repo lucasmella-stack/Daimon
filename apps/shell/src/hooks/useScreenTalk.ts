@@ -19,7 +19,7 @@ export function useScreenTalk(press?: {
   amplitude: number;
 } {
   const [state, setState] = useState({ listening: false, amplitude: 0 });
-  // La estela de hablar (spec 2026-10-18): la última, sin rearmar la grabación cuando cambia.
+  // La estela de hablar: la última, sin rearmar la grabación cuando cambia.
   const latestPress = useRef(press);
   useEffect(() => {
     latestPress.current = press;

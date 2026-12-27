@@ -10,11 +10,11 @@ interface TerminalViewProps {
   theme?: string;
   /**
    * La fila del encabezado de la columna de paneles: las pestañas y el + van ahí, al lado
-   * del nombre (como Claude; Lucas, 8/11: eran dos filas que repetían). `null` = la terminal está
+   * del nombre (eran dos filas que repetían). `null` = la terminal está
    * oculta detrás de otro panel; sin la prop, los dibuja en su propia fila.
    */
   headerSlot?: HTMLElement | null;
-  /** En el encabezado, la × de la única terminal cierra el panel, como en Claude (17/12). */
+  /** En el encabezado, la × de la única terminal cierra el panel (17/12). */
   onClosePane?: () => void;
 }
 

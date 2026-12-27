@@ -41,7 +41,7 @@ const PWSH_UTF8_PRELUDE: &str = "try { chcp 65001 | Out-Null; [Console]::InputEn
 /// En Unix `ExitStatus::code()` es None cuando el proceso murió por señal, y
 /// antes caíamos en `unwrap_or(0)`: un `kill -9` se reportaba como éxito.
 /// La convención del shell es 128+señal (SIGKILL(9) => 137); si tampoco hay
-/// señal, -1 (issue #177).
+/// señal, -1.
 fn exit_code_of(status: &ExitStatus) -> i32 {
     if let Some(code) = status.code() {
         return code;

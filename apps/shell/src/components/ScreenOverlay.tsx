@@ -35,7 +35,7 @@ const CLOSE_ON_MONITOR = {
 /**
  * Hacia dónde está el mouse, de −1 a 1, para que los ojos lo sigan. Una ventana de Wayland no
  * sabe dónde está la pantallita, así que se mide desde el centro de su pantalla: es una
- * aproximación (spec 2026-10-18, plan Task 6).
+ * aproximación.
  */
 function towardScreen([x, y]: Point): { x: number; y: number } {
   const half = { x: window.screen.width / 2 || 1, y: window.screen.height / 2 || 1 };

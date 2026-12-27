@@ -148,7 +148,7 @@ export function ComposerShell({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    // La flecha derecha también, como en Claude; el editor sólo la toma con el cuadro vacío.
+    // La flecha derecha también; el editor sólo la toma con el cuadro vacío.
     if ((e.key === "Tab" || e.key === "ArrowRight") && !e.shiftKey && onTab?.()) {
       e.preventDefault();
       return;

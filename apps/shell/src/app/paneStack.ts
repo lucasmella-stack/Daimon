@@ -1,7 +1,7 @@
 export type PaneId = "summary" | "browser" | "terminal" | "files" | "diff" | "folder" | "git" | "vault";
 
 /**
- * El orden de los íconos de la barra del chat, como en Claude, fijo: no depende
+ * El orden de los íconos de la barra del chat, fijo: no depende
  * de lo que esté abierto. Dos no tienen ícono ahí: `files` es el Editor (se abre eligiendo un archivo)
  * y `vault` es la Bóveda (vive en el tablero de Argos, o se abre cuando un agente pide una clave).
  */
@@ -23,7 +23,7 @@ export function closePane(stack: PaneStack, pane: PaneId): PaneStack {
   return stack.filter((p) => p !== pane);
 }
 
-/** Un toque abre, otro cierra: como los íconos de la barra del chat en Claude. */
+/** Un toque abre, otro cierra. */
 export function togglePane(stack: PaneStack, pane: PaneId): PaneStack {
   return stack.includes(pane) ? closePane(stack, pane) : openPane(stack, pane);
 }

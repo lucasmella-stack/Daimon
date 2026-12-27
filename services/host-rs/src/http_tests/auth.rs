@@ -84,7 +84,7 @@ async fn dot_segments_cannot_smuggle_past_the_bootstrap_exemption() {
     // colapsa los dot-segments al armar la URL del proxy, así que
     // `/api/auth/%2e%2e/%2e%2e/v1/editor/terminal` pasaba sin key y Python
     // recibía `/v1/editor/terminal` por loopback: con `DAIMON_API_KEY` puesta y
-    // bind a LAN, cualquiera ejecutaba comandos sin autenticarse (issue #175).
+    // bind a LAN, cualquiera ejecutaba comandos sin autenticarse.
     for uri in [
         "/api/auth/%2e%2e/%2e%2e/v1/editor/terminal",
         "/api/auth/%2E%2E/%2E%2E/v1/editor/terminal",

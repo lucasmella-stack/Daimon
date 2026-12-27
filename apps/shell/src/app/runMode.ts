@@ -1,5 +1,5 @@
 /**
- * Cómo ejecuta el equipo de código, como los modos de Claude Code:
+ * Cómo ejecuta el equipo de código:
  * - Auto: implementa sin pedir permiso.
  * - Manual: pregunta antes de cada escritura o comando (usa el agente nativo,
  *   el único que puede frenar a mitad de camino).

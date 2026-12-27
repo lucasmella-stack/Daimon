@@ -213,7 +213,7 @@ describe('ShellSidebar — con la barra de la ventana (5/11)', () => {
     rerender(<ShellSidebar {...props({ forceExpanded: false, collapsed: false, chromeInTitleBar: true })} />);
     expect(container.querySelector('aside')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Minimizar panel' })).toBeNull();
-    // Las secciones siguen arriba del costado, como en Claude.
+    // Las secciones siguen arriba del costado.
     expect(screen.getByRole('tablist', { name: 'Secciones' })).toBeTruthy();
   });
 

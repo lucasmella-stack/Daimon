@@ -23,7 +23,7 @@ const FLOOR_COLUMN = 260;
 const MIN_FACTOR = 0.35;
 
 /**
- * Las sesiones de Código lado a lado, como Claude: cada una en su columna, de anchos
+ * Las sesiones de Código lado a lado: cada una en su columna, de anchos
  * parejos y arrastrables desde la línea entre ellas. Una columna con paneles abiertos pesa el doble.
  * Si no entran con sus mínimos, la fila se desplaza de costado en vez de aplastarlas. Arrastrar una
  * sesión de la lista y soltarla acá la abre al lado (`onDropSession`).

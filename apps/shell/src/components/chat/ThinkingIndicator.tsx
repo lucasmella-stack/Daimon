@@ -244,7 +244,7 @@ export function ThinkingIndicator({
 
 /**
  * Los dos ojos del personaje, girando y cambiando de forma mientras piensa (en
- * lugar de la lamparita, como el asterisco de Claude Code). Toman el color de los ojos elegido
+ * lugar de la lamparita). Toman el color de los ojos elegido
  * en Ajustes (`--color-crt-eye-glow`); la animación vive en `index.css` (`.thinking-eyes`).
  */
 export function ThinkingEyes() {

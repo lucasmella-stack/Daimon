@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Embedder del RAG ligero (issue #170): embeddinggemma-2 servido por llama.cpp
+# Embedder del RAG ligero: embeddinggemma-2 servido por llama.cpp
 # en CPU (0 VRAM). El headless de MonkeyGrab lo consume como API de embeddings
 # externa vía MONKEYGRAB_EMBEDDER_URL.
 #

@@ -1,7 +1,6 @@
 /**
  * Los modelos locales del catálogo (Cerebro → Modelos): si entran en la máquina, su descarga y cómo
- * se dicen, los mismos en el escritorio (`LocalModelTiles`) y en el teléfono (spec
- * 2026-11-24-movil-daimon §7 quater). El teléfono baja, pausa y reanuda; cancelar (borra lo bajado
+ * se dicen, los mismos en el escritorio (`LocalModelTiles`) y en el teléfono. El teléfono baja, pausa y reanuda; cancelar (borra lo bajado
  * a medias) queda en la PC.
  */
 

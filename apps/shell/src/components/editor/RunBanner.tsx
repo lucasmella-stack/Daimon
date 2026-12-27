@@ -126,7 +126,7 @@ export function useRunTasks(
           <span role="status">{live ? banner.label : banner.text}</span>
           {live && <span data-elapsed>{` · ${banner.elapsed}`}</span>}
         </span>
-        {/* Expandir: las tareas pasan a una columna al costado del chat, como en Claude (15/12). */}
+        {/* Expandir: las tareas pasan a una columna al costado del chat (15/12). */}
         {onExpand && (
           <button
             type="button"

@@ -431,7 +431,7 @@ function ConversationRow({
           title={`${conv.title} · ${timeAgo(conv.updatedAt)}`}
           className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left"
         >
-          {/* Sólo los fijados llevan su ícono (y su color), como en Claude. */}
+          {/* Sólo los fijados llevan su ícono (y su color). */}
           {conv.pinned && (
             <span className={`shrink-0 ${color.icon}`}>
               <ConversationIcon id={conv.icon} size={16} />

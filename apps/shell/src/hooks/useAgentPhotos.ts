@@ -32,7 +32,7 @@ function toFile(item: Pending): File {
 }
 
 /**
- * Las fotos del input de Código, como en Claude (28/10): esperan como miniatura, se
+ * Las fotos del input de Código (28/10): esperan como miniatura, se
  * pueden marcar y se suben al host recién al mandar (una sola vez aunque se reintente).
  */
 export function useAgentPhotos(upload: (file: File) => Promise<AgentAttachment>) {

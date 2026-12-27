@@ -224,7 +224,7 @@ def build_spores_router(state: AppState) -> APIRouter:
 
         # Resolve input_path y confinarlo a DAIMON_ROOT: ni un absoluto de
         # afuera ni un `..` relativo pueden hacer que el endpoint lea fuera del
-        # root (issue #176).
+        # root.
         input_path = Path(req.input_path)
         if not input_path.is_absolute():
             input_path = DAIMON_ROOT / input_path
