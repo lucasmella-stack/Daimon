@@ -718,7 +718,7 @@ def create_app(
 
             try:
                 usar_modelo.start_detached(model_id)
-            except usar_modelo.UseError as exc:
+            except (usar_modelo.UseError, OSError) as exc:
                 # Bajado quedó: se puede poner en uso a mano desde Cerebro → Modelos.
                 logging.getLogger(__name__).info("%s se bajó pero no quedó en uso: %s", model_id, exc)
 

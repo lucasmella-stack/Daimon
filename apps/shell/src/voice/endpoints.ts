@@ -27,28 +27,30 @@ export const MISMEM_VIEWER_URL = `${own('mismemViewer') ?? `http://127.0.0.1:${P
 export const D_CONTROL_URL = `${own('dControl') ?? `http://127.0.0.1:${PORTS.dControl}`}/`;
 
 const backendHost = getBackendHost();
+/** Con otra PC elegida en Cerebro mandan sus puertos, no los de la ventana instalada. */
+const ownUnlessRemote: typeof own = (service, path) => (backendHost ? undefined : own(service, path));
 const pwaOrigin = pwaOriginOrNull(typeof window !== 'undefined' ? window.location : undefined);
 
 export const LOCAL_TTS_BASE_URL = resolveServiceUrl({
-  env: own('tts') ?? import.meta.env.VITE_LOCAL_TTS_URL,
+  env: ownUnlessRemote('tts') ?? import.meta.env.VITE_LOCAL_TTS_URL,
   backendHost, port: PORTS.tts, pwaOrigin, allowOrigin: true, fallback: 'http://localhost:7869',
 });
 
 export const LOCAL_WHISPER_BASE_URL = resolveServiceUrl({
-  env: own('whisper') ?? import.meta.env.VITE_WHISPER_URL,
+  env: ownUnlessRemote('whisper') ?? import.meta.env.VITE_WHISPER_URL,
   backendHost, port: PORTS.whisper, pwaOrigin, allowOrigin: true, fallback: 'http://localhost:8001',
 });
 
 // The LLM (llama-server) is never reached through the PWA origin — always a
 // direct host:port — so allowOrigin is false.
 export const LOCAL_LLM_BASE_URL = resolveServiceUrl({
-  env: own('llm', '/v1') ?? import.meta.env.VITE_LLM_BASE_URL,
+  env: ownUnlessRemote('llm', '/v1') ?? import.meta.env.VITE_LLM_BASE_URL,
   backendHost, port: PORTS.llm, pathSuffix: '/v1', pwaOrigin, allowOrigin: false, fallback: 'http://localhost:8000/v1',
 });
 
 // Daimon host backend (hardware probe, model recommender, escalation policy).
 export const LOCAL_HOST_BASE_URL = resolveServiceUrl({
-  env: own('host') ?? import.meta.env.VITE_HOST_URL,
+  env: ownUnlessRemote('host') ?? import.meta.env.VITE_HOST_URL,
   backendHost, port: PORTS.host, pwaOrigin, allowOrigin: true, fallback: `http://localhost:${PORTS.host}`,
 });
 

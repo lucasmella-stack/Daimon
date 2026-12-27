@@ -76,7 +76,8 @@ export function ThinkWith({ value, onChange }: { value: Thinks | null; onChange:
     onChange('pc');
     try {
       await (canDownload ? startModelDownload(model.id, { use: true }) : requestModelUse(model.id));
-      const loaded = await getModelCatalog();
+      // Ponerlo en uso reinicia el host: si justo no contesta no es una falla, se vuelve a preguntar.
+      const loaded = await getModelCatalog().catch(() => null);
       if (alive.current) setCatalog(loaded);
     } catch (cause) {
       if (alive.current) setFailure(errorText(cause));

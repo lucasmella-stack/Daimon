@@ -48,10 +48,15 @@ export async function bootstrapLocalDaimonApiKey(): Promise<boolean> {
 /** Lo que se espera a que el host termine de arrancar, sólo en la app de escritorio. */
 const HOST_START_WAIT_MS = 30_000;
 const HOST_RETRY_MS = 300;
+/** Un puerto que acepta y no contesta no puede dejar la ventana sin dibujar. */
+const HOST_ANSWER_MS = 3_000;
 
 async function requestLocalKey(pythonUrl: string): Promise<'ok' | 'refused' | 'unreachable'> {
   try {
-    const response = await fetch(`${pythonUrl}/v1/local/bootstrap`, { cache: 'no-store' });
+    const response = await fetch(`${pythonUrl}/v1/local/bootstrap`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(HOST_ANSWER_MS),
+    });
     if (!response.ok) return 'refused';
     const payload = (await response.json()) as { api_key?: unknown };
     if (typeof payload.api_key !== 'string' || !payload.api_key.trim()) return 'refused';

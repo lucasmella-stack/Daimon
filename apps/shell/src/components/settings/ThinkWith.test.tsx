@@ -20,13 +20,16 @@ const catalog = (model: Partial<CatalogModel> = {}, rest: Partial<ModelCatalog> 
   ...rest,
 });
 
-/** Un host de mentira: contesta el catálogo de `state` y anota los POST. */
-function host(state: { catalog: ModelCatalog | null }) {
+/** Un host de mentira: contesta el catálogo de `state`, que un POST cambia por `after`, y anota los POST. */
+function host(
+  state: { catalog: ModelCatalog | null },
+  after: ModelCatalog | null = catalog({ download: { status: 'running', progress: 0.25 } as CatalogModel['download'] }),
+) {
   const posts: string[] = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
       posts.push(String(url));
-      state.catalog = catalog({ download: { status: 'running', progress: 0.25 } as CatalogModel['download'] });
+      state.catalog = after;
       return new Response('{}', { status: 200 });
     }
     if (!state.catalog) throw new Error('sin host');
@@ -75,6 +78,18 @@ describe('ThinkWith', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'En mi PC' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Usar Chico' }));
     await waitFor(() => expect(posts[0]).toMatch(/\/v1\/models\/chico\/use$/));
+  });
+
+  it('si el host se reinicia al ponerlo en uso no muestra una falla y lo vuelve a encontrar', async () => {
+    const state: { catalog: ModelCatalog | null } = { catalog: catalog({ installed: true, usable: true }) };
+    host(state, null);
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('radio', { name: 'En mi PC' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar Chico' }));
+    await waitFor(() => expect(screen.queryByText('Chico')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+    state.catalog = catalog({ installed: true, active: true, usable: true });
+    expect(await screen.findByText('en uso', undefined, { timeout: 4_000 })).toBeTruthy();
   });
 
   it('con el host arrancando vuelve a preguntar hasta que contesta', async () => {

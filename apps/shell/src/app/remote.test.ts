@@ -58,7 +58,7 @@ describe('remote (Daimon API key)', () => {
     expect(getDaimonApiKey()).toBe('local-secret');
     expect(fetchMock).toHaveBeenCalledWith(
       'http://127.0.0.1:8082/v1/local/bootstrap',
-      { cache: 'no-store' },
+      expect.objectContaining({ cache: 'no-store', signal: expect.any(AbortSignal) }),
     );
   });
 
