@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -160,3 +161,16 @@ def test_al_desinstalar_apaga_la_app_y_sus_motores_y_no_los_de_otro_daimon(tmp_p
 
     assert sorted(corrida("remove")) == ["11", "12"]
     assert corrida("upgrade") == []
+
+
+def test_el_paquete_pide_lo_que_importan_los_ayudantes_del_sistema() -> None:
+    # Corren con /usr/bin/python3: sin esto, en un Ubuntu mínimo no andaban los atajos ni ver la pantalla.
+    paquetes = {"Gtk": "gir1.2-gtk-3.0", "Gdk": "gir1.2-gtk-3.0", "Gst": "gir1.2-gstreamer-1.0", "Atspi": "gir1.2-atspi-2.0",
+                "Pango": "gir1.2-pango-1.0", "PangoCairo": "gir1.2-pango-1.0"}  # fmt: skip
+    ayudantes = [*(ROOT / "apps/desktop/src-tauri/scripts").glob("*.py"), *(ROOT / "services/host/daimon_host/helpers").glob("*.py")]
+    pedidos = {nombre for ayudante in ayudantes for nombre in re.findall(r'require_version\("(\w+)"', ayudante.read_text(encoding="utf-8"))}
+    control = (LAUNCHER.parents[1] / "compilar.sh").read_text(encoding="utf-8")
+    depende = next(linea for linea in control.splitlines() if linea.startswith("Depends:"))
+
+    assert pedidos <= set(paquetes), f"falta decir qué paquete trae {pedidos - set(paquetes)}"
+    assert not [p for p in ("python3-gi", "python3-gi-cairo", "python3-cairo", *(paquetes[n] for n in pedidos)) if p not in depende]
