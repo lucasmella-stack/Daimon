@@ -368,24 +368,38 @@ def test_el_oido_solo_reconoce_como_suyo_al_whisper_de_su_puerto(repo_falso: Pat
     # `restart-one whisper` (y `down`) matan lo que `pids` lista. El patrón era
     # "whisper-server" a secas: otro whisper.cpp de otro proyecto, o un editor
     # con un archivo de ese nombre abierto, caían en la volteada.
-    ajeno = subprocess.Popen(["bash", "-c", "exec -a 'whisper-server --port 9999 -m otro.bin' sleep 30"])
+    ajeno = subprocess.Popen(["bash", "-c", "exec -a 'whisper-server --port 9999 -m otro.bin' sleep 120"])
     propio = subprocess.Popen(
-        ["bash", "-c", "exec -a 'whisper-server -m x.bin --host 127.0.0.1 --port 8001 -l es' sleep 30"]
+        ["bash", "-c", "exec -a 'whisper-server -m x.bin --host 127.0.0.1 --port 8001 -l es' sleep 120"]
     )
     try:
-        import time
-
-        # Hasta que el `exec -a` se vea en /proc: una espera fija fallaba de casualidad con la máquina cargada.
-        limite = time.monotonic() + 5
+        # Hasta que el `exec -a` se vea en /proc: sin eso, `pids` puede mirar un bash todavía sin su nombre.
+        for proceso in (ajeno, propio):
+            limite = time.monotonic() + 10
+            while b"whisper-server" not in Path(f"/proc/{proceso.pid}/cmdline").read_bytes().split(b"\0")[0]:
+                assert time.monotonic() < limite, "el proceso de mentira no arrancó"
+                time.sleep(0.02)
         linea = _linea_del_oido(_pids(repo_falso))
-        while str(propio.pid) not in linea and time.monotonic() < limite:
-            time.sleep(0.1)
-            linea = _linea_del_oido(_pids(repo_falso))
         assert str(propio.pid) in linea
         assert str(ajeno.pid) not in linea
     finally:
         ajeno.kill()
         propio.kill()
+
+
+def test_buscar_un_servicio_no_abre_un_programa_por_cada_proceso(repo_falso: Path) -> None:
+    # Con 474 procesos, `daimon pids` tardaba 26 s y `down` otro tanto: por cada uno abría un `tr` y un `grep`.
+    vivos = [subprocess.Popen(["sleep", "60"]) for _ in range(40)]
+    try:
+        contar = 'for p in grep tr; do eval "$p() { echo x >&2; command $p \\"\\$@\\"; }"; done'
+        guion = f"{contar}; type pids_of > /dev/null || exit 9; grep x <<< x; pids_of whisper; true"
+        hecho = _bash_con_funciones(repo_falso, guion)
+        assert hecho.returncode == 0, hecho.stderr[-300:]
+        # Entre 1 y 20: con cero, el contador no estaba puesto.
+        assert 0 < hecho.stderr.count("x\n") < 20, hecho.stderr[-300:]
+    finally:
+        for proceso in vivos:
+            proceso.kill()
 
 
 def test_el_default_del_oido_es_el_mismo_en_el_lanzador_y_en_el_host() -> None:
@@ -518,7 +532,7 @@ def test_el_detector_se_encuentra_solo_en_la_carpeta_de_modelos(repo_falso: Path
     assert recibido[recibido.index("-vm") + 1] == str(detector)
 
 
-# --- RAG ligero (issue #170): perfil automático y servicio `embed` -----------
+# --- RAG ligero: perfil automático y servicio `embed` -----------
 #
 # embeddinggemma-2 es el único embedder que Daimon arranca: lo sirve el servicio
 # `embed` en CPU, también en `standard`, y se arranca SIEMPRE ANTES de `rag`.
@@ -972,7 +986,7 @@ def test_start_one_embed_usa_las_rutas_del_env(repo_falso: Path) -> None:
     assert centinela.exists(), "start_one debe usar el binario del .env"
 
 
-# --- Issue #265: el preview del shell no roba puertos ni reporta ajenos ------
+# --- el preview del shell no roba puertos ni reporta ajenos ------
 #
 # El shell del stack se sirve con `vite preview` DETACHADO (setsid nohup, sigue
 # vivo tras cerrar la terminal). En el 5173 —el default de Vite— le robaba el
@@ -1076,7 +1090,7 @@ def test_up_no_arranca_el_shell_con_el_puerto_en_manos_ajenas(repo_falso: Path) 
 # --- La ventana del modelo llega al host -------------------------------------
 #
 # El host recorta la conversación del agente antes de pasarse de la ventana
-# (#261) y el Resumen del editor muestra qué parte ocupó; las dos cosas leen
+# y el Resumen del editor muestra qué parte ocupó; las dos cosas leen
 # `DAIMON_CTX`, pero el lanzador sólo se la pasaba a llama-server
 # (`start-llm.sh`). Visto el 24/10/2026: Contexto sin porcentaje en local.
 
