@@ -1,0 +1,15 @@
+#!/bin/sh
+# Al desinstalar, apaga lo que corre desde /usr/lib/daimon. Los datos de cada persona no se tocan. Al
+# actualizar no apaga nada: la versión nueva cambia el programa la próxima vez que se abre.
+set -e
+if [ "$1" = remove ]; then
+  for proceso in /proc/[0-9]*; do
+    case "$(readlink "$proceso/exe" 2>/dev/null || true)" in
+      /usr/lib/daimon/*) kill "${proceso#/proc/}" 2>/dev/null || true ;;
+    esac
+  done
+fi
+if [ "$1" = remove ] && [ -e /etc/apparmor.d/soy.daimon.encierro ]; then
+  apparmor_parser -R /etc/apparmor.d/soy.daimon.encierro 2> /dev/null || true
+  rm -f /etc/apparmor.d/soy.daimon.encierro /usr/lib/daimon/encierro/bwrap
+fi

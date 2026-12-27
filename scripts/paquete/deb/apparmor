@@ -1,0 +1,41 @@
+# Lo que el agente de Código ejecuta corre encerrado con bubblewrap, y Ubuntu 24.04 no lo deja crear el encierro.
+# Es el perfil que trae Ubuntu para eso (extra-profiles/bwrap-userns-restrict; en 26.04 viene prendido), aplicado
+# sólo a la copia de Daimon: ella puede encerrar, y lo que corre adentro no gana ningún permiso.
+abi <abi/4.0>,
+
+include <tunables/global>
+
+profile daimon_bwrap /usr/lib/daimon/encierro/bwrap flags=(attach_disconnected) {
+  allow capability,
+  allow file rwlkm /{**,},
+  allow network,
+  allow unix,
+  allow ptrace,
+  allow signal,
+  allow mqueue,
+  allow io_uring,
+  allow userns,
+  allow mount,
+  allow umount,
+  allow pivot_root,
+  allow dbus,
+  allow px /** -> daimon_bwrap//&daimon_encerrado,
+}
+
+profile daimon_encerrado flags=(attach_disconnected) {
+  allow file rwlkm /{**,},
+  allow network,
+  allow unix,
+  allow ptrace,
+  allow signal,
+  allow mqueue,
+  allow io_uring,
+  allow userns,
+  allow mount,
+  allow umount,
+  allow pivot_root,
+  allow dbus,
+  allow pix /** -> &daimon_encerrado,
+
+  audit deny capability,
+}

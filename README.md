@@ -75,7 +75,7 @@ habla, ve la pantalla cuando se lo pedís, programa sobre tus carpetas y hace ta
 | | Qué hace | Estado |
 |---|---|---|
 | **Charla** | Con un modelo local o uno de nube, con imágenes, archivos y un lienzo al lado. Un selector elige el modelo. | estable |
-| **Voz** | Daimon habla con su propia voz, en el procesador. | estable · dictarle en el escritorio pide [un paso más](docs/guides/beta.md#que-te-escuche) |
+| **Voz** | Daimon habla con su propia voz, en el procesador. | estable · para dictarle, [bajá un modelo](docs/guides/beta.md#que-te-escuche) |
 | **Acompañante** | Alt+Z para hablarle, Alt+X para escribirle, Alt+C para señalarle algo en la pantalla. | estable en Linux (Wayland) |
 | **Código** | Dos agentes, Arquitecto y Peón, trabajan en una copia aparte: tu carpeta no cambia hasta que aceptás. | estable |
 | **Bots** | Agentes con nombre, misión y tareas programadas. Se crean hablándole a Mr. Bot Boss. | estable |
@@ -97,31 +97,19 @@ El detalle está en [daimon.soy/privacidad](https://daimon.soy/privacidad/).
 
 ## Instalar
 
-**Linux x86_64**, probado en Ubuntu 24.04 y 26.04.
+**Ubuntu 24.04 o más nuevo**, en una PC de 64 bits.
+
+1. Bajá [`daimon-amd64.deb`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-amd64.deb).
+2. Abrilo con doble clic e instalalo. O desde la terminal: `sudo apt install ./daimon-amd64.deb`.
+3. Abrí **Daimon** desde el menú y elegí con qué piensa: **Nube**, con tu clave, o **En mi PC**, y ahí se baja el modelo.
 
 | | Mínimo | Para el modelo local |
 |---|---|---|
 | Memoria | 8 GB | 16 GB; recomendado 32 |
-| Disco | 10 GB | 27 GB |
+| Disco | 2 GB | de 2 a 15 GB más, según el modelo |
 | Placa | ninguna | NVIDIA de 4 GB o más; sin placa anda, más lento |
 
-Hacen falta git, curl, Python 3.11+, Node 22+, pnpm, Rust, uv y las bibliotecas de WebKitGTK
-([la línea para Ubuntu](docs/guides/beta.md#antes-de-instalar)). El instalador no usa `sudo`: si falta algo, dice qué y
-cómo ponerlo.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/lucasmella-stack/Daimon/main/scripts/instalar.sh -o instalar-daimon.sh
-```
-
-```bash
-bash instalar-daimon.sh
-```
-
-Baja Daimon a `~/daimon`, instala lo necesario, baja el modelo local si tu equipo lo aguanta (14,6 GB), compila la app
-de escritorio y la deja en el menú. Se puede repetir: no pisa tu configuración.
-
-**Sólo con la nube**, sin bajar ningún modelo: `DAIMON_INSTALAR_MODELO=0 bash instalar-daimon.sh`, y después poné tu
-clave en **Cerebro → Modelos**.
+Para tocar el código, o en otra distribución, se [compila desde acá](docs/guides/beta.md#compilarlo).
 
 La [guía de la beta](docs/guides/beta.md) sigue desde acá: los primeros pasos, qué hacer si algo no levanta, actualizar y
 desinstalar.

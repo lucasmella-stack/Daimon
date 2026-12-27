@@ -12,9 +12,12 @@ export function getModelCatalog(): Promise<ModelCatalog> {
 
 const model = (id: string) => `${LOCAL_HOST_BASE_URL}/v1/models/${encodeURIComponent(id)}/download`;
 
-/** Arranca o reanuda la descarga. El host la rechaza si falta disco o el modelo no tiene origen. */
-export function startModelDownload(id: string): Promise<ModelDownload> {
-  return fetchJson(model(id), { method: "POST" });
+/**
+ * Arranca o reanuda la descarga. El host la rechaza si falta disco o el modelo no tiene origen. Con
+ * `use`, al terminar queda en uso.
+ */
+export function startModelDownload(id: string, { use = false } = {}): Promise<ModelDownload> {
+  return fetchJson(use ? `${model(id)}?use=true` : model(id), { method: "POST" });
 }
 
 /**

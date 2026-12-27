@@ -1542,7 +1542,8 @@ en CPU y no toca la VRAM, que queda libre para el modelo; `marvin` (XTTS) sigue
 disponible pero también en CPU, por la misma razón. XTTS **no se precarga** al arrancar
 (`HEAVY_ENGINES` en `local_voice_server.py`): se carga en su primer pedido. Medido el
 14/11/2026: el servidor de voz pasó de 4557 MB (pico 6144) a 649 MB y de 58 s a 15 s para
-estar listo. `DAIMON_TTS_WARMUP_HEAVY=1` vuelve a precargar todo.
+estar listo. Se precarga sólo `DAIMON_TTS_WARMUP_VOICE` y sin demorar el arranque; las otras voces se
+bajan al elegirlas. Si ésa es de XTTS, hace falta además `DAIMON_TTS_WARMUP_HEAVY=1`.
 
 El streaming es PCM crudo `s16le` mono por `POST /v1/tts/stream`. El formato
 viaja en cabeceras, no en el cuerpo: `X-Daimon-Sample-Rate`, `X-Daimon-Channels`,

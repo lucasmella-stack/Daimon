@@ -102,20 +102,14 @@ function HealthLines() {
         <div className="flex items-center gap-2">
           <IconCpu2 size={14} stroke={1.75} aria-hidden className="shrink-0 text-ink-faint" />
           <span className="shrink-0 text-ink-muted">GPU</span>
-          <span className="ml-auto min-w-0 truncate text-right tabular-nums text-ink-soft" title={gpuValue(data)}>
+          <span className="ml-auto min-w-0 truncate text-right tabular-nums text-ink-soft" title={data.gpu_name ? gpuValue(data) : (data.gpu_reason ?? undefined)}>
             {gpuValue(data)}
           </span>
         </div>
-        {data.gpu_name ? (
+        {data.gpu_name && (
           <p className="truncate pl-[22px] text-2xs text-ink-faint" title={data.gpu_name}>
             {data.gpu_name}
           </p>
-        ) : (
-          data.gpu_reason && (
-            <p className="truncate pl-[22px] text-2xs text-ink-faint" title={data.gpu_reason}>
-              {data.gpu_reason}
-            </p>
-          )
         )}
       </div>
     </>
@@ -182,7 +176,9 @@ export function KernelSidebarStatus({
   const localBrand = health.llm === 'up' && health.llmModel ? servedLocalModel(health.llmModel).brand : null;
   const cloudLogo = cloud?.configured && cloud.provider ? cloudProviderLogo(cloud.provider) : null;
   const harbandInfo = HARBAND_LINE[harband.state];
-  const local = localValue(health.llm, health.llmModel);
+  // Quien charla con la nube no tiene por qué tener un modelo local prendido: no es una falla.
+  const localUnused = health.llm === 'down' && chatModel?.cloud === true;
+  const local = localUnused ? 'apagado' : localValue(health.llm, health.llmModel);
 
   return (
     <div className="space-y-1.5 px-2 pb-1 text-xs">
@@ -206,7 +202,7 @@ export function KernelSidebarStatus({
 
       <Section label="Conectado">
         <Line
-          lead={<><StatusDot status={health.llm} /><IconDeviceLaptop size={14} stroke={1.75} aria-hidden className="shrink-0 text-ink-faint" /></>}
+          lead={<><StatusDot status={localUnused ? 'off' : health.llm} /><IconDeviceLaptop size={14} stroke={1.75} aria-hidden className="shrink-0 text-ink-faint" /></>}
           label="Local"
           icon={localBrand && <BrandIcon brand={localBrand} />}
           value={local}

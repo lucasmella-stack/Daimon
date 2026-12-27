@@ -45,6 +45,9 @@ export function MinimalLoginScreen({
   const [githubDevice, setGithubDevice] = useState<GithubDeviceCode | null>(null);
   const [githubStatus, setGithubStatus] = useState('');
   const serverMode = config.serverEnabled;
+  // En esta misma PC la cuenta es opcional; contra un Daimon de otra máquina se entra con la suya.
+  const accountOptional = !serverMode || isThisComputer(config.baseUrl);
+  const github = serverMode && (config.githubEnabled === true || githubDevice !== null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -186,7 +189,7 @@ export function MinimalLoginScreen({
   }, [githubDevice]);
 
   return (
-    <main className="relative flex h-dvh min-h-0 w-full items-center justify-center overflow-hidden bg-surface px-4 py-3 text-ink sm:px-6 sm:py-8">
+    <main className="relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden bg-surface px-4 py-3 text-ink sm:px-6 sm:py-8">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-70"
@@ -217,7 +220,7 @@ export function MinimalLoginScreen({
           onSubmit={submit}
         />
 
-        {serverMode && (
+        {github && (
           <>
             <div className="my-3 flex items-center gap-3 text-2xs font-medium uppercase tracking-[0.18em] text-ink-faint sm:my-4">
               <span className="h-px flex-1 bg-edge" />
@@ -225,7 +228,6 @@ export function MinimalLoginScreen({
             </div>
             <GithubLogin
               device={githubDevice}
-              enabled={config.githubEnabled !== false}
               status={githubStatus}
               submitting={submitting || checking}
               onStart={() => void startGithub()}
@@ -243,7 +245,7 @@ export function MinimalLoginScreen({
           </div>
         )}
 
-        {!serverMode && (
+        {accountOptional && (
           <button
             type="button"
             onClick={onContinueLocal}
@@ -255,6 +257,10 @@ export function MinimalLoginScreen({
       </section>
     </main>
   );
+}
+
+function isThisComputer(baseUrl: string): boolean {
+  return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(baseUrl);
 }
 
 function BrandLockup() {
@@ -351,7 +357,6 @@ function AccountLogin(props: AccountLoginProps) {
 
 function GithubLogin({
   device,
-  enabled,
   status,
   submitting,
   onStart,
@@ -359,8 +364,6 @@ function GithubLogin({
   onOpen,
 }: {
   device: GithubDeviceCode | null;
-  /** El host declara si hay una OAuth App configurada (`/api/auth/config`). */
-  enabled: boolean;
   status: string;
   submitting: boolean;
   onStart: () => void;
@@ -368,16 +371,6 @@ function GithubLogin({
   onAuthorized: () => void;
   onOpen: (url: string) => void;
 }) {
-  // Sin `DAIMON_GITHUB_CLIENT_ID` el device-flow no puede arrancar. Ofrecer el
-  // botón igual era prometer algo que falla al tocarlo: se dice por qué y se
-  // deja el resto del login (email, o entrar sin cuenta) intacto.
-  if (!enabled && !device) {
-    return (
-      <p className="text-center text-xs leading-4 text-ink-faint">
-        Entrar con GitHub no está configurado en este host.
-      </p>
-    );
-  }
   if (device) {
     return (
       <div className="rounded-2xl border border-edge bg-field p-4 text-center">

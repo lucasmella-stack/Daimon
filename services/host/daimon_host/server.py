@@ -708,10 +708,22 @@ def create_app(
         return {"switching": model_id}
 
     @app.post("/v1/models/{model_id}/download")
-    def download_model(model_id: str) -> dict:
-        """Arranca o reanuda la descarga de un modelo del catálogo desde el repo de su autor."""
+    def download_model(model_id: str, use: bool = False) -> dict:
+        """Arranca o reanuda la descarga de un modelo del catálogo desde el repo de su autor.
+
+        Con `use`, al terminar queda en uso sin tener que volver a pedirlo."""
+
+        def put_in_use() -> None:
+            from . import usar_modelo
+
+            try:
+                usar_modelo.start_detached(model_id)
+            except usar_modelo.UseError as exc:
+                # Bajado quedó: se puede poner en uso a mano desde Cerebro → Modelos.
+                logging.getLogger(__name__).info("%s se bajó pero no quedó en uso: %s", model_id, exc)
+
         try:
-            return model_download.start_download(model_id).to_dict()
+            return model_download.start_download(model_id, after=put_in_use if use else None).to_dict()
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=f"No existe el modelo {model_id}.") from exc
         except ValueError as exc:

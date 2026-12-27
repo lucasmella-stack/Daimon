@@ -36,6 +36,9 @@ RUN="${DAIMON_RUN_DIR:-$REPO/.daimon-runtime/run}"
 mkdir -p "$RUN"
 
 ENV_FILE="$REPO/services/host/.env"
+# La app instalada con el .deb (scripts/paquete/): la marca la pone su lanzador. Sin shell, que va adentro
+# de la ventana, sin calibrar al abrir y sin archivos armados a mano de otra instalación.
+PAQUETE=0; [ -f "$REPO/PAQUETE" ] && PAQUETE=1
 
 # El puerto que setup-workbench.py dejó escrito, o el default si aún no corrió.
 # Se LEE, no se hace `source`: el .env es de confianza, pero sourcearlo para
@@ -125,8 +128,8 @@ port_of() {
     hostrs) scoped_port DAIMON_HOST_PORT 8180;;
     host) scoped_port DAIMON_HOST_PYTHON_PORT 8082;;
     rag) scoped_port DAIMON_MONKEYGRAB_PORT 5050;;
-    voice) echo 7869;;
-    whisper) echo 8001;;
+    voice) scoped_port DAIMON_VOICE_PORT 7869;;
+    whisper) scoped_port DAIMON_WHISPER_PORT 8001;;
     shell) scoped_port DAIMON_SHELL_PORT 5273;;
   esac
 }
@@ -240,6 +243,11 @@ if [[ "$(scoped_env DAIMON_LOCAL_NUCLEO 0)" == "1" ]]; then
     [ "$svc" = "llm" ] && con_nucleo+=(nucleo)
   done
   SERVICES=("${con_nucleo[@]}")
+fi
+if [ "$PAQUETE" = 1 ]; then
+  sin_shell=()
+  for svc in "${SERVICES[@]}"; do [ "$svc" = shell ] || sin_shell+=("$svc"); done
+  SERVICES=("${sin_shell[@]}")
 fi
 # Selector compartido con daimon.ps1 (DAIMON_SERVICES=a,b): lo usa el shim de
 # start-daimon-prod.ps1 para traducir sus viejos -Skip*. Sin selector, todo.
@@ -573,6 +581,7 @@ traje_vigia_pid() {
 # que pueden subir. Nunca frena el arranque: si algo no sale, se dice y se sigue.
 traje_preparar() {
   local bin cfg resumen cal huella subir
+  [ "$PAQUETE" = 1 ] && return 0
   bin="$(traje_bin)" || { echo "  traje: sin compilar (cargo build --release -p daimon-traje en services/host-rs)"; return 0; }
   if listening "$(port_of llm)" || listening "$(port_of nucleo)" || [ -n "$(traje_vigia_pid)" ]; then
     echo "  traje: no calibro, hay motores andando"
@@ -663,6 +672,7 @@ print(n)
 # La línea del traje en `status`.
 traje_linea_estado() {
   local bin cfg resumen cal huella subir fecha n
+  [ "$PAQUETE" = 1 ] && return 0
   bin="$(traje_bin)" || { echo "  traje: sin compilar"; return 0; }
   cfg="$(traje_config)"
   resumen="$(traje_estado "$bin" "$cfg")"
@@ -730,10 +740,10 @@ start_one() {
       if nucleo_on && [ -f "$(code_model_config)" ]; then
         # nice 10 y poll 0: la charla le gana el procesador (medido el 12/11, ver start-llm.sh).
         DAIMON_LOCAL_MODEL_CONFIG="$(code_model_config)" \
-          DAIMON_LLM_NICE="$(scoped_env DAIMON_LLM_NICE 10)" DAIMON_LLM_POLL="$(scoped_env DAIMON_LLM_POLL 0)" \
+          DAIMON_LLM_PORT="$port" DAIMON_LLM_NICE="$(scoped_env DAIMON_LLM_NICE 10)" DAIMON_LLM_POLL="$(scoped_env DAIMON_LLM_POLL 0)" \
           clean_env setsid nohup bash "$REPO/scripts/start-llm.sh" > "$RUN/llm.log" 2>&1 < /dev/null &
       else
-        clean_env setsid nohup bash "$REPO/scripts/start-llm.sh" > "$RUN/llm.log" 2>&1 < /dev/null &
+        DAIMON_LLM_PORT="$port" clean_env setsid nohup bash "$REPO/scripts/start-llm.sh" > "$RUN/llm.log" 2>&1 < /dev/null &
       fi ;;
     helper)
       DAIMON_HELPER_PORT="$port" clean_env setsid nohup bash "$REPO/scripts/start-helper.sh" > "$RUN/helper.log" 2>&1 < /dev/null & ;;
@@ -744,6 +754,7 @@ start_one() {
       # la puerta cruda del host (`local` = el activo), salvo un DAIMON_LLM_URL explícito.
       # La carpeta de datos, para la identidad del relevo (`<datos>/relay/identity.json`): la misma que el host.
       ( cd "$REPO/services/host-rs" && set -a && . "$REPO/services/host/.env" && set +a \
+        && export DAIMON_ROOT="${DAIMON_ROOT:-$REPO}" \
         && export DAIMON_DATA_DIR="$(resolve_data_dir)" \
         && export DAIMON_LLM_URL="${DAIMON_LLM_URL:-http://127.0.0.1:$(port_of host)/v1/models}" \
         && export DAIMON_LLM_MODEL="${DAIMON_LLM_URL_MODEL:-local}" \
@@ -756,7 +767,7 @@ start_one() {
         # Antes de leer el `.env`: la mudanza le saca las rutas viejas que apuntaban adentro del clon.
         datos="$(prepare_data_dir)" || exit 1
         set -a && . ./.env \
-        && [ -f "$HOME/models/daimon/env_native.sh" ] && . "$HOME/models/daimon/env_native.sh"
+        && [ "$PAQUETE" = 0 ] && [ -f "$HOME/models/daimon/env_native.sh" ] && . "$HOME/models/daimon/env_native.sh"
         set +a
         export DAIMON_DATA_DIR="$datos"
         export DAIMON_HOST_RS_URL="http://127.0.0.1:${DAIMON_HOST_PORT:-8180}"
@@ -871,12 +882,12 @@ start_one() {
       # por lo que XTTS sigue haciendo en CPU.
       local vscript; vscript="$(resolve_voice_script)"
       local cmd; cmd="$(python3 -c "import json;print(json.load(open('$REPO/package.json'))['scripts']['$vscript'])")"
-      ( cd "$REPO" && clean_env setsid nohup nice -n 10 bash -c "$cmd" > "$RUN/voice.log" 2>&1 < /dev/null & ) ;;
+      ( cd "$REPO" && DAIMON_VOICE_PORT="$port" clean_env setsid nohup nice -n 10 bash -c "$cmd" > "$RUN/voice.log" 2>&1 < /dev/null & ) ;;
     whisper)
       # whisper.cpp en CPU (la GPU ya está tomada por llama-server). El shell
       # manda WAV 16k mono con language=es al /inference; small multilingüe
       # rinde bien para dictado. Modelo/binario overridables por env.
-      local wbin="${DAIMON_WHISPER_BIN:-$HOME/.local/src/whisper.cpp/build/bin/whisper-server}"
+      local wbin; wbin="$(scoped_env DAIMON_WHISPER_BIN "$HOME/.local/src/whisper.cpp/build/bin/whisper-server")"
       local wmodel; wmodel="$(resolve_whisper_model)"
       if [ ! -x "$wbin" ] || [ ! -f "$wmodel" ]; then
         echo "  oído (Whisper): falta $([ -x "$wbin" ] || echo "binario $wbin") $([ -f "$wmodel" ] || echo "modelo $wmodel") — el dictado queda sin transcriptor"
@@ -1012,6 +1023,10 @@ is_service_proc() {
   local svc="$1" pid="$2" cmd="$3" variable carpeta declarado
   is_service_cmd "$svc" "$cmd" || return 1
   case "$svc" in
+    # La voz no lleva su puerto en la línea de comando: sin mirarlo, `down` apagaba la de otro Daimon.
+    voice)
+      declarado="$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n 's/^DAIMON_VOICE_PORT=//p' | head -1)"
+      [ "${declarado:-7869}" = "$(port_of voice)" ]; return ;;
     hostrs) variable=DAIMON_HOST_PORT; carpeta="$REPO/services/host-rs" ;;
     host)   variable=DAIMON_HOST_PYTHON_PORT; carpeta="$REPO/services/host" ;;
     *) return 0 ;;

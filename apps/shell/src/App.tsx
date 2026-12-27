@@ -22,7 +22,6 @@ import { NoticeHost } from "./components/ui/NoticeHost";
 import { DaimonHelp } from "./components/help/DaimonHelp";
 import { companionToggle, DEFAULT_COMPANION_REPLY, type CompanionReply } from "./app/companion";
 import { hasDesktopScreenWindow } from "./app/desktopScreenOverlay";
-import { MODEL_CATALOG, modelLabel } from "./app/models";
 import { screenTalkRemote } from "./app/screenTalk";
 import { tauriTalkBus } from "./app/screenTalkTauri";
 import { DEFAULT_EYE_STYLE, EYE_STYLE_LABELS } from "./components/avatar/eyes";
@@ -453,9 +452,13 @@ export function App() {
             settings.identityOnboarded
               ? undefined
               : {
-                  onFinish: () => setSettings((current) => ({ ...current, identityOnboarded: true })),
-                  localBrain: {
-                    modelLabel: modelLabel(MODEL_CATALOG, models.selectedLocalModelId ?? settings.localModel),
+                  onFinish: ({ cloud }) => {
+                    setSettings((current) => ({ ...current, identityOnboarded: true }));
+                    // La nube necesita una clave: se pone en Cerebro → Modelos.
+                    if (cloud) {
+                      setBrainTab("models");
+                      setActiveView("kernel");
+                    }
                   },
                 }
           }

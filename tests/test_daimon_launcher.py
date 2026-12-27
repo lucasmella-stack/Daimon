@@ -1954,3 +1954,37 @@ def test_pids_de_los_wrappers_solo_toma_los_de_este_clon(repo_falso: Path, tmp_p
     finally:
         for proceso in procesos:
             proceso.kill()
+
+
+# --- la app instalada con el .deb y dos Daimon en la misma máquina --------------------------------
+
+
+def test_la_app_instalada_no_levanta_el_shell_y_el_clon_si(repo_falso: Path) -> None:
+    servicios = 'echo "${SERVICES[*]}"'
+    assert "shell" in _bash_con_funciones(repo_falso, servicios).stdout.split()
+    (repo_falso / "PAQUETE").touch()
+    instalada = _bash_con_funciones(repo_falso, servicios).stdout.split()
+    assert "shell" not in instalada
+    assert {"host", "hostrs", "voice", "whisper"} <= set(instalada)
+
+
+def test_la_voz_y_el_oido_usan_el_puerto_del_env_y_la_voz_de_otro_daimon_no_es_mia(repo_falso: Path) -> None:
+    assert (_default_de_puerto(repo_falso, "voice"), _default_de_puerto(repo_falso, "whisper")) == ("7869", "8001")
+    _env_con(repo_falso, "DAIMON_VOICE_PORT=17869\nDAIMON_WHISPER_PORT=18001\n")
+    assert (_default_de_puerto(repo_falso, "voice"), _default_de_puerto(repo_falso, "whisper")) == ("17869", "18001")
+
+    ajena = subprocess.Popen(
+        ["bash", "-c", "exec -a local_voice_server sleep 60"], env={"PATH": os.environ["PATH"], "DAIMON_VOICE_PORT": "39171"}
+    )
+    try:
+        limite = time.monotonic() + 5
+        while b"local_voice_server" not in Path(f"/proc/{ajena.pid}/cmdline").read_bytes():
+            assert time.monotonic() < limite
+            time.sleep(0.02)
+        mias = _bash_con_funciones(repo_falso, "pids_of voice", {"DAIMON_VOICE_PORT": "39172"}).stdout.split()
+        assert str(ajena.pid) not in mias
+        suyas = _bash_con_funciones(repo_falso, "pids_of voice", {"DAIMON_VOICE_PORT": "39171"}).stdout.split()
+        assert str(ajena.pid) in suyas
+    finally:
+        ajena.kill()
+        ajena.wait()

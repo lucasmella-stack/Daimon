@@ -461,3 +461,44 @@ def test_cancelar_no_borra_lo_de_una_descarga_que_arranco_despues(hub, tmp_path,
 
     assert part.read_bytes() == b"de la nueva"
     assert model_download._threads.get("chico") is nueva
+
+
+def test_lo_pedido_para_el_final_corre_una_vez_al_completar_y_cancelar_lo_olvida(hub, monkeypatch):
+    _model(monkeypatch)
+    llamadas: list[str] = []
+
+    model_download.start_download("chico", after=lambda: llamadas.append("en uso"))
+    _wait("chico", "complete", "error")
+    assert llamadas == ["en uso"]
+    model_download.start_download("chico")
+    _wait("chico", "complete", "error")
+    assert llamadas == ["en uso"]
+
+    model_download._after["chico"] = lambda: llamadas.append("cancelada")
+    model_download.cancel_download("chico")
+    model_download.start_download("chico")
+    _wait("chico", "complete", "error")
+    assert llamadas == ["en uso"]
+
+
+def test_bajar_para_usar_lo_pone_en_uso_y_si_no_se_puede_la_descarga_queda_bien(hub, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from daimon_host import usar_modelo
+    from daimon_host.server import create_app
+
+    _model(monkeypatch)
+    pedidos: list[str] = []
+
+    def start(model_id: str) -> None:
+        pedidos.append(model_id)
+        raise usar_modelo.UseError("ya hay un cambio en curso")
+
+    monkeypatch.setattr(usar_modelo, "start_detached", start)
+    client = TestClient(create_app())
+    assert client.post("/v1/models/chico/download").status_code == 200
+    _wait("chico", "complete", "error")
+    assert pedidos == []
+    assert client.post("/v1/models/chico/download?use=true").status_code == 200
+    assert _wait("chico", "complete", "error").error is None
+    assert pedidos == ["chico"]

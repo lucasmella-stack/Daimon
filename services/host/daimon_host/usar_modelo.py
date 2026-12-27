@@ -89,6 +89,10 @@ class Layout:
     def launcher(self) -> Path:
         return self.root / "scripts" / "daimon"
 
+    @property
+    def engine_installer(self) -> Path:
+        return self.root / "scripts" / "daimon-o"
+
 
 def read_env(path: Path) -> dict[str, str]:
     """Las variables de un archivo `CLAVE=valor`, con las comillas de shell resueltas."""
@@ -171,7 +175,23 @@ def find_engine(layout: Layout) -> Path:
     for candidate in candidates:
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return candidate
+    if sys.platform == "linux" and layout.engine_installer.is_file():
+        # Todavía no está, pero `switch` lo baja antes de arrancar el modelo: queda en el primer lugar.
+        return candidates[0]
     raise UseError("Falta el motor (llama-server). Instalalo con: scripts/daimon-o instalar")
+
+
+def install_engine(layout: Layout) -> int:
+    """Baja llama-server si falta. Con uno instalado no hace nada. Devuelve 0 si hay motor."""
+    if find_engine(layout).is_file():
+        return 0
+    log = layout.runtime / "run" / "usar-modelo.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8") as out:
+        return subprocess.run(  # noqa: S603 — el instalador del propio repo
+            ["bash", str(layout.engine_installer), "motor"], cwd=layout.root, stdout=out, stderr=subprocess.STDOUT,
+            env={**os.environ, "DAIMON_MODELS_ROOT": str(layout.models)}, stdin=subprocess.DEVNULL, check=False,
+        ).returncode  # fmt: skip
 
 
 def plain_profile(model_id: str, paths: dict[str, Path], engine: Path, *, cores: int, models: Path) -> dict[str, str]:
@@ -356,7 +376,13 @@ def _launcher(layout: Layout, action: str) -> int:
         ).returncode  # fmt: skip
 
 
-def switch(model_id: str, layout: Layout | None = None, *, launcher: Callable[[Layout, str], int] = _launcher) -> bool:
+def switch(
+    model_id: str,
+    layout: Layout | None = None,
+    *,
+    launcher: Callable[[Layout, str], int] = _launcher,
+    installer: Callable[[Layout], int] = install_engine,
+) -> bool:
     """Pone `model_id` en uso reiniciando los motores y el host. Devuelve si quedó andando.
 
     Si el modelo nuevo no levanta, restaura la configuración anterior y vuelve a levantar lo que
@@ -371,6 +397,10 @@ def switch(model_id: str, layout: Layout | None = None, *, launcher: Callable[[L
         _write_status(layout, state="error", to=model_id, **{"from": before}, error=str(exc))
         return False
     _write_status(layout, state="cambiando", to=model_id, **{"from": before})
+    if installer(layout) != 0:
+        reason = "No se pudo bajar el motor que corre los modelos. Revisá la conexión y volvé a intentarlo."
+        _write_status(layout, state="error", to=model_id, **{"from": before}, error=reason)
+        return False
     # Se apaga con la configuración de antes: con la nueva el lanzador no sabría qué estaba corriendo.
     launcher(layout, "down")
     apply(change, layout)

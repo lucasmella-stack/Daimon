@@ -1,3 +1,7 @@
+import sys
+import time
+import types
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -138,3 +142,41 @@ def test_ensure_model_without_model_path_keeps_named_voice_lookup(tmp_path: Path
 
     with pytest.raises(FileNotFoundError, match="no existe"):
         engine._ensure_model(voice)
+
+
+def _con_descarga(monkeypatch, tmp_path: Path, bajar) -> tuple[ve.PiperEngine, ve.VoicePack]:
+    """Un Piper con la carpeta de voces vacía y `download_voice` cambiado por `bajar`."""
+    falso = types.ModuleType("piper.download_voices")
+    falso.download_voice = bajar
+    monkeypatch.setitem(sys.modules, "piper", types.ModuleType("piper"))
+    monkeypatch.setitem(sys.modules, "piper.download_voices", falso)
+    monkeypatch.setenv("DAIMON_PIPER_MODELS_DIR", str(tmp_path / "voces"))
+    manifest = {"id": "daniela", "label": "Daniela", "engine": "piper", "voice": "es_AR-daniela-high"}
+    return ve.PiperEngine(), ve.VoicePack.from_manifest(tmp_path / "daniela", manifest)
+
+
+def test_una_descarga_cortada_no_queda_como_voz_lista(monkeypatch, tmp_path: Path) -> None:
+    def cortada(name: str, folder: Path) -> None:
+        (folder / f"{name}.onnx").write_bytes(b"la mitad")
+        raise OSError("se cortó internet")
+
+    engine, voice = _con_descarga(monkeypatch, tmp_path, cortada)
+    with pytest.raises(OSError, match="se cortó"):
+        engine._ensure_model(voice)
+    assert list((tmp_path / "voces").iterdir()) == []
+
+
+def test_varios_pedidos_a_la_vez_bajan_la_voz_una_sola_vez(monkeypatch, tmp_path: Path) -> None:
+    bajadas = []
+
+    def lenta(name: str, folder: Path) -> None:
+        bajadas.append(name)
+        time.sleep(0.1)
+        for suffix in (".onnx", ".onnx.json"):
+            (folder / f"{name}{suffix}").write_bytes(b"entera")
+
+    engine, voice = _con_descarga(monkeypatch, tmp_path, lenta)
+    with ThreadPoolExecutor(4) as pool:
+        paths = list(pool.map(lambda _: engine._ensure_model(voice), range(4)))
+    assert bajadas == ["es_AR-daniela-high"]
+    assert {path.read_bytes() for path in paths} == {b"entera"}

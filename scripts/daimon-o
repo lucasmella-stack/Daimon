@@ -112,6 +112,42 @@ offer_cpu() {  # por-defecto(s|n) [qué-conviene-más]
   esac
 }
 
+instalar_motor() {
+  echo "==> El motor (llama.cpp $LLAMA_TAG, $LLAMA_VARIANT, en $MOTOR_DIR)"
+  if [[ -x "$LLAMA_BIN" ]]; then
+    echo "  ya está: no se baja de nuevo"
+  else
+    local llama_sha="" cudart_sha=""
+    if [[ "$LLAMA_TAG" == "$PINNED_TAG" && "$LLAMA_VARIANT" == "cuda" ]]; then
+      llama_sha="$PINNED_LLAMA_SHA256"
+      cudart_sha="$PINNED_CUDART_SHA256"
+    elif [[ "$LLAMA_TAG" == "$PINNED_TAG" && "$LLAMA_VARIANT" == "cpu" ]]; then
+      llama_sha="$PINNED_CPU_SHA256"
+    else
+      echo "  aviso: para llama.cpp $LLAMA_TAG ($LLAMA_VARIANT) no hay huella guardada: se confía en la descarga."
+    fi
+    DAIMON_LLAMA_VARIANT="$LLAMA_VARIANT" INSTALL_LIB_DIR="$MOTOR_DIR" INSTALL_BIN_DIR="$MOTOR_DIR/bin" \
+      DAIMON_LLAMA_SHA256="$llama_sha" DAIMON_CUDART_SHA256="$cudart_sha" \
+      bash "$REPO/scripts/install-llama.sh" "$LLAMA_TAG"
+    [[ -x "$LLAMA_BIN" ]] || { echo "ERROR: el motor no quedó instalado."; exit 1; }
+  fi
+  # install-llama.sh cae al motor de procesador si no encuentra el de placa: con la configuración
+  # de placa que se escribe abajo, Daimon-O no arrancaría y nadie sabría por qué.
+  if [[ "$LLAMA_VARIANT" == "cuda" && ! -f "$MOTOR_DIR/libggml-cuda.so" ]]; then
+    echo "ERROR: llama.cpp $LLAMA_TAG no trae el motor para placa NVIDIA: quedó instalado el de procesador."
+    echo "  Probá otra versión con DAIMON_O_LLAMA_TAG, o borrá $MOTOR_DIR y volvé a instalar."
+    exit 1
+  fi
+}
+
+# Sólo llama-server, para el equipo que hay: con placa NVIDIA y controlador al día, el de placa; si no, el
+# de procesador. Lo pide la app al poner en uso el primer modelo, donde no hay a quién preguntarle.
+motor() {
+  need python3 curl tar
+  if [[ "$LLAMA_VARIANT" == "cuda" && -n "$(gpu_problem)" ]]; then LLAMA_VARIANT=cpu; fi
+  instalar_motor
+}
+
 instalar() {
   [[ "$(uname -s)-$(uname -m)" == "Linux-x86_64" ]] || { echo "ERROR: por ahora sólo Linux x86_64."; exit 1; }
   need python3 curl tar
@@ -143,31 +179,7 @@ instalar() {
   fi
   echo "==> Los modelos (en $DAIMON_MODELS_ROOT)"
   armar bajar
-  echo "==> El motor (llama.cpp $LLAMA_TAG, $LLAMA_VARIANT, en $MOTOR_DIR)"
-  if [[ -x "$LLAMA_BIN" ]]; then
-    echo "  ya está: no se baja de nuevo"
-  else
-    local llama_sha="" cudart_sha=""
-    if [[ "$LLAMA_TAG" == "$PINNED_TAG" && "$LLAMA_VARIANT" == "cuda" ]]; then
-      llama_sha="$PINNED_LLAMA_SHA256"
-      cudart_sha="$PINNED_CUDART_SHA256"
-    elif [[ "$LLAMA_TAG" == "$PINNED_TAG" && "$LLAMA_VARIANT" == "cpu" ]]; then
-      llama_sha="$PINNED_CPU_SHA256"
-    else
-      echo "  aviso: para llama.cpp $LLAMA_TAG ($LLAMA_VARIANT) no hay huella guardada: se confía en la descarga."
-    fi
-    DAIMON_LLAMA_VARIANT="$LLAMA_VARIANT" INSTALL_LIB_DIR="$MOTOR_DIR" INSTALL_BIN_DIR="$MOTOR_DIR/bin" \
-      DAIMON_LLAMA_SHA256="$llama_sha" DAIMON_CUDART_SHA256="$cudart_sha" \
-      bash "$REPO/scripts/install-llama.sh" "$LLAMA_TAG"
-    [[ -x "$LLAMA_BIN" ]] || { echo "ERROR: el motor no quedó instalado."; exit 1; }
-  fi
-  # install-llama.sh cae al motor de procesador si no encuentra el de placa: con la configuración
-  # de placa que se escribe abajo, Daimon-O no arrancaría y nadie sabría por qué.
-  if [[ "$LLAMA_VARIANT" == "cuda" && ! -f "$MOTOR_DIR/libggml-cuda.so" ]]; then
-    echo "ERROR: llama.cpp $LLAMA_TAG no trae el motor para placa NVIDIA: quedó instalado el de procesador."
-    echo "  Probá otra versión con DAIMON_O_LLAMA_TAG, o borrá $MOTOR_DIR y volvé a instalar."
-    exit 1
-  fi
+  instalar_motor
   # El traje mide este equipo y escribe las variables con su marca. Va antes que `configurar`, que no
   # pisa lo que ya está: si fuera después, el archivo sería de `configurar` y el traje lo dejaría.
   echo "==> El traje (calibra lo que corre en este equipo)"
@@ -413,6 +425,7 @@ case "${1:-}" in
       esac
     done
     instalar ;;
+  motor)    no_sudo motor; motor ;;
   arrancar) no_sudo arrancar; arrancar ;;
   estado)   estado ;;
   parar)    parar ;;

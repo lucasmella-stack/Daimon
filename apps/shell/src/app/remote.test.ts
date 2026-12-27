@@ -62,6 +62,34 @@ describe('remote (Daimon API key)', () => {
     );
   });
 
+  it('la ventana recién abierta espera a que el host arranque, y un no del host no se reintenta', async () => {
+    vi.useFakeTimers();
+    try {
+      stubStorage();
+      vi.stubGlobal('__TAURI_INTERNALS__', {});
+      vi.stubGlobal('__DAIMON_PORTS__', { python: 8282 });
+      const fetchMock = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('sin host'))
+        .mockRejectedValueOnce(new Error('sin host'))
+        .mockResolvedValue({ ok: true, json: async () => ({ api_key: 'local-secret' }) });
+      vi.stubGlobal('fetch', fetchMock);
+      const done = bootstrapLocalDaimonApiKey();
+      await vi.advanceTimersByTimeAsync(1_000);
+      await expect(done).resolves.toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(fetchMock.mock.calls[0]?.[0]).toBe('http://127.0.0.1:8282/v1/local/bootstrap');
+
+      stubStorage();
+      const refused = vi.fn(async () => ({ ok: false }));
+      vi.stubGlobal('fetch', refused);
+      await expect(bootstrapLocalDaimonApiKey()).resolves.toBe(false);
+      expect(refused).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not call bootstrap when a key already exists', async () => {
     stubStorage();
     setDaimonApiKey('already-there');

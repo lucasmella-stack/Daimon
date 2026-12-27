@@ -1,4 +1,5 @@
 import { loadFromStorage, saveToStorage } from './storage';
+import { isTauriRuntime } from './tauriRuntime';
 
 const API_KEY_STORAGE_KEY = 'daimon_api_key';
 const BACKEND_HOST_STORAGE_KEY = 'daimon_backend_host';
@@ -32,17 +33,32 @@ export async function bootstrapLocalDaimonApiKey(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   const localHosts = new Set(['localhost', '127.0.0.1', '::1', 'daimon.localhost', 'daimon.local']);
   if (!localHosts.has(window.location.hostname)) return false;
-  const pythonUrl = (import.meta.env.VITE_DAIMON_PYTHON_URL ?? 'http://127.0.0.1:8082')
+  const ownPort = window.__DAIMON_PORTS__?.python;
+  const pythonUrl = (ownPort ? `http://127.0.0.1:${ownPort}` : import.meta.env.VITE_DAIMON_PYTHON_URL ?? 'http://127.0.0.1:8082')
     .replace(/\/+$/, '');
+  // Recién instalado, la ventana abre antes que el host: sin esperarlo quedaba sin clave hasta reabrirla.
+  const deadline = Date.now() + (isTauriRuntime() ? HOST_START_WAIT_MS : 0);
+  for (;;) {
+    const answer = await requestLocalKey(pythonUrl);
+    if (answer !== 'unreachable' || Date.now() >= deadline) return answer === 'ok';
+    await new Promise((resolve) => setTimeout(resolve, HOST_RETRY_MS));
+  }
+}
+
+/** Lo que se espera a que el host termine de arrancar, sólo en la app de escritorio. */
+const HOST_START_WAIT_MS = 30_000;
+const HOST_RETRY_MS = 300;
+
+async function requestLocalKey(pythonUrl: string): Promise<'ok' | 'refused' | 'unreachable'> {
   try {
     const response = await fetch(`${pythonUrl}/v1/local/bootstrap`, { cache: 'no-store' });
-    if (!response.ok) return false;
+    if (!response.ok) return 'refused';
     const payload = (await response.json()) as { api_key?: unknown };
-    if (typeof payload.api_key !== 'string' || !payload.api_key.trim()) return false;
+    if (typeof payload.api_key !== 'string' || !payload.api_key.trim()) return 'refused';
     setDaimonApiKey(payload.api_key);
-    return true;
+    return 'ok';
   } catch {
-    return false;
+    return 'unreachable';
   }
 }
 

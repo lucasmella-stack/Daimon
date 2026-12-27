@@ -39,11 +39,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ..config import default_config_path
 from ..paths import DAIMON_ROOT
 
 logger = logging.getLogger(__name__)
 
 SANDBOX_ENV = "DAIMON_AGENT_SANDBOX"
+
+#: Lo que guarda la ventana (la sesión abierta): corrida desde el clon e instalada con el .deb.
+WINDOW_PROFILES = ("com.daimon.desktop", "soy.daimon.app")
 _warned = False
 
 
@@ -123,9 +127,11 @@ def secret_paths() -> list[Path]:
     return [
         *_kernel_db_paths(),
         *_data_dir_paths(),
-        config / "daimon",  # conexiones de proveedor, host.json, sesión
+        default_config_path().parent,  # conexiones de proveedor, host.json, la llave de las aprobaciones
+        config / "daimon",
         home / ".config" / "daimon",
         home / ".local" / "share" / "daimon",  # cuentas locales
+        *(home / ".local" / "share" / window for window in WINDOW_PROFILES),
         home / ".config" / "gh",  # la sesión de GitHub
         home / ".ssh",
         home / ".gnupg",
@@ -162,7 +168,7 @@ def sandbox_prefix(
             consola de Claude Code no ve la carpeta del propio programa, donde está su sesión).
 
     Raises:
-        SandboxUnavailable: `DAIMON_AGENT_SANDBOX=required` y no hay bubblewrap.
+        SandboxUnavailable: `DAIMON_AGENT_SANDBOX=required` y no hay bubblewrap, o está y el sistema no lo deja encerrar.
     """
     global _warned
     mode = os.environ.get(SANDBOX_ENV, "auto").strip().lower()
@@ -176,6 +182,12 @@ def sandbox_prefix(
             logger.warning("comandos del agente SIN encierro: instalá bubblewrap (bwrap) para cerrarles la red")
             _warned = True
         return []
+
+    if not _can_enclose(bwrap):
+        raise SandboxUnavailable(
+            "este sistema no deja encerrar los comandos del agente, y sin encierro no corren. En Ubuntu 24.04 se habilita con: "
+            "sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/ && sudo systemctl reload apparmor"
+        )
 
     home = Path.home()
     workdir = str(root.resolve())
@@ -235,6 +247,24 @@ def _empty_file() -> Path:
         empty.unlink(missing_ok=True)
         empty.touch(mode=0o444)
     return empty
+
+
+_enclosing: set[str] = set()
+
+
+def _can_enclose(bwrap: str) -> bool:
+    """Ubuntu 24.04 trae bubblewrap y le prohíbe crear el encierro: cada comando moría con un error de namespaces.
+    Sólo se recuerda el sí, así al habilitarlo no hace falta reiniciar."""
+    if bwrap not in _enclosing:
+        try:
+            probe = [bwrap, "--unshare-pid", "--unshare-net", "--ro-bind", "/", "/", "--", "true"]
+            done = subprocess.run(probe, capture_output=True, timeout=5, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if done.returncode != 0:
+            return False
+        _enclosing.add(bwrap)
+    return True
 
 
 _overlay_support: dict[str, bool] = {}

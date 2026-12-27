@@ -51,14 +51,47 @@ pub(crate) struct AppState {
 }
 
 /// Location of the host config file (`host.json`), per OS.
+///
+/// `DAIMON_CONFIG_DIR` wins, as in the Python host: the installed app keeps its own.
 pub(crate) fn get_config_path() -> PathBuf {
-    if let Ok(app_data) = std::env::var("APPDATA") {
-        PathBuf::from(app_data).join("daimon").join("host.json")
+    config_path_from(|name| std::env::var_os(name).filter(|value| !value.is_empty()))
+}
+
+fn config_path_from(env: impl Fn(&str) -> Option<std::ffi::OsString>) -> PathBuf {
+    let folder = if let Some(own) = env("DAIMON_CONFIG_DIR") {
+        PathBuf::from(own)
+    } else if let Some(app_data) = env("APPDATA") {
+        PathBuf::from(app_data).join("daimon")
     } else {
-        let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-        PathBuf::from(home)
+        PathBuf::from(env("HOME").unwrap_or_else(|| ".".into()))
             .join(".config")
             .join("daimon")
-            .join("host.json")
+    };
+    folder.join("host.json")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::config_path_from;
+    use std::path::Path;
+
+    #[test]
+    fn the_installed_app_keeps_its_own_config() {
+        let path = |vars: &[(&str, &str)]| {
+            config_path_from(|name| {
+                vars.iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| (*value).into())
+            })
+        };
+        let home = ("HOME", "/home/ana");
+        assert_eq!(
+            path(&[home]),
+            Path::new("/home/ana/.config/daimon/host.json")
+        );
+        assert_eq!(
+            path(&[home, ("DAIMON_CONFIG_DIR", "/home/ana/app/config")]),
+            Path::new("/home/ana/app/config/host.json")
+        );
     }
 }

@@ -580,3 +580,16 @@ def test_instalar_no_calibra_con_el_vigia_del_traje_vivo(instalador, tmp_path):
     assert code == 0, out
     assert "el vigía del traje está vigilando" in out, out
     assert not any(line.startswith("calibrar") for line in llamadas()), llamadas()
+
+
+@pytest.mark.parametrize("placa", [False, True])
+def test_motor_baja_solo_el_que_le_toca_al_equipo_sin_preguntar(instalador, placa):
+    """Lo pide la app al poner en uso el primer modelo: sin terminal y sin bajar ningún modelo."""
+    run, llamadas, con_placa = instalador
+    if placa:
+        con_placa()
+
+    code, out = run("motor")
+
+    assert code == 0, out
+    assert [line.split()[:2] for line in llamadas()] == [["motor", "cuda" if placa else "cpu"]]
