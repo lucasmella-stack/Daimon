@@ -338,6 +338,8 @@ def test_enabled_worker_starts_and_stops_with_host(monkeypatch, tmp_path):
 
 
 def test_claude_subscription_adapter_uses_safe_noninteractive_mode(monkeypatch):
+    monkeypatch.setattr("daimon_host.agents.sandbox._can_enclose", lambda _bwrap: True)
+
     async def run() -> None:
         captured: dict[str, Any] = {}
 
