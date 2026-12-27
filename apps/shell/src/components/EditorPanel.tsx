@@ -101,9 +101,9 @@ interface EditorPanelProps {
   onAgentCommand?: (command: AgentInputCommand) => Promise<string>;
   /** The active session's run, drawn in the centre pane above the prompt. */
   activeRun?: AgentRunSummary | null;
-  /** Los pedidos anteriores de la misma sesión, arriba del activo (#19). */
+  /** Los pedidos anteriores de la misma sesión, arriba del activo. */
   earlierRuns?: readonly AgentRunSummary[];
-  /** La carpeta del borrador de «Nuevo», mientras no hay sesión (#4). */
+  /** La carpeta del borrador de «Nuevo», mientras no hay sesión. */
   draftWorkspace?: string | null;
   pendingApprovals?: PendingApproval[];
   runNotice?: string | null;
@@ -164,7 +164,7 @@ interface EditorPanelProps {
   initialPanes?: PaneId[];
   /** Avisa si la columna de paneles está abierta: la columna de la sesión pide más ancho. */
   onPanelOpenChange?: (open: boolean) => void;
-  /** La ⌄ del nombre: cambiar la sesión de esta columna por otra (Lucas, 7/11, como Claude). */
+  /** La ⌄ del nombre: cambiar la sesión de esta columna por otra. */
   switcher?: SessionSwitcher;
 }
 
@@ -177,7 +177,7 @@ const DEFAULT_PANES: PaneId[] = ["summary"];
 /** El chat nunca menos de esto; la columna de pestañas tampoco de MIN_PANEL_PX. */
 const MIN_CHAT_PX = 340;
 const MIN_PANEL_PX = 300;
-/** El ancho del Resumen, fijo como en Claude. */
+/** El ancho del Resumen, fijo. */
 const SUMMARY_PX = 300;
 
 export function EditorPanel({
@@ -239,11 +239,11 @@ export function EditorPanel({
     onDictate?.(dictation.onText, dictation.live);
   };
   // Pila de ventanas abiertas en la columna derecha, de arriba hacia abajo.
-  // Arranca con el Resumen, como el panel de Claude Code en Claude Desktop.
+  // Arranca con el Resumen.
   const [openPanes, setOpenPanes] = useState<PaneId[]>(initialPanes);
   // El panel al frente (se ve uno por vez, con pestañas). Si se cerró, el último abierto.
   const [focusedPane, setFocusedPane] = useState<PaneId | null>(null);
-  // El Resumen no es una pestaña (repetía su ícono y su nombre): como en Claude, va en
+  // El Resumen no es una pestaña (repetía su ícono y su nombre): va en
   // su columna sin encabezado debajo de la barra de la sesión, o en un desplegable si no entra.
   const summaryOpen = openPanes.includes("summary");
   const tabPanes: PaneId[] = openPanes.filter((pane) => pane !== "summary");
@@ -299,7 +299,7 @@ export function EditorPanel({
   const [teamSelected, selectTeam] = useTeamSelection();
   // Claude Code como opción del selector, si está instalado en esta máquina. Se relee al abrir
   // el desplegable: se puede instalar con la app abierta.
-  // Las tareas de la corrida en una columna al costado, como en Work (#718).
+  // Las tareas de la corrida en una columna al costado, como en Work.
   const [tasksPaneOpen, setTasksPaneOpen] = useState(false);
   const [programSelected, selectProgram] = useProgramSelection();
   const [programs, setPrograms] = useState<ProgramOption[]>([]);
@@ -324,7 +324,7 @@ export function EditorPanel({
   // Cada pedido arranca una sesión en esta carpeta, así que es la de la sesión
   // abierta: al abrirla o pasar a otra, el editor se mueve a su carpeta.
   // Del host puede llegar sin carpeta: entonces se queda la que estaba.
-  // Sin sesión, el borrador de «Nuevo» (#4) trae la carpeta en la que va a nacer.
+  // Sin sesión, el borrador de «Nuevo» trae la carpeta en la que va a nacer.
   const sessionWorkspace = typeof activeSession?.workspace === "string"
     ? activeSession.workspace
     : activeSession == null && draftWorkspace ? draftWorkspace : null;
@@ -449,7 +449,7 @@ export function EditorPanel({
 
   // Hero width as % of the row; the divider between panes is the drag handle.
   const containerRef = useRef<HTMLDivElement | null>(null);
-  // Como Claude Code: el panel va al costado del chat salvo en un ancho de teléfono (antes, sólo
+  // El panel va al costado del chat salvo en un ancho de teléfono (antes, sólo
   // desde 1280 px, y en una ventana partida en dos quedaba abajo del chat).
   // Al costado salvo en un ancho de teléfono, y también según el ancho de ESTA columna: con varias
   // sesiones lado a lado, un chat de 340 px más un panel de 300 no entran en menos (7/11).
@@ -610,7 +610,7 @@ export function EditorPanel({
   const attachFiles = async (files: FileList | File[]) => {
     const available = Math.max(0, MAX_ATTACHMENTS - attachments.length - photos.photos.length - (pickedElements.length > 0 ? 1 : 0));
     for (const file of Array.from(files).slice(0, available)) {
-      // Las imágenes esperan como miniatura (se marcan y se suben al mandar), como en Claude.
+      // Las imágenes esperan como miniatura (se marcan y se suben al mandar).
       if (await photos.add(file)) continue;
       try {
         const uploaded = await uploadAttachment(file);
@@ -697,7 +697,7 @@ export function EditorPanel({
   };
   const showSplitLayout = isSideBySide && panelOpen && !board;
   // Fijo al costado del chat si entran el chat, el Resumen y (si está) la columna de pestañas; si no,
-  // se despliega desde su botón, como Claude con la ventana angosta.
+  // se despliega desde su botón.
   const summaryDocked =
     !board && isSideBySide && (columnWidth === null || columnWidth >= MIN_CHAT_PX + SUMMARY_PX + (panelOpen ? MIN_PANEL_PX : 0));
   // Tareas pide el mismo lugar que el Resumen fijo. Si no entran los dos, toma el suyo y al cerrarla
@@ -724,9 +724,9 @@ export function EditorPanel({
   // Donde va el ⋮ de la sesión con un panel abierto: al lado de la × de los paneles.
   const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null);
   // Donde el panel al frente pone sus controles (las pestañas de la terminal, su + y Limpiar), en
-  // la misma fila que su nombre, como Claude (antes eran dos filas que repetían).
+  // la misma fila que su nombre (antes eran dos filas que repetían).
   const [paneHeaderSlot, setPaneHeaderSlot] = useState<HTMLElement | null>(null);
-  // En Código la barra lateral plegada se esconde entera (como Claude Code) y sus dos
+  // En Código la barra lateral plegada se esconde entera y sus dos
   // acciones pasan acá arriba.
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed();
   // En la app de escritorio el botón del costado ya está en la barra de la ventana: no se repite.
@@ -772,7 +772,7 @@ export function EditorPanel({
     onOpenConnections: () => onManageModels?.(),
     artifacts,
     diff: diffTotals(runDiff.files),
-    diffState: { loading: runDiff.loading, error: runDiff.error, archived: runDiff.archived },
+    diffState: { error: runDiff.error, archived: runDiff.archived },
     runFinished: Boolean(activeRun) && !runLive,
     onOpenDiff: () => {
       setSummaryPopover(false);
@@ -852,8 +852,8 @@ export function EditorPanel({
 
         <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* La conversación arriba, con scroll propio, y el input anclado abajo
-            como en el panel de código de Claude: antes toda la columna estaba
+        {/* La conversación arriba, con scroll propio, y el input anclado abajo:
+            antes toda la columna estaba
             centrada y la tarjeta de la ejecución peleaba lugar con el input.
             Pegada abajo con `mt-auto` en el primero y no con `justify-end`: con `justify-end` lo que
             sobraba por arriba quedaba fuera del scroll y no se podía subir. */}
@@ -1029,7 +1029,7 @@ export function EditorPanel({
       )}
 
       {/* Panel derecho: lo que se abre desde la barra del chat se apila como
-          ventanas, al estilo Claude, con el ancho arrastrable desde su borde
+          ventanas, con el ancho arrastrable desde su borde
           izquierdo y el alto de cada ventana desde la línea entre ellas. */}
       {panelOpen && (
         <div
@@ -1042,7 +1042,7 @@ export function EditorPanel({
                 }`
           }
         >
-          {/* Las pestañas de los paneles abiertos, como Claude (17/12): cada una con su × y la del
+          {/* Las pestañas de los paneles abiertos (17/12): cada una con su × y la del
               frente marcada; después los controles del panel del frente y el ⋮ de la sesión. */}
           <div hidden={Boolean(board)} className="flex h-10 shrink-0 items-center gap-2 border-b border-divider pl-2 pr-2">
             <PaneTabs

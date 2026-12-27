@@ -36,7 +36,7 @@ export function ProactiveSection({
     <>
       <Row
         title="Pensamientos proactivos"
-        help="Daimon hablará de forma espontánea tras inactividad."
+        help="Te habla solo cuando pasa un rato sin que toques nada."
       >
         <Switch
           checked={settings.proactiveEnabled}

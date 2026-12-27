@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { IconFolderPlus } from "@tabler/icons-react";
+import { Button } from "../ui/panel";
 
 import { errorText, messageOf } from "../../app/errorText";
 import {
@@ -66,7 +66,7 @@ export function ProjectsPanel({
 } = {}) {
   const [projects, setProjects] = useState<RagProject[]>([]);
   // Hasta la primera lista no se sabe si hay proyectos: sin esto se veía un
-  // instante «Creá el primer proyecto» al abrir un chat desde Recientes.
+  // instante el formulario del primer proyecto al abrir un chat desde Recientes.
   const [projectsLoaded, setProjectsLoaded] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   // El chat abierto en el proyecto; null es uno nuevo, que nace al preguntar.
@@ -117,15 +117,15 @@ export function ProjectsPanel({
     try {
       const result = await listProjects();
       setProjects(result.projects);
+      setProjectsLoaded(true);
       setActiveId((current) =>
         current && result.projects.some((project) => project.id === current)
           ? current
           : result.projects[0]?.id ?? null,
       );
     } catch (cause) {
+      // Sin la lista no se sabe si hay proyectos: queda el aviso, sin ofrecer «el primero».
       setError(messageOf(cause, "No se pudieron cargar los proyectos"));
-    } finally {
-      setProjectsLoaded(true);
     }
   }, []);
 
@@ -197,7 +197,7 @@ export function ProjectsPanel({
     // Al cambiar de proyecto hay que liberar todo `busy` ligado al proyecto
     // anterior (ask/upload/index): sus flujos quedan obsoletos por la nueva
     // generación y no limpian en su `finally` porque `stale()` es true. Sin
-    // esto el panel queda deshabilitado para siempre (issue #198).
+    // esto el panel queda deshabilitado para siempre.
     setBusy((current) =>
       current === "ask" || current === "upload" || current === "index" ? null : current,
     );
@@ -265,7 +265,9 @@ export function ProjectsPanel({
    * MonkeyGrab; vuelve sola al cerrar el documento, o antes con el botón del encabezado.
    */
   const [asideOverSplit, setAsideOverSplit] = useState(false);
-  const asideHidden = asideCollapsed || (viewer?.mode === "split" && !asideOverSplit);
+  // Sin proyectos no hay lista que mostrar: el único formulario es el del centro.
+  const empty = projectsLoaded && projects.length === 0;
+  const asideHidden = empty || asideCollapsed || (viewer?.mode === "split" && !asideOverSplit);
   const saveCollapsed = (collapsed: boolean) => {
     setAsideCollapsed(collapsed);
     localStorage.setItem(ASIDE_COLLAPSED_KEY, collapsed ? '1' : '0');
@@ -533,7 +535,7 @@ export function ProjectsPanel({
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         <ProjectsHeader
           asideOpen={!asideHidden}
-          onToggleAside={toggleAside}
+          onToggleAside={empty ? undefined : toggleAside}
           title={activeProject?.name ?? "Proyectos"}
           detail={activeProject ? projectSummary(activeProject, ragStatus) : undefined}
           onNewChat={activeId && mode === "rag" ? () => openChat(activeId, null) : undefined}
@@ -541,38 +543,33 @@ export function ProjectsPanel({
           mode={activeId ? mode : undefined}
           onModeChange={setMode}
         />
-        {!activeProject && !projectsLoaded ? null : !activeProject ? (
+        {!activeProject && !projectsLoaded && !error ? null : !activeProject ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-10 pt-4 sm:px-6">
             {error && (
               <div role="alert" className="mx-auto mb-4 max-w-4xl rounded-xl border border-rose-400/30 bg-rose-400/8 p-3 text-sm text-rose-300">
                 {error}
               </div>
             )}
-            <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center px-4 text-center">
-              <div className="mb-5 rounded-2xl border border-edge bg-surface-raised/60 p-4 text-(--color-brand)">
-                <IconFolderPlus size={30} stroke={1.5} />
-              </div>
-              <h2 className="font-display text-2xl font-semibold text-ink">Trabajá con tu propio conocimiento</h2>
-              <p className="mt-2 max-w-lg text-sm leading-6 text-ink-muted">
-                Cada proyecto reúne documentos, genera un índice local y devuelve respuestas con la fuente exacta.
-              </p>
-              <form onSubmit={handleCreate} className="mt-6 flex w-full max-w-md gap-2 rounded-2xl border border-edge bg-surface-raised/55 p-2">
-                <input
-                  value={newName}
-                  onChange={(event) => setNewName(event.target.value)}
-                  placeholder="Nombre del proyecto"
-                  aria-label="Nombre del proyecto"
-                  className="min-w-0 flex-1 bg-transparent px-2 text-sm text-ink outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={busy === "create" || !newName.trim()}
-                  className="rounded-xl bg-(--color-brand) px-4 py-2 text-xs font-semibold text-black disabled:opacity-40"
-                >
-                  {busy === "create" ? "Creando…" : "Crear proyecto"}
-                </button>
-              </form>
-              <p className="mt-3 text-xs text-ink-faint">Local y privado · PDF/TXT/Markdown · citas verificables</p>
+            <div className="mx-auto flex h-full max-w-md flex-col justify-center gap-3">
+              {empty ? (
+                <>
+                  <p className="text-sm text-ink-muted">Subí documentos y preguntá: Daimon contesta y muestra de dónde lo sacó.</p>
+                  <form onSubmit={handleCreate} className="flex items-center gap-2">
+                    <input
+                      value={newName}
+                      onChange={(event) => setNewName(event.target.value)}
+                      placeholder="Nombre del proyecto"
+                      aria-label="Nombre del proyecto"
+                      className="min-w-0 flex-1 rounded-lg bg-field px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                    />
+                    <Button type="submit" variant="primary" disabled={busy === "create" || !newName.trim()}>
+                      {busy === "create" ? "Creando…" : "Crear proyecto"}
+                    </Button>
+                  </form>
+                </>
+              ) : projectsLoaded ? (
+                <p className="text-center text-sm text-ink-faint">Elegí un proyecto.</p>
+              ) : null}
             </div>
           </div>
         ) : (

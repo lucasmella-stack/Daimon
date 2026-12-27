@@ -18,7 +18,7 @@ describe("VoicePreviewSection", () => {
   it("interrumpir por voz es un interruptor propio, que avisa el cambio", () => {
     const onChange = vi.fn();
     render(<BargeInRow checked={false} onChange={onChange} />);
-    const box = screen.getByRole("switch", { name: /interrumpir a daimon por voz/i });
+    const box = screen.getByRole("switch", { name: /interrumpirlo hablando/i });
     expect(box.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(box);
     expect(onChange).toHaveBeenCalledWith(true);
@@ -26,7 +26,7 @@ describe("VoicePreviewSection", () => {
 
   it("el interruptor muestra lo que está guardado", () => {
     render(<BargeInRow checked onChange={() => {}} />);
-    expect(screen.getByRole("switch", { name: /interrumpir a daimon por voz/i }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("switch", { name: /interrumpirlo hablando/i }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("explica que el audio sale por la salida de sonido del sistema", () => {

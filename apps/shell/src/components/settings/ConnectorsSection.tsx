@@ -109,6 +109,7 @@ export function ConnectorsSection({ focus }: { focus: ConnectorId | null }) {
             ),
             status: connected ? 'conectado' : 'sin conectar',
             dot: connected ? 'en uso' : 'falta',
+            quiet: !connected,
             // Para qué sirve y, si se está por pegar un token, cómo crearlo: detrás del «?».
             hint: `${c.what}.${c.group === 'docs' ? ` ${OPEN_SERVICE_NOTE}` : ''}${c.id === open && hasToken(c) && (!withMcp || viaToken) ? ` ${c.token.advice}` : ''}`,
           };

@@ -34,7 +34,7 @@ describe('TeamLimitsSection: los límites de una corrida del Equipo', () => {
     expect(loadAgentTeamPrefs().maxTokens).toBe(256);
 
     // Subir el timeout muchas veces no pasa el máximo (7200 s = 120 min).
-    const increaseTimeout = screen.getByRole('button', { name: 'Aumentar timeout' });
+    const increaseTimeout = screen.getByRole('button', { name: 'Aumentar tiempo máximo' });
     for (let i = 0; i < 200; i++) fireEvent.click(increaseTimeout);
     expect(loadAgentTeamPrefs().timeoutSeconds).toBe(7200);
   });
@@ -69,11 +69,11 @@ describe('TeamLimitsSection: los límites de una corrida del Equipo', () => {
   it('el timeout no baja de un minuto y lo que muestra es lo que guarda', () => {
     saveAgentTeamPrefs({ ...DEFAULT_AGENT_TEAM_PREFS, timeoutSeconds: 120 });
     render(<TeamLimitsSection />);
-    const decrease = screen.getByRole('button', { name: 'Reducir timeout' });
+    const decrease = screen.getByRole('button', { name: 'Reducir tiempo máximo' });
     for (let i = 0; i < 5; i++) fireEvent.click(decrease);
     expect(loadAgentTeamPrefs().timeoutSeconds).toBe(60);
     expect(screen.getByDisplayValue('1 min')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Aumentar timeout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aumentar tiempo máximo' }));
     expect(loadAgentTeamPrefs().timeoutSeconds).toBe(120);
   });
 });

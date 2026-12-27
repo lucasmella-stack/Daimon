@@ -131,17 +131,18 @@ export function Row({
   title: ReactNode;
   /** Qué es la fila: va en un cartelito junto al título, en vez de escrito debajo. */
   help?: string;
-  /** Cómo se nombra la fila en la ayuda cuando el título no es un texto. */
+  /** Cómo se nombra la fila en la ayuda, si el título no es un texto o se repite en otras filas. */
   helpLabel?: string;
   description?: ReactNode;
   children?: ReactNode;
 }) {
+  const helpName = helpLabel ?? (typeof title === "string" ? title : undefined);
   return (
     <div className={`flex items-center justify-between gap-4 ${ROW_INSET} py-3`}>
       <div className="min-w-0">
         <p className="flex items-center gap-1.5 text-sm text-ink">
           {title}
-          {help && (typeof title === "string" || helpLabel) && <HelpHint label={typeof title === "string" ? title : helpLabel!}>{help}</HelpHint>}
+          {help && helpName && <HelpHint label={helpName}>{help}</HelpHint>}
         </p>
         {description && <p className="mt-0.5 text-xs text-ink-muted">{description}</p>}
       </div>

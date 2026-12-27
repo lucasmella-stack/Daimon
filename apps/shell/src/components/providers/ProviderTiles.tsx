@@ -118,7 +118,7 @@ export function ProviderTiles({
               className={`press flex min-w-0 flex-1 items-center gap-3 text-left ${shape} ${open || list ? "" : "deck-block"} ${FOCUS_RING}`}
             >
               <ProviderLogo provider={provider} />
-              <TileText name={provider.name} dot={STATE_DOT[state]}>
+              <TileText name={provider.name} dot={STATE_DOT[state]} quiet={state === "sin conectar"}>
                 {state}
                 {models > 0 && ` · ${models} modelos`}
               </TileText>
@@ -161,9 +161,9 @@ export function ProviderTiles({
 }
 
 /** El renglón de estado de una cajita de CLI y el color de su punto. */
-function cliTileState(status: CliAgentStatus | undefined, probing: boolean, probed: CliProbe | undefined): { label: string; dot: string } {
+function cliTileState(status: CliAgentStatus | undefined, probing: boolean, probed: CliProbe | undefined): { label: string; dot: string; quiet?: boolean } {
   if (!status) return { label: "sin datos", dot: "bg-slate-400" };
-  if (!status.installed) return { label: "no instalado", dot: "bg-slate-400" };
+  if (!status.installed) return { label: "no instalado", dot: "bg-slate-400", quiet: true };
   if (probing) return { label: "probando…", dot: probed ? PROBE_DOT[probed.state] : "bg-sky-500" };
   if (probed) return { label: probed.state, dot: PROBE_DOT[probed.state] };
   // El host ya le preguntó al programa si tiene la sesión iniciada (no gasta): se dice sin
@@ -211,11 +211,11 @@ export function SubscriptionTiles({ clis }: { clis: CliAgentStatus[] | null }) {
           const status = clis?.find((item) => item.id === cli.id);
           const probed = status?.installed ? probes[cli.id] : undefined;
           const install = status?.install;
-          const { label, dot } = cliTileState(status, probing === cli.id, probed);
+          const { label, dot, quiet } = cliTileState(status, probing === cli.id, probed);
           return (
             <li key={cli.id} data-cli={cli.id} className="deck-block flex items-center gap-3 p-3" title={probed && !probed.ok ? probed.detail : undefined}>
               <ProviderLogo provider={cli} />
-              <TileText name={cli.name} dot={dot}>
+              <TileText name={cli.name} dot={dot} quiet={quiet}>
                 {label}
               </TileText>
               {status && (
@@ -264,11 +264,12 @@ export function SubscriptionTiles({ clis }: { clis: CliAgentStatus[] | null }) {
   );
 }
 
-function TileText({ name, dot, children }: { name: string; dot: string; children: React.ReactNode }) {
+/** `quiet`: lo normal no se escribe (casi todas están sin conectar); queda para el lector de pantalla. */
+function TileText({ name, dot, quiet, children }: { name: string; dot: string; quiet?: boolean; children: React.ReactNode }) {
   return (
-    <span className="min-w-0">
+    <span className="flex min-h-9 min-w-0 flex-col justify-center">
       <span className="block truncate text-sm text-ink">{name}</span>
-      <span className="flex items-center gap-1.5 text-2xs text-ink-faint">
+      <span className={quiet ? "sr-only" : "flex items-center gap-1.5 text-2xs text-ink-faint"}>
         <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
         <span className="truncate">{children}</span>
       </span>

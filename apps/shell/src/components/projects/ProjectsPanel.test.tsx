@@ -45,11 +45,21 @@ describe('ProjectsPanel', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Host de proyectos no disponible');
   });
 
-  it('offers a Claude-like first-project action in the empty state', async () => {
+  it('sin proyectos hay un solo formulario y nada que plegar', async () => {
     vi.mocked(listProjects).mockResolvedValue({ projects: [] });
     render(<ProjectsPanel />);
-    expect(await screen.findByText('Trabajá con tu propio conocimiento')).toBeTruthy();
-    expect(screen.getByLabelText('Nombre del proyecto')).toBeTruthy();
+    expect(await screen.findByLabelText('Nombre del proyecto')).toBeTruthy();
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.queryByRole('button', { name: /minimizar|expandir/i })).toBeNull();
+  });
+
+  it('si la lista no se pudo leer, lo dice y no ofrece crear el primero', async () => {
+    vi.mocked(listProjects).mockRejectedValue(new Error('El host no contesta'));
+    render(<ProjectsPanel />);
+    expect((await screen.findByRole('alert')).textContent).toContain('El host no contesta');
+    expect(screen.queryByText(/Subí documentos y preguntá/)).toBeNull();
+    expect(screen.queryByText('Elegí un proyecto.')).toBeNull();
   });
 
   it('un nombre larguísimo no saca de pantalla la fila ni la confirmación de borrar', async () => {
@@ -420,7 +430,7 @@ vi.mocked(listProjects).mockResolvedValue({ projects: [{ id: 'p1', name, descrip
     // Estudio no tiene chats: «Nuevo chat» no aparece.
     expect(screen.queryByRole('button', { name: /Nuevo chat/ })).toBeNull();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'RAG' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Preguntar' }));
     expect(box.closest('[hidden]')).toBeNull();
     expect((screen.getByLabelText('Pregunta al proyecto') as HTMLTextAreaElement).value).toBe('a medio escribir');
   });
@@ -555,7 +565,7 @@ vi.mocked(listProjects).mockResolvedValue({ projects: [{ id: 'p1', name, descrip
   });
 
   it('libera el input de subida al cambiar de proyecto con el poll pendiente', async () => {
-    // Issue #198: el efecto de cambio de proyecto invalidaba la generación
+    // el efecto de cambio de proyecto invalidaba la generación
     // pero solo liberaba `busy` cuando era "ask". Como el `finally` de
     // `handleUpload` tampoco limpia si el poll quedó obsoleto, el input se
     // quedaba deshabilitado para siempre al cambiar de proyecto a mitad de subida.

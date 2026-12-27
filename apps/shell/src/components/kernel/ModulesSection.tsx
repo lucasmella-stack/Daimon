@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { moduleEngineLabel, modulePowerTitle } from '@daimon/core';
+import { modulePowerTitle } from '@daimon/core';
 
 import { setSelectedModule, useSelectedModule } from '../../hooks/useBrainTab';
 import { useKernelModules } from '../../hooks/useKernelModules';
-import { isModuleEnabled, isPromptModule, moduleLabel, tokenLabel } from '../../app/kernel/modules';
+import { isModuleEnabled, isPromptModule, moduleLabel } from '../../app/kernel/modules';
 import { MODULE_THEMES, moduleTheme, type ModuleThemeId } from '../../app/kernel/moduleThemes';
 import type { KernelModule } from '../../app/kernel/types';
 import { GroupAdd } from '../ui/GroupAdd';
@@ -49,9 +49,6 @@ function ModuleCell({
         <span className="min-w-0 max-w-full">
           <span className={`block truncate text-sm ${enabled ? 'text-ink' : 'text-ink-muted'}`}>
             {moduleLabel(module)}
-          </span>
-          <span className="block text-2xs text-ink-faint">
-            {tokenLabel(module.corpusTokens)} · {moduleEngineLabel(module)}
           </span>
         </span>
       </button>

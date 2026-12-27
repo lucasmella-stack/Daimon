@@ -101,14 +101,15 @@ export function FileTree({ files, loaded, loadError, selectedPath, onSelectFile,
         <button
           type="button"
           onClick={() => onSelectFile(node.path)}
+          aria-current={isSelected || undefined}
           className={`flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left text-xs transition ${
             isSelected
-              ? 'bg-indigo-500/15 text-indigo-200 border-l-2 border-indigo-500'
+              ? 'bg-field text-ink'
               : 'text-ink-soft hover:bg-edge hover:text-zinc-100'
           }`}
           style={{ paddingLeft: `${level * 12 + 20}px` }}
         >
-          <span className={isSelected ? 'text-indigo-300' : 'text-ink-faint'}>
+          <span className={isSelected ? 'text-ink-soft' : 'text-ink-faint'}>
             <IconFileText size={15} />
           </span>
           <span className="truncate">{node.name}</span>

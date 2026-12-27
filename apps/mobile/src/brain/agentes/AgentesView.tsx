@@ -207,10 +207,11 @@ export function AgentesView({ embedded = false }: { embedded?: boolean } = {}) {
             <View key={provider.id} style={styles.tile}>
               <ModelLogo provider={provider.id} size={20} />
               <View style={styles.flex}>
-                <T numberOfLines={1} style={styles.tileName}>
+                <T numberOfLines={1} accessibilityLabel={state.connections !== null && tile === "sin conectar" ? `${provider.name}, sin conectar` : provider.name} style={styles.tileName}>
                   {provider.name}
                 </T>
-                {state.connections !== null && (
+                {/* Casi todos están sin conectar: sólo se escribe lo que no es lo normal. */}
+                {state.connections !== null && tile !== "sin conectar" && (
                   <View style={styles.stateRow}>
                     <Dot color={STATE_DOT[tile]} />
                     <T style={styles.tileState}>{tile}</T>
@@ -241,13 +242,15 @@ export function AgentesView({ embedded = false }: { embedded?: boolean } = {}) {
             <View key={cli.id} style={styles.tile}>
               <ModelLogo provider={cli.id} size={20} />
               <View style={styles.flex}>
-                <T numberOfLines={1} style={styles.tileName}>
+                <T numberOfLines={1} accessibilityLabel={state.clis !== null && !installed ? `${cli.name}, no instalado` : cli.name} style={styles.tileName}>
                   {cli.name}
                 </T>
-                <View style={styles.stateRow}>
-                  <Dot color={installed ? STATE_DOT["en uso"] : STATE_DOT["sin conectar"]} />
-                  <T style={styles.tileState}>{state.clis === null ? "sin datos" : installed ? "instalado" : "no instalado"}</T>
-                </View>
+                {(state.clis === null || installed) && (
+                  <View style={styles.stateRow}>
+                    <Dot color={installed ? STATE_DOT["en uso"] : STATE_DOT["sin conectar"]} />
+                    <T style={styles.tileState}>{installed ? "instalado" : "sin datos"}</T>
+                  </View>
+                )}
               </View>
             </View>
           );

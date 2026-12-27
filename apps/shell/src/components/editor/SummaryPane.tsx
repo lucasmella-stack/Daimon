@@ -32,7 +32,7 @@ export interface SummaryPaneProps {
   artifacts: RunArtifact[];
   diff: { files: number; additions: number; deletions: number };
   /** Un diff que falló o que todavía no llegó no es "sin cambios". */
-  diffState: { loading: boolean; error: string | null; archived: boolean };
+  diffState: { error: string | null; archived: boolean };
   /** La corrida terminó: un diff que no se puede leer ya no está (su worktree se borró). */
   runFinished: boolean;
   onOpenDiff: () => void;
@@ -44,8 +44,7 @@ export interface SummaryPaneProps {
 }
 
 /**
- * La ventana Resumen de la pila de la derecha, como el panel de Claude Code en Claude
- * Desktop: lo que hay que saber de la sesión de un vistazo. Cada sección está
+ * La ventana Resumen de la pila de la derecha: lo que hay que saber de la sesión de un vistazo. Cada sección está
  * separada de la siguiente sólo por una línea; nada de tarjetas.
  */
 export function SummaryPane(props: SummaryPaneProps) {
@@ -104,7 +103,8 @@ export function SummaryPane(props: SummaryPaneProps) {
     setRefocus(null);
   }, [refocus, order]);
 
-  const sections: Record<SummarySection, { title: string; aside?: ReactNode; onTitleClick?: () => void; body?: ReactNode }> = {
+  // Una sección sin nada que contar no se dibuja (`empty`).
+  const sections: Record<SummarySection, { title: string; empty?: boolean; aside?: ReactNode; onTitleClick?: () => void; body?: ReactNode }> = {
     entorno: {
       title: 'Entorno',
       body: (
@@ -126,6 +126,7 @@ export function SummaryPane(props: SummaryPaneProps) {
     },
     contexto: {
       title: 'Contexto',
+      empty: !props.hasRun && !props.running,
       aside: context.text,
       // La barra va debajo, a lo ancho: al lado del número no entraba y el «%» caía al renglón
       // de abajo.
@@ -151,30 +152,27 @@ export function SummaryPane(props: SummaryPaneProps) {
     },
     resultados: {
       title: 'Resultados',
-      body:
-        props.artifacts.length === 0 ? (
-          <Empty>Sin resultados</Empty>
+      empty: props.artifacts.length === 0,
+      body: props.artifacts.map((artifact) =>
+        artifact.kind === 'code-diff' ? (
+          <Openable key={artifact.id} name={artifact.name} onOpen={props.onOpenDiff}>
+            <RowButton icon={<IconFileDiff size={14} />} onClick={props.onOpenDiff}>
+              {artifact.name}
+            </RowButton>
+          </Openable>
         ) : (
-          props.artifacts.map((artifact) =>
-            artifact.kind === 'code-diff' ? (
-              <Openable key={artifact.id} name={artifact.name} onOpen={props.onOpenDiff}>
-                <RowButton icon={<IconFileDiff size={14} />} onClick={props.onOpenDiff}>
-                  {artifact.name}
-                </RowButton>
-              </Openable>
-            ) : (
-              <Row key={artifact.id} icon={<IconFileText size={14} />}>
-                {artifact.name}
-              </Row>
-            ),
-          )
+          <Row key={artifact.id} icon={<IconFileText size={14} />}>
+            {artifact.name}
+          </Row>
         ),
+      ),
     },
     cambios: {
       title: 'Cambios',
+      empty: props.diff.files === 0 && !props.diffState.error,
       body:
         props.diff.files === 0 ? (
-          <Empty>{emptyDiffText(props.diffState, props.runFinished)}</Empty>
+          <span className="text-ink-faint">{props.runFinished ? 'El diff ya no está' : 'No se pudo leer el diff'}</span>
         ) : (
           <Openable name="los cambios" onOpen={props.onOpenDiff}>
             <RowButton icon={<IconFileDiff size={14} />} onClick={props.onOpenDiff}>
@@ -190,17 +188,14 @@ export function SummaryPane(props: SummaryPaneProps) {
     },
     tareas: {
       title: 'Tareas en segundo plano',
+      empty: props.runs.running.length === 0 && props.runs.finished === 0,
       body: (
         <>
-          {props.runs.running.length === 0 ? (
-            <Empty>Ninguna corriendo</Empty>
-          ) : (
-            props.runs.running.map((run) => (
-              <Row key={run.id} icon={<IconCircleDashed size={14} />} aside={elapsed(props.now - run.createdAt)}>
-                {run.objective}
-              </Row>
-            ))
-          )}
+          {props.runs.running.map((run) => (
+            <Row key={run.id} icon={<IconCircleDashed size={14} />} aside={elapsed(props.now - run.createdAt)}>
+              {run.objective}
+            </Row>
+          ))}
           {props.runs.finished > 0 && (
             <Row icon={<IconCircleDashed size={14} />}>
               {props.runs.finished === 1 ? '1 finalizada' : `${props.runs.finished} finalizadas`}
@@ -211,19 +206,20 @@ export function SummaryPane(props: SummaryPaneProps) {
     },
   };
 
+  const visible = order.filter((id) => !sections[id].empty);
+
   return (
     <div ref={root} className="flex min-h-0 flex-1 flex-col overflow-y-auto text-xs text-ink-soft">
-      {order.map((id, index) => {
-        const section = sections[id];
+      {visible.map((id, index) => {
         return (
           <Section
             key={id}
             id={id}
-            {...section}
+            {...sections[id]}
             dropTarget={over === id && dragging !== null && dragging !== id}
             onGrab={() => startDrag(id)}
             onStep={(step) => {
-              const neighbour = order[index + step];
+              const neighbour = visible[index + step];
               if (!neighbour) return;
               move(id, neighbour);
               setRefocus(id);
@@ -329,15 +325,6 @@ function Openable({ name, onOpen, children }: { name: string; onOpen?: () => voi
       {onOpen && <OpenInWindow name={name} onOpen={onOpen} />}
     </div>
   );
-}
-
-function Empty({ children }: { children: string }) {
-  return <span className="text-ink-faint italic">{children}</span>;
-}
-
-function emptyDiffText({ loading, error }: { loading: boolean; error: string | null }, runFinished: boolean): string {
-  if (error) return runFinished ? 'El diff ya no está' : 'No se pudo leer el diff';
-  return loading ? 'Leyendo el diff…' : 'Sin cambios';
 }
 
 function connectedText(count: number): string {

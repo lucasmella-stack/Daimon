@@ -77,9 +77,7 @@ export function ProjectsAside({
 
         <section className="space-y-2">
           <p className="pl-1 text-2xs font-semibold uppercase tracking-widest text-ink-faint">Proyectos</p>
-          {!projectsLoaded ? null : projects.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-edge px-3 py-5 text-center text-xs text-ink-faint">Creá el primer proyecto para agregar conocimiento.</p>
-          ) : (
+          {!projectsLoaded || projects.length === 0 ? null : (
             <div className="space-y-0.5 rounded-xl border border-edge bg-field/40 p-1">
               {projects.map((project) => {
                 const active = project.id === activeId;

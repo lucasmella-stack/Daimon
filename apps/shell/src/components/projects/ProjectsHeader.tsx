@@ -25,7 +25,8 @@ export function ProjectsHeader({
   onModeChange,
 }: {
   asideOpen: boolean;
-  onToggleAside: () => void;
+  /** Sin proyectos no hay columna que plegar: el botón no aparece. */
+  onToggleAside?: () => void;
   title: string;
   detail?: ReactNode;
   /** Sin proyecto elegido no hay charla que empezar: el botón no aparece. */
@@ -39,16 +40,18 @@ export function ProjectsHeader({
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-divider px-3">
       <div className="flex min-w-0 items-center gap-3">
-        <button
-          type="button"
-          onClick={onToggleAside}
-          aria-expanded={asideOpen}
-          aria-label={asideOpen ? "Minimizar proyectos" : "Expandir proyectos"}
-          title={asideOpen ? "Ocultar los proyectos" : "Mostrar los proyectos"}
-          className={`${BARE} w-9`}
-        >
-          <ToggleIcon size={17} stroke={1.75} />
-        </button>
+        {onToggleAside && (
+          <button
+            type="button"
+            onClick={onToggleAside}
+            aria-expanded={asideOpen}
+            aria-label={asideOpen ? "Minimizar proyectos" : "Expandir proyectos"}
+            title={asideOpen ? "Ocultar los proyectos" : "Mostrar los proyectos"}
+            className={`${BARE} w-9`}
+          >
+            <ToggleIcon size={17} stroke={1.75} />
+          </button>
+        )}
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-ink" title={title}>{title}</p>
           {detail && <p className="truncate font-mono text-2xs text-ink-faint">{detail}</p>}
@@ -57,7 +60,7 @@ export function ProjectsHeader({
           <Segmented
             value={mode}
             options={[
-              { value: "rag", label: "RAG" },
+              { value: "rag", label: "Preguntar" },
               { value: "study", label: "Estudio" },
             ]}
             onChange={onModeChange}

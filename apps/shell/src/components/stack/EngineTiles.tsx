@@ -26,6 +26,8 @@ export interface EngineTile {
   /** Lo que se lee debajo del nombre: el estado real del motor. */
   status: string;
   dot: EngineDot;
+  /** Es lo normal (sin conectar): no se escribe, queda sólo para el lector de pantalla. */
+  quiet?: boolean;
   /**
    * Lo que conviene saber y no hace falta tener siempre a la vista (qué es, a quién se manda qué):
    * va en el «?» de al lado del nombre, el mismo de Modelos (`HelpHint`), y no escrito en la cajita
@@ -106,10 +108,10 @@ export function EngineTiles({
               className={`press flex w-full min-w-0 items-center gap-3 p-3 text-left ${open ? "" : "deck-block"} ${FOCUS_RING}`}
             >
               {tile.logo}
-              <span className="min-w-0">
+              <span className="flex min-h-9 min-w-0 flex-col justify-center">
                 {/* Con ayuda, el nombre deja lugar para el «?» que va encima (ver `hint` más abajo). */}
                 <span className={`block truncate text-sm text-ink ${tile.hint ? "pr-6" : ""}`}>{tile.name}</span>
-                <span className="flex items-center gap-1.5 text-2xs text-ink-faint">
+                <span className={tile.quiet ? "sr-only" : "flex items-center gap-1.5 text-2xs text-ink-faint"}>
                   <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT[tile.dot]}`} />
                   <span className="truncate">{tile.status}</span>
                 </span>
@@ -123,16 +125,18 @@ export function EngineTiles({
               <span aria-hidden className="invisible flex shrink-0">
                 {tile.logo}
               </span>
-              <span className="min-w-0">
+              <span className="flex min-h-9 min-w-0 flex-col justify-center">
                 <span className="flex items-center gap-1.5 text-sm">
                   <span aria-hidden data-name={tile.name} className="invisible truncate before:content-[attr(data-name)]" />
                   <span className="pointer-events-auto flex">
                     <HelpHint label={tile.name}>{tile.hint}</HelpHint>
                   </span>
                 </span>
-                <span aria-hidden className="invisible block text-2xs">
-                  ·
-                </span>
+                {!tile.quiet && (
+                  <span aria-hidden className="invisible block text-2xs">
+                    ·
+                  </span>
+                )}
               </span>
             </span>
           );

@@ -9,7 +9,6 @@ import {
   moduleIconNameById,
   moduleDescription,
   moduleDetailRows,
-  moduleEngineLabel,
   modulePowerTitle,
   newModuleReady,
   type KernelEngineState,
@@ -90,10 +89,7 @@ describe("Personalizar en palabras (escritorio y teléfono)", () => {
   const base = { id: "docker", name: "docker", domain: "docker", role: "module", keywords: ["docker", "compose"], status: "missing", sizeBytes: 0, corpusTokens: 1473, modelName: null, artifactName: null } as KernelModule;
   const prompt = { ...base, id: "toolcalling_code", keywords: [], extra: { engine: "prompt", agent: "el agente de código" } } as KernelModule;
 
-  it("cómo entra cada módulo y qué hace su interruptor; el manual de un agente no se apaga", () => {
-    expect(moduleEngineLabel(base)).toBe("texto");
-    expect(moduleEngineLabel({ ...base, status: "available" })).toBe("nativo");
-    expect(moduleEngineLabel(prompt)).toBe("agente");
+  it("qué hace el interruptor de cada módulo; el manual de un agente no se apaga", () => {
     expect(modulePowerTitle(base)).toBe("Apagar docker: el chat deja de usarlo");
     expect(modulePowerTitle({ ...base, enabled: false })).toMatch(/^Encender docker/);
     expect(modulePowerTitle(prompt)).toMatch(/no se apaga$/);

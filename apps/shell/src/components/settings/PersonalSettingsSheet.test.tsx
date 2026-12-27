@@ -75,7 +75,7 @@ const HOME: Record<string, Record<string, () => HTMLElement | null>> = {
   },
   'Cómo te habla': {
     'voz o escrito': () => screen.queryByRole('radiogroup', { name: 'Cómo te contesta' }),
-    'interrumpir por voz': () => screen.queryByRole('switch', { name: /interrumpir a daimon por voz/i }),
+    'interrumpir por voz': () => screen.queryByRole('switch', { name: /interrumpirlo hablando/i }),
     'dónde aparece la ayuda': () =>
       screen.queryByRole('radiogroup', { name: 'Dónde aparece Daimon cuando le pedís ayuda' }),
     'frases pregrabadas': text('Respuestas de Audio Pregrabadas'),
@@ -98,17 +98,17 @@ const HOME: Record<string, Record<string, () => HTMLElement | null>> = {
 };
 
 describe('PersonalSettingsSheet', () => {
-  it('son cinco pasos numerados, en el orden del recorrido, y la primera vez abre en el primero', () => {
+  it('son cinco pasos, en el orden del recorrido, y la primera vez abre en el primero', () => {
     open();
     const buttons = within(nav()).getAllByRole('button');
 
     expect(screen.getByRole('dialog', { name: /ajustes/i })).toBeTruthy();
     expect(buttons.map((button) => button.textContent)).toEqual([
-      '1Tu compañero',
-      '2Vos',
-      '3Cómo te habla',
-      '4Proactividad',
-      '5La app',
+      'Tu compañero',
+      'Vos',
+      'Cómo te habla',
+      'Proactividad',
+      'La app',
     ]);
     expect(buttons.map((button) => button.getAttribute('aria-current'))).toEqual(['step', null, null, null, null]);
     expect(SETTINGS_STEPS.map((step) => step.label)).toEqual(Object.keys(HOME));
@@ -226,7 +226,7 @@ describe('PersonalSettingsSheet', () => {
     expect(screen.queryByRole('button', { name: /escuchar la voz/i })).toBeNull();
     expect(screen.getByText('Identidad')).toBeTruthy();
     go('Cómo te habla');
-    fireEvent.click(screen.getByRole('switch', { name: /interrumpir a daimon por voz/i }));
+    fireEvent.click(screen.getByRole('switch', { name: /interrumpirlo hablando/i }));
     expect(onUpdateSettings).toHaveBeenCalledWith(expect.objectContaining({ voiceBargeIn: true }));
   });
 
@@ -384,6 +384,7 @@ describe('PersonalSettingsSheet · primer arranque (etapa 4)', () => {
   it('recorre los cinco pasos con Siguiente y Atrás, y Listo termina', () => {
     const onFinish = vi.fn();
     open({ guided: { onFinish, localBrain: { modelLabel: 'Gemma 4 E4B' } } });
+    expect(within(nav()).getAllByRole('button')[0]?.textContent).toBe('1Tu compañero');
 
     expect(stepTitle()).toBe('Paso 1 de 5');
     expect(screen.queryByRole('button', { name: 'Atrás' })).toBeNull();

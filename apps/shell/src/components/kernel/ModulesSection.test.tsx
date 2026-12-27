@@ -46,13 +46,12 @@ afterEach(() => {
 });
 
 describe('ModulesSection', () => {
-  it('lista los módulos del Cerebro con su contador de tokens', () => {
+  it('lista los módulos del Cerebro sin repetir en cada uno cuánto pesa ni cómo entra', () => {
     state = { engine: {} as KernelState['engine'], kernel: null, modules: [buildModule()], loadedAt: 1 };
     render(<ModulesSection />);
 
     expect(screen.getByText('uv')).toBeTruthy();
-    // 5006 tokens -> "5k" con la misma regla que usaba BrainNav, y cómo entra.
-    expect(screen.getByText('5k · nativo')).toBeTruthy();
+    expect(screen.queryByText(/nativo|texto|5k/)).toBeNull();
   });
 
   it('el Switch muestra si el chat puede usar el módulo, no si está en el slot', () => {
@@ -72,7 +71,6 @@ describe('ModulesSection', () => {
     const zod = screen.getByRole('switch', { name: 'Encender zod' });
     expect(zod.getAttribute('aria-checked')).toBe('false');
     expect((zod as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByText('5k · texto')).toBeTruthy();
   });
 
   it('apagar un módulo desde la cuadrícula llama a toggleModule con su id', () => {

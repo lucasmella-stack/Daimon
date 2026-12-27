@@ -14,3 +14,10 @@ it("las explicaciones van en el «?», no escritas debajo de cada fila", () => {
   fireEvent.click(screen.getByRole("button", { name: "Qué es «Archivos basura»" }));
   expect(screen.getByText(/Temporales viejos/)).toBeTruthy();
 });
+
+it("cada «Que lo haga Daimon» dice de qué es, para el lector de pantalla", () => {
+  render(<ProposalTypesSection settings={DEFAULT_SETTINGS} onUpdateSettings={() => {}} />);
+  const names = screen.getAllByRole("button", { name: /Qué es «Que lo haga Daimon/ }).map((button) => button.getAttribute("aria-label"));
+  expect(names.length).toBeGreaterThan(1);
+  expect(new Set(names).size).toBe(names.length);
+});

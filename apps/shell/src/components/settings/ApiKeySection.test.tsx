@@ -58,7 +58,7 @@ describe('ApiKeySection', () => {
 
     await waitFor(() => expect(api.listProviderConnections).toHaveBeenCalled());
     const deepseek = screen.getByRole('button', { name: /^DeepSeek/ });
-    expect(deepseek.textContent).toContain('sin conectar');
+    expect(deepseek.querySelector('.sr-only')?.textContent).toContain('sin conectar');
     expect(deepseek.getAttribute('aria-pressed')).toBe('false');
   });
 
