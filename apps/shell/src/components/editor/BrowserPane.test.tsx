@@ -187,7 +187,7 @@ describe('BrowserPane en Tauri (webview nativa)', () => {
   });
 });
 
-describe('BrowserPane · pestañas, como Claude', () => {
+describe('BrowserPane · pestañas', () => {
   it('cada pestaña recuerda su página; el + abre una vacía y el nombre es el sitio', () => {
     render(<BrowserPane />);
     go('www.example.com');

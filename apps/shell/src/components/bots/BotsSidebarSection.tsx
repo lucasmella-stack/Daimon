@@ -110,7 +110,7 @@ export function BotsSidebarSection({
         onClick={toggle}
         aria-label="Lista de bots"
         aria-expanded={!folded}
-        // La letra de «Fijados ⌄» y «Recientes ⌄» del chat (Lucas, 8/11, como Claude); conserva la
+        // La letra de «Fijados ⌄» y «Recientes ⌄» del chat; conserva la
         // cara de Daimon, que eligió para los bots.
         className="flex items-center gap-1.5 px-3 py-1 text-xs text-ink-faint transition hover:text-ink-muted"
       >

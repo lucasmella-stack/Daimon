@@ -61,7 +61,7 @@ export function createScreenTalk({
   /** Para que la carita muestre que escucha. */
   onListening?: (listening: boolean, amplitude: number) => void;
   /**
-   * La estela (spec 2026-10-18): se prende al apretar, y lo dibujado se manda antes que lo
+   * La estela: se prende al apretar, y lo dibujado se manda antes que lo
    * dicho, para que vaya con ese mensaje. Si falla, hablar sigue andando.
    */
   onPress?: { start: () => void; beforeSaid: () => Promise<void> };

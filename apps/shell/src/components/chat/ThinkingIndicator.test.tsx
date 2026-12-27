@@ -9,7 +9,7 @@ afterEach(cleanup);
 
 describe("ThinkingIndicator", () => {
   // Lucas, 27/10: en vez de la lamparita (y la ruta, el escudo, la nube), los dos ojitos de
-  // Daimon girando y haciendo formas, como el asterisco de Claude Code.
+  // Daimon girando y haciendo formas.
   it.each<ChatTurnPhase>(["routing", "local_thinking", "quality_gate", "cloud_escalating", "cloud_thinking"])(
     "en %s piensa con los dos ojitos, no con un ícono",
     (phase) => {

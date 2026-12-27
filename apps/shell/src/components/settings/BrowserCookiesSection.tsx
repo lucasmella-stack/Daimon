@@ -25,7 +25,7 @@ function tileState(status: CookiesStatus | null, failed: boolean): [string, Engi
 }
 
 /**
- * Las sesiones de tu navegador dentro del de Daimon, como hace Claude: elegís el navegador y los
+ * Las sesiones de tu navegador dentro del de Daimon: elegís el navegador y los
  * dominios (sólo esos), y Daimon entra con tu sesión sin salir de la app. Quedan cifradas en esta
  * compu; nunca van a un modelo ni vuelven a la pantalla.
  */

@@ -70,7 +70,7 @@ interface ChatComposerProps {
   /** When the session is empty the composer centers itself vertically. */
   hasMessages: boolean;
   isThinking: boolean;
-  /** Mientras contesta, el botón de enviar es un cuadrado que la para (Lucas, 8/11, como Claude). */
+  /** Mientras contesta, el botón de enviar es un cuadrado que la para. */
   onStop?: () => void;
   /** Qué para ese botón: la respuesta del chat, o la tarea de Work que está corriendo. */
   stopLabel?: string;
@@ -321,7 +321,7 @@ export function ChatComposer({
             <div className="flex items-center gap-1">
               {isWork && (
                 <>
-                  {/* Like the line under Claude's composer: "Proyecto o carpeta · Omitir". */}
+                  {/* Una línea debajo del cuadro: "Proyecto o carpeta · Omitir". */}
                   <IconFolder
                     size={14}
                     // `warn` tiñe sólo el borde de la bandeja y este icono.

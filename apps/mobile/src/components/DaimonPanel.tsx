@@ -59,8 +59,7 @@ const TABS: { value: PanelTab; label: string; Icon: typeof IconBrain }[] = [
 ];
 
 /**
- * El panel de la pestaña Daimon, el de la PC sin los bots (están en la barra de abajo; spec
- * 2026-11-24-movil-daimon §7 bis): arriba las tres pestañas en ícono y abajo lo de cada una.
+ * El panel de la pestaña Daimon, el de la PC sin los bots (están en la barra de abajo): arriba las tres pestañas en ícono y abajo lo de cada una.
  * Chat: Crear y lo reciente. Editor: las sesiones de Código por repo. Cerebro: el estado de la PC.
  * Al pie, vos, que abre los Ajustes.
  */

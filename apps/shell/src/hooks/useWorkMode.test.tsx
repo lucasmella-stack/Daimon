@@ -324,7 +324,7 @@ describe("useWorkMode: la corrida usa el modelo elegido en el selector del chat"
   });
 });
 
-describe("useWorkMode: el hilo de Work es del chat, como en Claude (#19)", () => {
+describe("useWorkMode: el hilo de Work es del chat", () => {
   beforeEach(() => saveWorkAsksPermission(false));
   const run = (id: string, sessionId: string, status = "completed") => ({ id, sessionId, status, objective: id });
 
@@ -387,7 +387,7 @@ describe("useWorkMode: el hilo de Work es del chat, como en Claude (#19)", () =>
   });
 });
 
-describe("useWorkMode: el permiso se pide al mandar, como en Claude (#20)", () => {
+describe("useWorkMode: el permiso se pide al mandar", () => {
   beforeEach(() => vi.mocked(kernel.startCodingTeam).mockClear());
   const runMode = () => vi.mocked(kernel.startCodingTeam).mock.calls.map((call) => call[4]);
 

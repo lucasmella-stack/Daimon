@@ -34,7 +34,7 @@ Los paquetes:
   diálogo abierto y queda su foto. Al importar, los valores van del host al lado nativo
   (`GET /v1/browser/cookies/values`, con la clave de aprobación): nunca pasan por el JavaScript.
   La ventana no tiene la barra del sistema (`decorations: false`, también las de sesión):
-  la barra de arriba es de la app (`components/shell/WindowFrame.tsx`), como la de Claude Desktop:
+  la barra de arriba es de la app (`components/shell/WindowFrame.tsx`):
   ☰ (Nuevo, secciones, Ajustes, tema), mostrar u ocultar el costado y atrás/adelante entre vistas
   (`TitleBarControls`, puestos por la app con `TitleBarPortal`). Lo vacío mueve la ventana, el
   doble click la maximiza, y los bordes cambian el tamaño (`startResizeDragging`: sin
@@ -127,7 +127,7 @@ su servicio, no lo vuelve a arrancar. Levanta siete servicios, uno más con
   `apps/shell/dist` tal cual; sin build lo compila con el perfil `workbench`, y
   con build avisa de cuándo es el que está sirviendo. El puerto NO es el 5173
   (default de Vite): este preview vive detachado tras `up` y en el 5173 le
-  robaba el puerto a cualquier otro proyecto de la máquina (issue #265); el dev
+  robaba el puerto a cualquier otro proyecto de la máquina; el dev
   interactivo (`pnpm dev:shell`) sí sigue en 5173. Si el puerto lo ocupa un
   proceso ajeno, `up` avisa y `status` lo marca, no lo reporta como suyo.
 - **:7869 — voz** (`scripts/local_voice_server.py`).
@@ -586,11 +586,11 @@ suenan y, con la ventana atrás, la app pide atención (`useApprovalAlert`).
 con objetivo, workspace, agente escritor (`writer_agent`), una referencia de
 modelo (`model_ref`) y una `idempotency_key`; devuelve sesión, run y worktree.
 Después vienen `/diff`, `/finish` (con el checksum del diff esperado) y
-`/cleanup`. Con `session_id`, el pedido sigue una sesión de código que ya existe, como el
-segundo mensaje de una sesión de Claude: la corrida nueva va en la misma sesión y el mismo
+`/cleanup`. Con `session_id`, el pedido sigue una sesión de código que ya existe:
+la corrida nueva va en la misma sesión y el mismo
 worktree (con los cambios de antes) y recibe los pedidos y respuestas anteriores
 (`policy.previous_turns`, que `prompts._execution_prompt` pone arriba). Si el worktree ya no
-está (se integró, o se soltó), la sesión sigue con una copia nueva de la carpeta, como una sesión de Claude
+está (se integró, o se soltó), la sesión sigue con una copia nueva de la carpeta
 después de mergear. Las copias no se acumulan (24/11): al terminar una corrida, si la sesión quedó
 quieta y su copia está intacta (sin cambios ni commits propios), la copia y su rama se van
 (`release_idle_copy`, avisado por `worker.on_task_settled`); al arrancar, el host suelta las intactas
@@ -840,7 +840,7 @@ pasaron de releer unos 3100 tokens (23 s) a leer 228–304 (2–3 s). Las reglas
 siguen en el pedido y no en el system, porque con Gemma se cumplieron 0 de 3
 veces en el system (21/10).
 
-La sección Código del shell sigue a Claude Code en Claude Desktop. La barra
+En la sección Código del shell, la barra
 izquierda muestra sólo las sesiones. Arriba del chat hay una barra
 (`components/editor/ChatToolbar.tsx`) con el nombre de la sesión y un ícono por
 panel —Resumen, Terminal, Cambios, Navegador, Carpeta y Git—: un toque abre el
@@ -1243,8 +1243,7 @@ teléfono vean lo mismo.
   devuelve va entre `<datos_no_confiables>`. La pantalla son las cajitas de
   Conexiones (`McpConnector.tsx`, `McpCustomServers.tsx`); las pruebas hablan con un
   servidor MCP y uno de autorización de mentira (`tests/fake_mcp_oauth.py`).
-- **Tus sesiones del navegador** (`cookies_navegador.py`, `routes/cookies_routes.py`). Como
-  el navegador de Claude: la persona elige un perfil (Chromium, Chrome, Brave o Edge, en
+- **Tus sesiones del navegador** (`cookies_navegador.py`, `routes/cookies_routes.py`). La persona elige un perfil (Chromium, Chrome, Brave o Edge, en
   paquete, snap o flatpak; o Firefox) y los dominios, y las cookies de esos dominios (y sus
   subdominios) pasan al navegador de Daimon (`browser_session.py` las suma a cada contexto
   nuevo y al abierto). Se lee una copia de la base. En Linux, Chromium cifra con `v10`
@@ -1497,8 +1496,7 @@ de antes del 29/11 (`agentes`, `stack`, `complementos`, `personalizar`) abren su
 - **La puerta del teléfono** (`phone/door.py`) deja pasar `/v1/chats…` (sólo `GET` y `POST`), la
   lista y el detalle de las sesiones (`GET`; `PATCH` para renombrar), crear una en un repo ya usado
   desde la PC (`POST …/coding-sessions`), `…/continue` (sólo `POST`), los paneles de la sesión
-  (carpeta, git, y la consola real: un pty por HTTP con la salida por SSE, sin websockets; spec
-  2026-11-24-movil-daimon §7 ter), `GET /v1/phone/status`
+  (carpeta, git, y la consola real: un pty por HTTP con la salida por SSE, sin websockets), `GET /v1/phone/status`
   (un recorte de `/health` para la pestaña Cerebro del panel), `/v1/projects…` (`GET` y `POST`: ver, crear,
   subir, indexar y preguntar; de borrar, sólo quitar un documento), además de los bots y el estado del correo; sigue sin websockets y sin aprobar nada (el último tramo de la
   ruta no puede decir `approve`). El resumen de corridas no pasa: trae también las de los correos
@@ -1514,8 +1512,7 @@ de antes del 29/11 (`agentes`, `stack`, `complementos`, `personalizar`) abren su
 - **Lo que propone un bot** (un correo o una acción MCP) se dibuja con una sola lógica en
   `@daimon/core` (`proposals.ts`: titular, texto de cada estado, vencimiento): la tarjeta del
   escritorio y la del teléfono. El teléfono pide también las MCP y las deja descartar; aprobar, en la PC.
-- **Fuera de casa**, con `DAIMON_RELAY_URL`, el teléfono llega por el relevo (spec
-  2026-12-20-daimon-sin-pc): host-rs sale solo al servidor intermedio (`daimon-relay-server`), el QR
+- **Fuera de casa**, con `DAIMON_RELAY_URL`, el teléfono llega por el relevo: host-rs sale solo al servidor intermedio (`daimon-relay-server`), el QR
   suma esa dirección y la llave pública de la PC, y cada pedido y su respuesta viajan cifrados de punta
   a punta. La app prueba primero la dirección de casa y recuerda la ruta un minuto
   (`apps/mobile/src/relay/transport.ts`). misMEM y el escritorio de un bot son páginas enteras y no

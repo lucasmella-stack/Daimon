@@ -9,7 +9,7 @@ import { FOCUS_RING } from '../ui/panel';
 /**
  * El modo de ejecución del equipo, al lado del `+`: un chip con el modo y,
  * al tocarlo, el menú "Modo" con la descripción de cada uno y su número
- * (el número lo elige con el menú abierto), como el de Claude Code.
+ * (el número lo elige con el menú abierto).
  */
 export function RunModeSelect({ onChange }: { onChange?: (mode: RunMode) => void }) {
   const [mode, setMode] = useState<RunMode>(readRunMode);

@@ -27,7 +27,7 @@ function Harness({ onNewChat = vi.fn(), onToggleSidebar = vi.fn(), onNewSession 
   );
 }
 
-describe('la barra de la ventana, como la de Claude', () => {
+describe('la barra de la ventana', () => {
   it('el botón del costado lo pliega y lo muestra', () => {
     const onToggleSidebar = vi.fn();
     render(<Harness onToggleSidebar={onToggleSidebar} />);
@@ -49,7 +49,7 @@ describe('la barra de la ventana, como la de Claude', () => {
     expect(screen.getByTestId('vista').textContent).toBe('editor');
   });
 
-  it('el ☰ es como el de Claude: Archivo, Edición, Ver, Ir y Ayuda', () => {
+  it('el ☰ trae Archivo, Edición, Ver, Ir y Ayuda', () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Menú' }));
     const top = screen.getAllByRole('menuitem').map((item) => item.textContent?.trim());

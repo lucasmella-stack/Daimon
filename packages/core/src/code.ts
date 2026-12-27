@@ -48,7 +48,7 @@ export interface CodeRun {
 }
 
 /**
- * Cómo ejecuta el equipo de código, como los modos de Claude Code. Una sola lista para el escritorio
+ * Cómo ejecuta el equipo de código. Una sola lista para el escritorio
  * (`apps/shell/src/app/runMode.ts`) y el teléfono. El host lo recibe como `run_mode`.
  */
 export type CodeRunMode = "auto" | "manual" | "plan" | "ask";
@@ -228,12 +228,12 @@ export function stepsFromWire(value: unknown): RunStep[] {
   return steps;
 }
 
-/** Cuántos pasos dio, en una línea; si fueron todos comandos, como lo dice Claude. */
+/** Cuántos pasos dio, en una línea; si fueron todos comandos. */
 export function runStepsSummary(steps: RunStep[]): string {
   const commands = steps.filter((step) => step.tool === "run_command").length;
   const count = `${steps.length} ${steps.length === 1 ? "paso" : "pasos"}`;
   if (commands === 0) return count;
-  // Sólo comandos: como lo dice Claude («Ejecutó 2 comandos»).
+  // Sólo comandos: «Ejecutó 2 comandos».
   if (commands === steps.length) return `Ejecutó ${commands} ${commands === 1 ? "comando" : "comandos"}`;
   return `${count} · ${commands} ${commands === 1 ? "comando" : "comandos"}`;
 }

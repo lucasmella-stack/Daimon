@@ -275,7 +275,7 @@ def _client_answering(monkeypatch: pytest.MonkeyPatch, payload: dict, captured: 
 def test_personal_memories_stay_out_unless_the_caller_says_the_turn_stays_local(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Desde #136 el recuerdo busca en toda la memoria; lo personal no puede terminar en un
+    """El recuerdo busca en toda la memoria; lo personal no puede terminar en un
     prompt que viaja a un modelo de nube."""
     monkeypatch.setenv("DAIMON_MISMEM_PRIVATE_SCOPES", _PRIVATE)
     client = _client_answering(monkeypatch, _MIXED)

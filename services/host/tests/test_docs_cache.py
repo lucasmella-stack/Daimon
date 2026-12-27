@@ -118,7 +118,7 @@ def test_it_can_be_turned_off_to_measure(tmp_path: Path, monkeypatch: pytest.Mon
 
 def _inject(monkeypatch: pytest.MonkeyPatch, excerpt: str | None) -> str:
     monkeypatch.setattr(cp, "_fetch_tool_knowledge", lambda _q: ("MANUAL ENTERO", "git_manual"))
-    # raising=False: el experto nativo se va en #387 y este test tiene que andar con y sin él.
+    # raising=False: el experto nativo puede no estar y este test tiene que andar con y sin él.
     monkeypatch.setattr(cp, "get_native_expert", lambda: SimpleNamespace(answer=lambda _d, _q: None), raising=False)
     asked: list[str] = []
     monkeypatch.setattr(

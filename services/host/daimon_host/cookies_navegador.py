@@ -1,6 +1,6 @@
 """Importar la sesión de tu navegador al navegador de Daimon, dominio por dominio.
 
-Como el navegador de Claude: la persona elige de qué navegador y qué dominios (sólo esos, nunca todo),
+La persona elige de qué navegador y qué dominios (sólo esos, nunca todo),
 y las cookies de esos dominios pasan al navegador de Daimon para no tener que iniciar sesión de nuevo.
 
 - Chromium y familia (Chromium, Chrome, Brave, Edge, en paquete normal, snap o flatpak): la base

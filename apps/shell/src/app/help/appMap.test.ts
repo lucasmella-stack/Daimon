@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { APP_MAP } from "./appMap";
 
-// Daimon explica la app con este mapa (`identity.ts`, modo ayuda). Después de la estela (PR #247)
+// Daimon explica la app con este mapa (`identity.ts`, modo ayuda). Después de la estela
 // seguía enseñando el recuadro y que Alt+C lo guarda: lo repetía con total seguridad.
 describe("el mapa de la ayuda describe la pantallita de hoy", () => {
   it("señalar es la estela, no un recuadro", () => {

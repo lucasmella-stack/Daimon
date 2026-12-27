@@ -10,7 +10,7 @@ import { ModulesIcon } from '../icons/ModulesIcon';
  * Navegación de Cerebro: Kernel, misMEM, Modelos, Conexiones y Módulos, y aparte
  * lo que se le pide a Daimon (Ideas, Ayuda). Los módulos
  * (spores) — la lista con su encendido, "Módulo nuevo" y el detalle del
- * seleccionado — se mudaron enteros a Módulos (ver MODULOS-BRIEF.md),
+ * seleccionado — se mudaron enteros a Módulos,
  * así que esta barra ya no carga `useKernelModules` ni dibuja nada de eso.
  */
 export function BrainNav({

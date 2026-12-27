@@ -24,7 +24,7 @@ export interface FolderPaneProps {
 /**
  * El panel Carpeta: arriba la carpeta de trabajo en una línea (se despliega al
  * tocarla) y abajo su árbol. Vivía en la barra izquierda; con una barra por chat
- * pasa a abrirse a la derecha del chat, como en Claude.
+ * pasa a abrirse a la derecha del chat.
  */
 export function FolderPane(props: FolderPaneProps) {
   return (
@@ -91,7 +91,7 @@ function FilesSection({
 }
 
 /**
- * La carpeta elegida en una línea, como en Claude; tocarla despliega las demás.
+ * La carpeta elegida en una línea; tocarla despliega las demás.
  * Abierta de entrada, la lista (todas las carpetas del repo) empujaba el árbol
  * de archivos fuera de la vista.
  */

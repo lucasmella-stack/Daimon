@@ -179,7 +179,7 @@ async fn files_lists_the_tree_and_skips_ignored_dirs() {
 async fn files_no_desciende_por_symlinks_fuera_del_root() {
     use std::os::unix::fs::symlink;
 
-    // Issue #207: `get_file_tree` usaba `path.is_dir()` (que sigue el symlink)
+    // `get_file_tree` usaba `path.is_dir()` (que sigue el symlink)
     // y recursaba sin comprobar que siguiera bajo la raíz. Un `link -> fuera`
     // listaba el contenido de fuera de la jaula y, con `link -> /`, recorría
     // todo el sistema de ficheros.
@@ -270,7 +270,7 @@ async fn terminal_rejects_an_empty_command() {
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn terminal_maps_signal_death_to_128_plus_signal() {
-    // Issue #177: en Unix `ExitStatus::code()` devuelve None cuando el proceso
+    // en Unix `ExitStatus::code()` devuelve None cuando el proceso
     // muere por señal, y el handler hacía `unwrap_or(0)`, así que `kill -9`
     // respondía exit_code 0 (éxito). La convención del shell es 128+señal:
     // SIGKILL(9) => 137.

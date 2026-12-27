@@ -154,18 +154,18 @@ class CodingRunCreate(BaseModel):
     # al programador solo. True o False la fuerza en cualquiera de los dos sentidos, salvo en Plan,
     # Consulta, el Equipo o un escritor por CLI, que van siempre por la larga (`_short_path`).
     short: bool | None = None
-    # Como los modos de Claude Code (sin él, el pedido de siempre: un permiso
+    # Cómo corre (sin él, el pedido de siempre: un permiso
     # para escribir antes de implementar):
     #  - auto: implementa sin preguntar.
     #  - manual: pregunta antes de cada escritura o comando. Sólo el agente
     #    nativo puede frenar a mitad de camino, así que se usa ése.
     #  - plan: un planificador lee el repo y nada se toca hasta aprobar el plan.
     run_mode: Literal["auto", "manual", "plan", "ask", "talk", "selector"] | None = None
-    # Seguir en una sesión de código que ya existe, como el segundo mensaje de una sesión de Claude:
+    # Seguir en una sesión de código que ya existe:
     # la corrida nueva trabaja sobre la misma copia (con los cambios de los pedidos anteriores) y
     # recibe lo que se pidió y contestó antes. Si esa copia ya no está (se integró o se descartó) o
     # la carpeta es otra, arranca una sesión nueva. Antes cada pedido era una sesión aparte y el
-    # segundo «reemplazaba» al primero (experimento del 16/11, #19).
+    # segundo «reemplazaba» al primero (experimento del 16/11).
     session_id: str | None = Field(default=None, min_length=1, max_length=200)
     # Bifurcar una respuesta: la sesión nueva arranca sabiendo qué se pidió y qué se
     # contestó en la otra. Sólo vale para una sesión que nace: una que sigue ya tiene su historia.
@@ -388,7 +388,7 @@ class CodingWorkflowService:
         # borra al arrancar si no guarda trabajo.
         if not worktree.is_dir() or self.reads_in_place(self._resolve_workspace(request.workspace)):
             # La copia ya se integró (o se descartó): la sesión sigue con una copia nueva de la
-            # carpeta, como una sesión de Claude después de mergear. Antes arrancaba otra sesión y
+            # carpeta. Antes arrancaba otra sesión y
             # el hilo desaparecía de la pantalla (prueba en la app del 17/11).
             info, fresh = self._cut_worktree(request)
             try:

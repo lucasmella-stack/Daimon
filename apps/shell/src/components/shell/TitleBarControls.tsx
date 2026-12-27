@@ -36,8 +36,8 @@ async function runEdit(command: EditCommand, target: Element | null) {
 }
 
 /**
- * La barra de la ventana como la de Claude Desktop (5/11/2026 con la captura):
- * ☰ con el menú de la app (Archivo, Edición, Ver, Ir y Ayuda, como el de Claude),
+ * La barra de la ventana (5/11/2026 con la captura):
+ * ☰ con el menú de la app (Archivo, Edición, Ver, Ir y Ayuda),
  * plegar el costado, y atrás/adelante entre vistas.
  */
 export function TitleBarControls({

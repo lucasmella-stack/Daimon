@@ -6,8 +6,8 @@ import type { QueuedMessage } from "../../hooks/useMessageQueue";
 import { ChatPanel, type WorkMode } from "./ChatPanel";
 
 /**
- * «si está pensando o escribiendo no puedo mandarle otro mensaje… que quede pending como
- * en Claude». Lo que se escribe mientras piensa (Chat) o trabaja (Work) espera en cola y sale solo.
+ * «si está pensando o escribiendo no puedo mandarle otro mensaje… que quede
+ * pending». Lo que se escribe mientras piensa (Chat) o trabaja (Work) espera en cola y sale solo.
  * El compositor va simplificado, como en ChatPanel.test.tsx: acá importa lo que hace el panel.
  */
 

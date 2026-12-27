@@ -221,10 +221,10 @@ export function AgentSessionsRail({
     }
 
     return (
-      // `-mx-1`: el resaltado se estira un poco afuera y el texto queda alineado con el repo, como Claude.
+      // `-mx-1`: el resaltado se estira un poco afuera y el texto queda alineado con el repo.
       <div key={s.id} data-session-row={s.id} className="-mx-1 mb-0.5">
         <div
-          // Se arrastra a las columnas de Código para abrirla al lado (Lucas, 7/11, como Claude).
+          // Se arrastra a las columnas de Código para abrirla al lado.
           draggable={Boolean(onOpenSplit)}
           onDragStart={(event) => {
             event.dataTransfer.setData(SESSION_DRAG_TYPE, s.id);
@@ -236,7 +236,7 @@ export function AgentSessionsRail({
               : "text-(--ed-muted) hover:bg-(--ed-bg)/60 hover:text-(--ed-text)"
           }`}
         >
-          {/* Una sola línea, como el panel de Claude Code: la antigüedad vive en
+          {/* Una sola línea: la antigüedad vive en
               el tooltip y sólo se ocupa espacio cuando la sesión está trabajando. */}
           <button
             type="button"
@@ -342,8 +342,7 @@ export function AgentSessionsRail({
   return (
     <div className="flex h-full w-full flex-col">
       {/* Fila de repositorio: el nombre en su color (`--color-repo-title`) y en negrita (que se
-          distinga de los títulos de sesión, que van en gris) y el «+» a la derecha,
-          como el panel de código de Claude. Plegable cuando la lista tiene
+          distinga de los títulos de sesión, que van en gris) y el «+» a la derecha. Plegable cuando la lista tiene
           varios repos, para que ninguno ocupe la pantalla entera. */}
       <div className="group/repo flex shrink-0 items-center gap-1 px-2 py-1">
         {collapsible ? (
@@ -427,7 +426,7 @@ export function AgentSessionsRail({
 }
 
 /**
- * A la derecha del título, al lado del «…», como en Claude (7/11/2026): en qué anda la
+ * A la derecha del título, al lado del «…» (7/11/2026): en qué anda la
  * sesión. Lo que pide algo de Lucas gana —esperando su aprobación, fallada—; después trabajando,
  * su PR (ícono y número), en pausa y no leída. Quieta, nada. Un ícono por vez.
  */

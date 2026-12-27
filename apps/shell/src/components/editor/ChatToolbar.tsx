@@ -72,7 +72,7 @@ interface ChatToolbarProps {
 
 
 /**
- * La barra arriba del chat, como en Claude Code dentro de Claude Desktop: el
+ * La barra arriba del chat: el
  * nombre de la sesión, un ícono por panel y, al final, el ⋮ con las opciones de
  * la sesión (las mismas que el "…" de la lista). Un toque abre el panel a la
  * derecha del chat; otro lo cierra. El Editor no tiene ícono:

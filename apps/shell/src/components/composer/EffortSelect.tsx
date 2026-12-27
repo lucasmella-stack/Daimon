@@ -1,4 +1,4 @@
-// Calcado del selector de esfuerzo de Claude Code: "Esfuerzo Alto" arriba y
+// El selector de esfuerzo: "Esfuerzo Alto" arriba y
 // una pista de puntos de "Más rápido" a "Más inteligente" con una perilla que
 // viaja entre ellos. Las paradas son las variantes que el modelo tiene de
 // verdad (el host las saca de models.dev, como opencode), más "Default" al

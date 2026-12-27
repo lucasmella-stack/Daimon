@@ -140,7 +140,7 @@ export interface ShellSidebarProps {
   onToggleCollapsed?: () => void;
   /**
    * La marca, las secciones y el botón de plegar están en la barra de la ventana: el costado no
-   * los repite y, plegado, no ocupa nada (como Claude Desktop). Sin esto queda el riel de íconos.
+   * los repite y, plegado, no ocupa nada. Sin esto queda el riel de íconos.
    */
   chromeInTitleBar?: boolean;
 }
@@ -377,7 +377,7 @@ export function ShellSidebar({
         </div>
       ) : CODE_VIEWS.includes(activeView) ? (
         <>
-          {/* Modo código: como el panel de Claude Code — una acción para abrir
+          {/* Modo código: una acción para abrir
               sesión y, debajo, los repositorios con sus sesiones. Sin más
               entradas fijas: lo que importa acá es en qué estás trabajando. */}
           <div className="px-2">

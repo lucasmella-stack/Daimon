@@ -1,6 +1,5 @@
 /**
- * Lo de Ajustes que comparten el escritorio y el teléfono para mostrarlo igual (spec
- * 2026-11-26-ajustes-compartidos): la ficha de la persona con sus candados y su semana, cómo contesta
+ * Lo de Ajustes que comparten el escritorio y el teléfono para mostrarlo igual: la ficha de la persona con sus candados y su semana, cómo contesta
  * Daimon cuando acompaña, las personalidades listas y los topes de la proactividad. Puro: el
  * escritorio lo reexporta desde sus módulos de siempre (`app/profile.ts`, `app/companion.ts`…).
  */

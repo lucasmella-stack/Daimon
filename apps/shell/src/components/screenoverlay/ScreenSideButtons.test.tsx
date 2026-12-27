@@ -61,7 +61,7 @@ describe('ScreenSideButtons, los dos botones de la pantallita', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  // Spec 2026-10-18: señalar prende la estela; ya no hay cuenta ni recuadro.
+  // señalar prende la estela; ya no hay cuenta ni recuadro.
   it('mientras la estela mira, señalar queda apretado y tocarlo de nuevo la apaga', () => {
     placeWindowAt(100);
     const onPoint = vi.fn();

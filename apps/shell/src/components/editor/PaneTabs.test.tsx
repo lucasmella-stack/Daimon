@@ -6,7 +6,7 @@ import { PaneTabs } from "./PaneTabs";
 
 afterEach(() => cleanup());
 
-/** Lucas, 17/12: las pestañas del costado como las de Claude, cada una con su × para cerrarla. */
+/** Lucas, 17/12: las pestañas del costado, cada una con su × para cerrarla. */
 describe("PaneTabs", () => {
   const setup = () => {
     const onSelect = vi.fn();

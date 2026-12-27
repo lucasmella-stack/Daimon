@@ -1,6 +1,6 @@
 """build_spores.py no puede abortar cuando el compilador falla sin imprimir nada.
 
-Issue #180: `(r.stderr or r.stdout).strip().splitlines()[-1]` revienta con IndexError
+`(r.stderr or r.stdout).strip().splitlines()[-1]` revienta con IndexError
 si el compilador sale con error pero no escribe ni una línea (señal, OOM). El script
 debe contar el fallo y seguir, terminando con código de salida != 0 — nunca con un
 traceback. Acá ejecutamos el bucle REAL de main() con un compilador stub (el

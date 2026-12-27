@@ -126,7 +126,7 @@ class CompileSporeRequest(BaseModel):
     input_path: str
     # El label es parte del nombre del artefacto (`<label>.spore`): un nombre
     # simple, sin separadores ni `..`, o la salida se escapa de data/spores
-    # (issue #176).
+    # .
     domain_label: str = Field(pattern=r"^[A-Za-z0-9_-]+$")
     model_name: str = "Qwen/Qwen2.5-Coder-1.5B"
     codec: str = "lzma"

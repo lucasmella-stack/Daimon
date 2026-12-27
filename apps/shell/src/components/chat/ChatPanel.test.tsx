@@ -301,11 +301,11 @@ describe("ChatPanel: en Work, las preguntas van por Consulta y la respuesta se v
     fireEvent.click(screen.getByRole("button", { name: "Detener" }));
 
     await vi.waitFor(() => expect(onRunCommand).toHaveBeenCalledWith({ name: "cancel", argument: "" }));
-    // En marcha la tarea no se rotula en la conversación: la nombra el cartel de arriba del cuadro (#488).
+    // En marcha la tarea no se rotula en la conversación: la nombra el cartel de arriba del cuadro.
     expect(screen.queryAllByText("Responder leyendo el repositorio")).toHaveLength(0);
   });
 
-  // 18/11: como la ruedita de Claude: cuánto lleva, una vez, también en el chat. 1/12: el
+  // 18/11: cuánto lleva, una vez, también en el chat. 1/12: el
   // badge va en la fila de abajo del cuadro, como en el Editor; el recuadro se abre arriba.
   it("una tarea de Work en marcha dice debajo del cuadro por qué tarea va; al tocarlo, las tareas se abren arriba", () => {
     const run = {

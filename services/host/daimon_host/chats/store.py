@@ -1,8 +1,7 @@
 """Las charlas con Daimon que se guardan en el host.
 
 Hasta ahora cada charla vivía sólo en la ventana que la abrió (el localStorage del escritorio).
-El teléfono necesita encontrarlas en otro lado, y el espejo del servidor (spec
-2026-11-24-movil-daimon §7) también: por eso se guardan acá, con un `updated_at` por charla.
+El teléfono necesita encontrarlas en otro lado, y el espejo del servidor también: por eso se guardan acá, con un `updated_at` por charla.
 
 El espejo: cada cambio de una charla le pone el número siguiente de esta
 base (`rev`). Quien copia pide «lo que cambió después del número N» (`changes`) y suma lo que le falta

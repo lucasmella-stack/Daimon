@@ -58,7 +58,7 @@ export interface MenuItem {
   /** Una línea la separa de la fila anterior, sin título (p. ej. Eliminar, al pie). */
   divider?: boolean;
   /**
-   * Opciones que se abren al costado (como "Abrir en" de Claude): la fila no
+   * Opciones que se abren al costado (como "Abrir en"): la fila no
    * elige, abre. Con el mouse al pasar, con el teclado con → o Enter.
    */
   submenu?: MenuItem[];

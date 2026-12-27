@@ -50,7 +50,7 @@ export interface RunAnswerActions {
 export function RunTranscript({ objective, tasks, onOpenTerminal, missingKeys, answerActions, bubble = "editor", photo }: RunTranscriptProps) {
   // Con el modelo local un paso tarda minutos: algo tiene que moverse y decir qué hace, o la
   // corrida parece colgada. El reloj va una sola vez, arriba del cuadro (18/11).
-  // Como en Claude, los pasos intermedios van plegados y lo último que se dijo, a la vista: para una
+  // Los pasos intermedios van plegados y lo último que se dijo, a la vista: para una
   // función de una línea se leían cinco textos enteros antes de llegar al resultado (17/11).
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
   const last = lastAnswerIndex(tasks);

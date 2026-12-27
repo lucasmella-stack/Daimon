@@ -158,7 +158,7 @@ describe('AgentPrompt · sugerencia', () => {
     expect(onAcceptSuggestion).toHaveBeenCalledOnce();
   });
 
-  // «si presiono la flecha derecha que se rellene el input, como en Claude».
+  // «si presiono la flecha derecha que se rellene el input».
   it('con el cuadro vacío, la flecha derecha también acepta la sugerencia', () => {
     const onAcceptSuggestion = vi.fn();
     renderPrompt({ draft: '', suggestion: 'Integrar los cambios', onAcceptSuggestion });
@@ -189,7 +189,7 @@ describe('AgentPrompt · compacto', () => {
     expect(screen.getByTestId('model-select').dataset.compact).toBe('true');
   });
 
-  it('el modelo queda afuera del cuadro, debajo, como en Claude Code', () => {
+  it('el modelo queda afuera del cuadro, debajo', () => {
     renderPrompt({ draft: '' });
     const form = screen.getByRole('textbox').closest('form')!;
     expect(form.contains(screen.getByTestId('model-select'))).toBe(false);

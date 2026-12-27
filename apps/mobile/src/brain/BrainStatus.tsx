@@ -137,8 +137,7 @@ function ConnectedLines() {
 }
 
 /**
- * Los tres bloques de estado del Cerebro, como la barra del escritorio (`KernelSidebarStatus`; spec
- * 2026-11-24-movil-daimon §7 quater): la salud del equipo en vivo, lo conectado y los dispositivos.
+ * Los tres bloques de estado del Cerebro, como la barra del escritorio (`KernelSidebarStatus`): la salud del equipo en vivo, lo conectado y los dispositivos.
  * Monocromo; el color queda en los puntos de estado.
  */
 export function BrainStatus() {

@@ -6,7 +6,7 @@ import { PANE_META } from "./PaneStackView";
 const MAX_NAMED_PANES = 2;
 
 /**
- * Las pestañas de la columna de paneles, como las de Claude: una por panel abierto,
+ * Las pestañas de la columna de paneles: una por panel abierto,
  * con su ícono y su nombre, la del frente marcada, y cada una con su × para cerrarla. Antes sólo se
  * veía el nombre del panel del frente y una × suelta; para cambiar había que ir a la barra del chat.
  */
@@ -20,7 +20,7 @@ export function PaneTabs({
   panes: readonly PaneId[];
   /**
    * Los paneles que dibujan sus propias pestañas en esta fila (la Terminal, una por terminal): al
-   * frente, la suya se saca para no decir dos veces lo mismo, como Claude.
+   * frente, la suya se saca para no decir dos veces lo mismo.
    */
   ownTabs?: readonly PaneId[];
   active: PaneId | null;

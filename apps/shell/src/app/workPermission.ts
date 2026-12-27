@@ -1,10 +1,10 @@
 /**
- * El permiso para cambiar archivos en Work, como en Claude:
+ * El permiso para cambiar archivos en Work:
  *
  * - se pide al mandar el pedido, en el momento. Antes lo pedía el host cuando le tocaba al
  *   programador, y en la nube eso era minutos después, sin aviso (experimento del 16/11);
  * - «Permitir siempre en esta carpeta» vale mientras la app esté abierta y se revoca con
- *   «Volver a preguntar» (#20);
+ *   «Volver a preguntar»;
  * - en Ajustes se puede dejar de pedir del todo.
  *
  * Permitido, la corrida sale en modo Auto (`run_mode: "auto"`): el host no vuelve a preguntar.

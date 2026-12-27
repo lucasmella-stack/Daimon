@@ -107,7 +107,7 @@ def test_downloads_inside_a_dotfiles_repo_is_still_personal(tmp_path):
 
 
 # ── la carpeta que nombra el pedido ─────────────────────────────────────────────────────────
-# «lo que haría una app como Claude: que vaya a la carpeta que se le dijo; si está en
+# «que vaya a la carpeta que se le dijo; si está en
 # otra, que avise, pero que no levante un repo».
 
 

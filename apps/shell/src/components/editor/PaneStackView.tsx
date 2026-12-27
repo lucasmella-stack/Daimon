@@ -166,8 +166,7 @@ interface PaneStackViewProps {
 }
 
 /**
- * Las ventanas abiertas se apilan y se reparten el alto de la columna, al
- * estilo Claude. Cada `PaneId` se monta una sola vez mientras esté en la
+ * Las ventanas abiertas se apilan y se reparten el alto de la columna. Cada `PaneId` se monta una sola vez mientras esté en la
  * pila: agregar otra ventana no desmonta las que ya estaban (la terminal
  * conserva su sesión y el Editor su archivo abierto).
  */
@@ -246,7 +245,7 @@ export function PaneStackView({
     );
   }
 
-  // Con una sola ventana, sin encabezado (como Claude): el ícono resaltado arriba ya
+  // Con una sola ventana, sin encabezado: el ícono resaltado arriba ya
   // dice cuál es. Con dos o más, cada una dice cuál es; y el Editor, que no tiene
   // ícono arriba, siempre lleva el suyo.
   const framed = openPanes.length > 1 || openPanes[0] === "files";

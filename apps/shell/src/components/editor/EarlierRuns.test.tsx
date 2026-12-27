@@ -16,7 +16,7 @@ afterEach(cleanup);
 const run = (id: string, objective: string) =>
   ({ id, sessionId: "ses_1", objective, status: "completed", tasks: [] }) as unknown as AgentRunSummary;
 
-describe("EarlierRuns: el hilo de la sesión (#19)", () => {
+describe("EarlierRuns: el hilo de la sesión", () => {
   it("cada pedido anterior con su respuesta, en orden", () => {
     render(<EarlierRuns runs={[run("run_1", "Agregá doble"), run("run_2", "Ahora un test")]} />);
     const text = document.body.textContent ?? "";

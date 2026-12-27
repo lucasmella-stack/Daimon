@@ -62,10 +62,10 @@ function hasDetail(step: RunStep): boolean {
 }
 
 /**
- * Lo que el agente fue haciendo en una tarea, paso por paso. Como en Claude: una línea por paso, y al tocarla se abre lo que salió — el
+ * Lo que el agente fue haciendo en una tarea, paso por paso. Una línea por paso, y al tocarla se abre lo que salió — el
  * comando con su salida, el archivo con lo que cambió. Un comando además se puede ver en la
  * Terminal del Editor. El comando va en su bloque con el programa resaltado, y la salida debajo,
- * suelta (Lucas, 20/11, con una captura de Claude: «lo de la foto también ponéselo a Daimon»).
+ * suelta.
  * La lista no lleva recuadro: una línea a la izquierda, como lo que va pensando (22/11).
  */
 export function RunSteps({ steps, taskId, loadSteps = loadTaskSteps, live, onOpenTerminal }: RunStepsProps) {

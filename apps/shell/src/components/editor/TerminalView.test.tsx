@@ -87,7 +87,7 @@ describe("TerminalView", () => {
     expect(api.closeTab).toHaveBeenCalledWith(2);
   });
 
-  it("en el encabezado, como Claude: la única terminal también tiene ×, y cierra el panel (17/12)", () => {
+  it("en el encabezado: la única terminal también tiene ×, y cierra el panel (17/12)", () => {
     const { api } = fakeApi();
     const onClosePane = vi.fn();
     const slot = document.createElement("div");

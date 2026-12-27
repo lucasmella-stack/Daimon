@@ -1,6 +1,6 @@
 """El selector Local dice quién programa: `GET /v1/local-models` trae `code_model`.
 
-Experimento del 16/11/2026 (hallazgo #17): el selector decía «daimon-charla + Daimon» y el código lo
+Experimento del 16/11/2026: el selector decía «daimon-charla + Daimon» y el código lo
 escribía Mellum; el nombre no decía qué modelo hacía qué.
 """
 

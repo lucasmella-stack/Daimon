@@ -1,7 +1,7 @@
 import { IconLayoutSidebar, IconPlus } from '@tabler/icons-react';
 
 /**
- * Lo que queda de la barra lateral cuando en Código se esconde entera, como en Claude Code:
+ * Lo que queda de la barra lateral cuando en Código se esconde entera:
  * el botón para volver a abrirla y el `+` de una sesión nueva, a la izquierda de la barra de
  * arriba. Separados del nombre de la sesión por una línea.
  */

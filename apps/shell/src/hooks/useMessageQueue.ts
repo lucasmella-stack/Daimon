@@ -5,7 +5,7 @@ import type { PhotoAttachment } from "../app/photoAttachment";
 
 /**
  * Los mensajes que se escriben mientras Daimon piensa o trabaja: esperan su turno y salen solos, en
- * orden, cuando termina lo que está en curso — como en Claude. No depende del modelo:
+ * orden, cuando termina lo que está en curso. No depende del modelo:
  * la cola vive en la caja de texto, y cada mensaje sale por el mismo camino que si se mandara a mano.
  */
 export type QueueMode = "chat" | "work";

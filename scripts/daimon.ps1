@@ -88,7 +88,7 @@ $SERVICE_PORTS = @(
     @{ Name = "whisper"; Port = 8001; Env = "" },
     # NO es el 5173: ese es el default de Vite, y este preview vive detachado
     # tras `up` — en el 5173 le robaba el puerto a cualquier otro proyecto Vite
-    # de la máquina (issue #265).
+    # de la máquina.
     @{ Name = "shell"; Port = 5273; Env = "DAIMON_SHELL_PORT" }
 )
 
@@ -312,7 +312,7 @@ function Resolve-WhisperModel {
 # el nombre del script elegido para que la elección quede a la vista.
 # Igual que resolve_model_ctx del bash: la ventana del modelo local, de la misma
 # fuente que start-llm.ps1 (.daimon-runtime/local-model.env, default 16384).
-# El host la necesita para recortar la conversación del agente (#261).
+# El host la necesita para recortar la conversación del agente.
 # El núcleo local (DAIMON_LOCAL_NUCLEO=1), igual que el bash: la charla es Gemma E2B en el
 # procesador y la placa queda para Mellum, fijo, con el perfil de código (12/11/2026).
 function Test-NucleoOn { return ((Get-ScopedEnv "DAIMON_LOCAL_NUCLEO" "0") -eq "1") }
@@ -921,7 +921,7 @@ function Start-One {
     if ($Svc -eq "llm") { Invoke-OllamaUnloadAll }
     if (Test-Listening $port) {
         $dueno = Get-OwnerPid $port
-        # Issue #265: con el puerto en manos de un proceso ajeno, el "ya está"
+        # con el puerto en manos de un proceso ajeno, el "ya está"
         # y el status posterior mintían igual que el "caído" falso — la web que
         # respondía en ese puerto era la de otro proyecto. Sólo se declara
         # ajeno con la línea de comando LEÍDA y que no matchee el patrón: sin
@@ -1392,7 +1392,7 @@ function Invoke-Status {
         if (Test-Listening $port) {
             $dueno = Get-OwnerPid $port
             # Mismo criterio que Start-One: ajeno sólo con la línea de comando
-            # leída que no matchea el patrón (issue #265).
+            # leída que no matchea el patrón.
             $linea = $null
             if ($dueno) { $linea = Get-CommandLineOf $dueno }
             if ($dueno -and $linea -and -not (Test-OwnService $svc $dueno)) {
@@ -1479,7 +1479,7 @@ function Invoke-Status {
     }
     Write-Host ("  modelo de oído: " + (Resolve-WhisperModel))
     # Con el shell en manos de un proceso ajeno, la URL señalaría la web de
-    # otro proyecto: no imprimirla (issue #265).
+    # otro proyecto: no imprimirla.
     if (-not $shellAjeno -and (Test-Listening (Get-PortOf "shell"))) {
         Write-Host ""
         Write-Host ("  la app: http://127.0.0.1:" + (Get-PortOf "shell") + "/")
