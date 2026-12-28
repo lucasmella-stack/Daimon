@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { IconDownload, IconLoader2 } from "@tabler/icons-react";
+import { IconDownload } from "@tabler/icons-react";
 
 import { readAppUpdate, startAppUpdate, type AppUpdate } from "../../app/appUpdateApi";
 import { messageOf } from "../../app/errorText";
@@ -13,9 +13,9 @@ const IDLE_MS = 10 * 60_000;
 const WORKING_MS = 1000;
 
 function label(update: AppUpdate): string {
-  if (update.state === "bajando") return `Bajando ${update.progress} %`;
-  if (update.state === "instalando") return "Instalando…";
-  if (update.state === "reabriendo") return "Reabriendo…";
+  if (update.state === "bajando") return "Descargando";
+  if (update.state === "instalando") return "Instalando";
+  if (update.state === "reabriendo") return "Reabriendo";
   return "Actualizar Daimon";
 }
 
@@ -77,14 +77,14 @@ export function UpdateButton({ collapsed = false }: { collapsed?: boolean }) {
       disabled={working}
       aria-label={text}
       title={update.latest ? `Versión ${update.latest}` : undefined}
-      className="mb-1 w-full justify-center gap-2"
+      className="relative mb-1 w-full justify-center gap-2 overflow-hidden disabled:opacity-100"
     >
-      {working ? (
-        <IconLoader2 size={15} aria-hidden className="shrink-0 motion-safe:animate-spin" />
-      ) : (
-        <IconDownload size={15} aria-hidden className="shrink-0" />
+      {/* Por dónde va se ve en el botón, que se llena; sin número ni circulito. */}
+      {working && (
+        <span aria-hidden data-liquid className="liquid-fill" style={{ width: `${update.state === "bajando" ? update.progress : 100}%` }} />
       )}
-      {!collapsed && <span className="truncate tabular-nums">{text}</span>}
+      {(collapsed || !working) && <IconDownload size={15} aria-hidden className="relative shrink-0" />}
+      {!collapsed && <span className="relative truncate">{text}</span>}
     </Button>
   );
 }

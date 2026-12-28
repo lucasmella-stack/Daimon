@@ -8,6 +8,7 @@ import {
   IconFolder,
   IconGitBranch,
   IconGripVertical,
+  IconPlugConnected,
   IconWorld,
 } from '@tabler/icons-react';
 
@@ -29,6 +30,9 @@ export interface SummaryPaneProps {
   context: ContextUsage | null;
   connected: number;
   onOpenConnections: () => void;
+  /** Los conectores que Claude tiene en esta carpeta; sin ninguno no se muestra. */
+  connectors?: { on: number; total: number } | null;
+  onOpenConnectors?: () => void;
   artifacts: RunArtifact[];
   diff: { files: number; additions: number; deletions: number };
   /** Un diff que falló o que todavía no llegó no es "sin cambios". */
@@ -123,6 +127,11 @@ export function SummaryPane(props: SummaryPaneProps) {
           <RowButton icon={<IconWorld size={14} />} onClick={props.onOpenRemote}>
             {remoteLabel(props.remoteHost)}
           </RowButton>
+          {props.connectors && (
+            <RowButton icon={<IconPlugConnected size={14} />} onClick={() => props.onOpenConnectors?.()}>
+              {`${props.connectors.on} de ${props.connectors.total} conectores`}
+            </RowButton>
+          )}
         </>
       ),
     },

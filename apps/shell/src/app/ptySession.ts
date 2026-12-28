@@ -13,6 +13,8 @@ export interface PtyTerminal {
   focus: () => void;
   dispose: () => void;
   getSelection: () => string;
+  clearSelection: () => void;
+  onSelectionChange: (listener: () => void) => unknown;
   onData: (listener: (data: string) => void) => unknown;
   onResize: (listener: (size: { cols: number; rows: number }) => void) => unknown;
   attachCustomKeyEventHandler: (handler: (event: KeyboardEvent) => boolean) => void;
@@ -110,6 +112,7 @@ export class PtySession {
   private typing: string[] = [];
   /** El shell ya escribió algo (su prompt): antes de eso, lo tipeado saldría repetido arriba. */
   private shellSpoke = false;
+  private readonly selectionListeners = new Set<() => void>();
   private readonly host: HTMLDivElement;
   private readonly deps: PtySessionDeps;
 
@@ -178,6 +181,21 @@ export class PtySession {
     this.term?.clear();
   }
 
+  /** Lo marcado con el mouse, sin los renglones vacíos de los bordes. */
+  selection(): string {
+    return (this.term?.getSelection() ?? "").replace(/^(?:[ \t]*\n)+|\s+$/g, "");
+  }
+
+  clearSelection(): void {
+    this.term?.clearSelection();
+  }
+
+  /** Avisa cada vez que cambia lo marcado, también si se desmarca solo. Devuelve cómo dejar de escuchar. */
+  onSelection(listener: () => void): () => void {
+    this.selectionListeners.add(listener);
+    return () => this.selectionListeners.delete(listener);
+  }
+
   /** Oculta o sin cargar todavía, el foco espera a que se muestre. */
   focus(): void {
     this.wantsFocus = !(this.term && this.host.isConnected);
@@ -221,6 +239,7 @@ export class PtySession {
       this.term = term;
       term.open(this.host);
       term.attachCustomKeyEventHandler((event) => this.handleKey(event));
+      term.onSelectionChange(() => this.selectionListeners.forEach((listener) => listener()));
       term.onData((data) => this.send({ type: "input", data }));
       term.onResize(({ cols, rows }) => this.send({ type: "resize", cols, rows }));
       for (const text of this.waiting.splice(0)) term.write(dim(text));

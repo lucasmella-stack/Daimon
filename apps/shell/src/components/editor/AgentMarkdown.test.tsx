@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 import { AgentMarkdown } from './AgentMarkdown';
 import css from '../../index.css?raw';
@@ -8,6 +8,19 @@ import css from '../../index.css?raw';
 afterEach(cleanup);
 
 describe('AgentMarkdown', () => {
+  // 28/12, Lucas: los códigos que da el Editor no tenían un ícono para copiarlos.
+  it('cada bloque de código tiene su ícono, y copia sólo ese código sin el renglón final', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    render(<AgentMarkdown text={'Usá `pnpm`.\n\n```bash\npnpm install\n  pnpm dev\n```\n\n```\notro\n```'} />);
+    const buttons = screen.getAllByRole('button', { name: 'Copiar' });
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[0]!);
+    expect(writeText.mock.calls).toEqual([['pnpm install\n  pnpm dev']]);
+    expect(await screen.findByRole('button', { name: 'Copiado' })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
   it('los títulos y las negritas se ven con formato', () => {
     const { container } = render(<AgentMarkdown text={'## Pendientes\n\n**Bloqueantes:** ninguno'} />);
     expect(screen.getByRole('heading', { name: 'Pendientes' })).toBeTruthy();

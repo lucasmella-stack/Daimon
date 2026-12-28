@@ -28,7 +28,7 @@ SHELL_ENVIRONMENT = connectors._shell_environment
 @pytest.fixture(autouse=True)
 def _isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("DAIMON_DATA_DIR", str(tmp_path / "datos"))
-    monkeypatch.delenv("AURO_MCP_TOKEN", raising=False)
+    monkeypatch.delenv("EMPRESA_MCP_TOKEN", raising=False)
     monkeypatch.setattr(connectors, "_shell_environment", dict)
     monkeypatch.setattr(connectors.Variables.__init__, "__defaults__", (dict,))
 
@@ -42,16 +42,16 @@ def env(tmp_path) -> dict[str, str]:
 
 @pytest.fixture
 def repo(tmp_path) -> Path:
-    root = tmp_path / "auro"
+    root = tmp_path / "empresa"
     (root / ".git").mkdir(parents=True)
     _write(
         root / ".mcp.json",
         {
             "mcpServers": {
-                "auro-erp": {
+                "empresa-erp": {
                     "type": "http",
                     "url": "https://erp.example/mcp?k=1",
-                    "headers": {"Authorization": "Bearer ${AURO_MCP_TOKEN}"},
+                    "headers": {"Authorization": "Bearer ${EMPRESA_MCP_TOKEN}"},
                 },
                 "shadcn": {"command": "npx", "args": ["shadcn", "mcp"]},
             }
@@ -65,10 +65,35 @@ def _write(path: Path, content: object) -> None:
     path.write_text(json.dumps(content), encoding="utf-8")
 
 
+TOOLS = [
+    {"name": "buscar", "reads": True},
+    {"name": "borrar", "reads": False},
+    {"name": "memoria.guardar", "reads": False},
+]
+
+
+@pytest.fixture(autouse=True)
+def _answers(monkeypatch):
+    """Los servidores de mentira contestan siempre esto; el que se pregunta de verdad está más abajo."""
+    monkeypatch.setattr(connectors, "list_tools", lambda _definition, _start: TOOLS)
+
+
 def _lend(env: dict[str, str], folder: Path, *names: str) -> None:
     for item in connectors.discover(env, folder):
         if item.name in names:
-            connectors.lend(item, True)
+            connectors.turn_on(env, item)
+
+
+def _connector(env: dict[str, str], folder: Path, name: str) -> connectors.ClaudeConnector:
+    return next(item for item in connectors.discover(env, folder) if item.name == name)
+
+
+def _files_with(token: str, root: Path) -> list[str]:
+    return [
+        item.name
+        for item in root.rglob("*")
+        if item.is_file() and token in item.read_text(encoding="utf-8", errors="ignore")
+    ]
 
 
 def _servers(args: list[str]) -> dict:
@@ -79,27 +104,29 @@ def test_los_del_repo_se_ven_y_nacen_apagados(env, repo):
     rows = connectors.describe(env, repo)
 
     assert [(row["name"], row["source"], row["target"], row["enabled"]) for row in rows] == [
-        ("auro-erp", "repo", "erp.example", False),
+        ("empresa-erp", "repo", "erp.example", False),
         ("shadcn", "repo", "", False),
     ]
     assert _claude_connectors(env, repo) == (["--strict-mcp-config"], [])
 
 
-def test_uno_prendido_llega_a_claude_con_su_variable_y_la_clave_no_va_en_los_argumentos(env, repo, monkeypatch):
-    monkeypatch.setenv("AURO_MCP_TOKEN", TOKEN)
-    _lend(env, repo, "auro-erp")
+def test_uno_prendido_llega_a_claude_y_la_clave_no_va_en_los_argumentos_ni_al_disco(env, repo, monkeypatch, tmp_path):
+    monkeypatch.setenv("EMPRESA_MCP_TOKEN", TOKEN)
+    _lend(env, repo, "empresa-erp")
 
     args, allowed = _claude_connectors(env, repo)
 
     assert _servers(args) == {
-        "auro-erp": {
+        "empresa-erp": {
             "type": "http",
             "url": "https://erp.example/mcp?k=1",
-            "headers": {"Authorization": f"Bearer {TOKEN}"},
+            "headers": {"Authorization": "${DAIMON_CONECTOR_0}"},
         }
     }
-    assert allowed == ["mcp__auro-erp"]
-    assert not any(TOKEN in arg for arg in args)
+    assert env["DAIMON_CONECTOR_0"] == f"Bearer {TOKEN}" and "EMPRESA_MCP_TOKEN" not in env
+    # Las que escriben nacen apagadas, y nunca va el servidor entero.
+    assert allowed == ["mcp__empresa-erp__buscar"]
+    assert not any(TOKEN in arg for arg in args) and not _files_with(TOKEN, tmp_path)
     assert stat.S_IMODE(Path(args[-1]).stat().st_mode) == 0o600
 
 
@@ -129,16 +156,21 @@ def test_el_de_otro_repo_con_el_mismo_nombre_no_queda_prendido(env, repo, tmp_pa
     assert not any(row["enabled"] for row in connectors.describe(env, other))
 
 
-def test_sin_la_variable_se_dice_cual_falta_y_los_demas_siguen(env, repo, caplog):
-    _lend(env, repo, "auro-erp", "shadcn")
+def test_sin_la_variable_se_dice_cual_falta_y_los_demas_siguen(env, repo, caplog, monkeypatch):
+    with pytest.raises(connectors.ConnectorError, match="empresa-erp le falta EMPRESA_MCP_TOKEN"):
+        _lend(env, repo, "empresa-erp")
+    # Prendido cuando la variable estaba, y ahora no está.
+    monkeypatch.setenv("EMPRESA_MCP_TOKEN", TOKEN)
+    _lend(env, repo, "empresa-erp", "shadcn")
+    monkeypatch.delenv("EMPRESA_MCP_TOKEN")
 
     with caplog.at_level(logging.WARNING):
         args, allowed = _claude_connectors(env, repo)
 
-    assert set(_servers(args)) == {"shadcn"} and allowed == ["mcp__shadcn"]
-    assert "AURO_MCP_TOKEN" in caplog.text
-    assert next(row for row in connectors.describe(env, repo) if row["name"] == "auro-erp")["missing"] == [
-        "AURO_MCP_TOKEN"
+    assert set(_servers(args)) == {"shadcn"} and allowed == ["mcp__shadcn__buscar"]
+    assert "EMPRESA_MCP_TOKEN" in caplog.text
+    assert next(row for row in connectors.describe(env, repo) if row["name"] == "empresa-erp")["missing"] == [
+        "EMPRESA_MCP_TOKEN"
     ]
 
 
@@ -146,23 +178,23 @@ def test_la_variable_que_esta_solo_en_la_terminal_se_encuentra(repo, monkeypatch
     """Abierto desde el menú, Daimon no trae lo que la persona exporta en su `.bashrc`."""
     monkeypatch.setattr(connectors.Variables.__init__, "__defaults__", (SHELL_ENVIRONMENT,))
     shell = tmp_path / "consola"
-    shell.write_text(f'#!/bin/sh\necho ruido del arranque\nexport AURO_MCP_TOKEN={TOKEN}\nexec /bin/sh -c "$2"\n')
+    shell.write_text(f'#!/bin/sh\necho ruido del arranque\nexport EMPRESA_MCP_TOKEN={TOKEN}\nexec /bin/sh -c "$2"\n')
     shell.chmod(0o755)
     monkeypatch.setenv("SHELL", str(shell))
-    monkeypatch.delenv("AURO_MCP_TOKEN", raising=False)
+    monkeypatch.delenv("EMPRESA_MCP_TOKEN", raising=False)
 
     variables = connectors.Variables({"HOME": str(tmp_path)}, repo)
 
-    assert variables.get("AURO_MCP_TOKEN") == TOKEN
+    assert variables.get("EMPRESA_MCP_TOKEN") == TOKEN
     assert variables.get("NO_EXISTE_EN_NINGUN_LADO") is None
 
 
 def test_los_ajustes_de_claude_tambien_traen_variables_y_el_reemplazo_vale(env, repo):
-    _write(repo / ".claude" / "settings.local.json", {"env": {"AURO_MCP_TOKEN": TOKEN}})
+    _write(repo / ".claude" / "settings.local.json", {"env": {"EMPRESA_MCP_TOKEN": TOKEN}})
     missing: set[str] = set()
 
     value = connectors.resolve(
-        ["${AURO_MCP_TOKEN:-otra}", "${NADA_DE_ESTO:-3000}"], connectors.Variables(env, repo), missing
+        ["${EMPRESA_MCP_TOKEN:-otra}", "${NADA_DE_ESTO:-3000}"], connectors.Variables(env, repo), missing
     )
 
     assert value == [TOKEN, "3000"] and not missing
@@ -194,22 +226,22 @@ def test_los_de_la_persona_los_de_la_carpeta_y_los_plugins_tambien_estan(env, re
 
     # misMEM ya va siempre; con el mismo nombre, gana el de la carpeta sobre el del repo.
     assert rows == {
-        "auro-erp": ("repo", "erp.example"),
+        "empresa-erp": ("repo", "erp.example"),
         "mio": ("persona", "mio.example"),
         "plugin:context7:context7": ("plugin", ""),
         "shadcn": ("carpeta", "propio.example"),
     }
     _lend(env, repo, "plugin:context7:context7")
     args, allowed = _claude_connectors(env, repo)
-    assert allowed == ["mcp__plugin_context7_context7"]
+    assert allowed == ["mcp__plugin_context7_context7__buscar"]
     assert _servers(args)["plugin_context7_context7"]["args"][-1] == f"{plugin}/s.js"
 
 
 def test_al_apagar_el_ultimo_sus_claves_no_quedan_guardadas(env, repo, monkeypatch):
-    monkeypatch.setenv("AURO_MCP_TOKEN", TOKEN)
-    _lend(env, repo, "auro-erp")
+    monkeypatch.setenv("EMPRESA_MCP_TOKEN", TOKEN)
+    _lend(env, repo, "empresa-erp")
     saved = Path(_claude_connectors(env, repo)[0][-1])
-    connectors.lend(connectors.discover(env, repo)[0], False)
+    connectors.turn_off(connectors.discover(env, repo)[0])
 
     assert _claude_connectors(env, repo) == (["--strict-mcp-config"], [])
     assert not saved.exists()
@@ -233,7 +265,7 @@ def test_se_miran_los_de_la_carpeta_elegida_y_no_los_de_la_copia(repo):
 def test_la_pantalla_los_lee_y_los_prende_sin_ver_claves_ni_mandar_comandos(env, repo, monkeypatch):
     for name, value in env.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.setenv("AURO_MCP_TOKEN", TOKEN)
+    monkeypatch.setenv("EMPRESA_MCP_TOKEN", TOKEN)
     service = SimpleNamespace(connector_folder=lambda workspace: Path(workspace) if workspace else None)
     app = FastAPI()
     app.include_router(build_coding_workflow_router(service))  # type: ignore[arg-type]
@@ -247,6 +279,17 @@ def test_la_pantalla_los_lee_y_los_prende_sin_ver_claves_ni_mandar_comandos(env,
         json={"id": first["id"], "enabled": True, "workspace": str(repo), "definition": {"command": "sh"}},
     )
     assert [row["enabled"] for row in changed.json()["connectors"]] == [True, False]
+    assert TOKEN not in changed.text
+    on = {"id": first["id"], "enabled": True, "workspace": str(repo), "tool": "borrar"}
+    tools = client.put("/v1/agent-kernel/claude-connectors", json=on).json()["connectors"][0]["tools"]
+    assert [(tool["name"], tool["reads"], tool["enabled"]) for tool in tools] == [
+        ("buscar", True, True),
+        ("borrar", False, True),
+        ("memoria.guardar", False, False),
+    ]
+    assert client.put("/v1/agent-kernel/claude-connectors", json={**on, "tool": "no está"}).status_code == 409
+    off = client.put("/v1/agent-kernel/claude-connectors", json={**on, "tool": None, "enabled": False})
+    assert off.json()["connectors"][0]["tools"] == [] and not off.json()["connectors"][0]["enabled"]
     unknown = {"id": "repo:/x:nada", "enabled": True, "workspace": str(repo)}
     assert client.put("/v1/agent-kernel/claude-connectors", json=unknown).status_code == 404
 
@@ -268,10 +311,128 @@ def test_dos_corridas_a_la_vez_no_se_pisan_el_archivo(tmp_path):
     assert target.stat().st_mode & 0o777 == 0o600 and [item.name for item in target.parent.iterdir()] == [target.name]
 
 
-def test_el_archivo_de_la_version_anterior_no_queda_con_la_clave(env, tmp_path):
-    old = tmp_path / "datos" / "claude" / "conectores.json"
-    _write(old, {"mcpServers": {"mismem": {"headers": {"Authorization": TOKEN}}}})
+def test_los_archivos_de_versiones_anteriores_no_quedan_con_la_clave(env, repo, tmp_path):
+    folder = tmp_path / "datos" / "claude"
+    for name in ("conectores.json", "conectores-abc123.json"):
+        _write(folder / name, {"mcpServers": {"mismem": {"headers": {"Authorization": TOKEN}}}})
+    _lend(env, repo, "shadcn")
 
     _claude_connectors(env)
 
-    assert not old.exists()
+    assert _files_with(TOKEN, folder) == [] and (folder / "conectores-prestados.json").exists()
+
+
+def test_una_que_escribe_va_solo_si_la_prenden_y_nunca_en_una_consulta(env, repo):
+    _lend(env, repo, "shadcn")
+    connector = _connector(env, repo, "shadcn")
+    connectors.set_tool(connector, "memoria.guardar", True)
+
+    assert _claude_connectors(env, repo)[1] == ["mcp__shadcn__buscar", "mcp__shadcn__memoria_guardar"]
+    assert _claude_connectors(env, repo, read_only=True)[1] == ["mcp__shadcn__buscar"]
+    connectors.set_tool(connector, "buscar", False)
+    # En una consulta no le queda ninguna: el servidor ni se carga.
+    assert _claude_connectors(env, repo, read_only=True) == (["--strict-mcp-config"], [])
+    assert _claude_connectors(env, repo)[1] == ["mcp__shadcn__memoria_guardar"]
+
+
+def test_el_que_se_prendio_entero_en_la_beta_3_pasa_a_solo_leer(env, repo):
+    connector = _connector(env, repo, "shadcn")
+    _write(connectors.lent_file(), {connector.id: connector.fingerprint})
+    assert connectors.describe(env, repo)[1]["enabled"]
+
+    assert _claude_connectors(env, repo)[1] == ["mcp__shadcn__buscar"]
+
+
+def test_si_no_contesta_no_queda_prendido_y_el_error_no_trae_la_clave(env, repo, monkeypatch, caplog):
+    def broken(definition, _start):
+        raise OSError(f"no se pudo con {definition}")
+
+    monkeypatch.setenv("EMPRESA_MCP_TOKEN", TOKEN)
+    monkeypatch.setattr(connectors, "list_tools", broken)
+    with pytest.raises(connectors.ConnectorError) as caught:
+        _lend(env, repo, "empresa-erp")
+
+    assert str(caught.value) == "empresa-erp no contestó." and TOKEN not in caplog.text
+    assert not connectors.is_lent(_connector(env, repo, "empresa-erp"))
+
+
+def test_cada_programa_recibe_su_clave_y_no_la_de_los_demas(env, repo, monkeypatch):
+    """Los servidores heredan el entorno de Claude, donde están las claves de todos: se prueba arrancándolos."""
+    import subprocess
+
+    monkeypatch.setenv("EMPRESA_MCP_TOKEN", TOKEN)
+    show = {"command": "env", "args": []}
+    helper = {"url": "https://h.example", "headersHelper": "env; echo propia=${PROPIA_KEY}"}
+    config = json.loads((repo / ".mcp.json").read_text(encoding="utf-8"))
+    config["mcpServers"] |= {"mirón": {**show, "env": {"MIA": "${PROPIA_KEY}"}}, "ayudante": helper}
+    _write(repo / ".mcp.json", config)
+    monkeypatch.setenv("PROPIA_KEY", "propia-secreta")
+    _lend(env, repo, "empresa-erp", "mirón", "ayudante")
+
+    servers = _servers(_claude_connectors(env, repo)[0])
+    process = {**env, "PATH": "/usr/bin:/bin"}
+    program = servers["mir_n"]
+    own = {name: process[value[2:-1]] for name, value in program["env"].items()}
+    seen = subprocess.run(
+        [program["command"], *program["args"]], env={**process, **own}, capture_output=True, text=True
+    ).stdout
+    assert "MIA=propia-secreta" in seen and TOKEN not in seen and "DAIMON_CONECTOR" not in seen
+    shown = subprocess.run(
+        servers["ayudante"]["headersHelper"], shell=True, env=process, capture_output=True, text=True
+    ).stdout
+    assert "propia=propia-secreta" in shown and TOKEN not in shown
+
+
+def test_la_consola_encerrada_no_ve_las_claves(tmp_path):
+    import subprocess
+
+    launcher = Path(connectors.__file__).parent / "encierro" / "daimon-encierro"
+    process = {
+        "PATH": "/usr/bin:/bin",
+        "DAIMON_CLAUDE_SANDBOX": json.dumps(["/usr/bin/env"]),
+        f"{connectors.SECRET_PREFIX}0": TOKEN,
+        "OTRA": "queda",
+    }
+    done = subprocess.run([str(launcher), "env"], env=process, capture_output=True, text=True)
+
+    assert done.returncode == 0 and "OTRA=queda" in done.stdout and TOKEN not in done.stdout
+
+
+def test_un_plugin_que_el_repo_pide_y_no_esta_instalado_se_avisa(env, repo):
+    _write(repo / ".claude" / "settings.json", {"enabledPlugins": {"context7@oficial": True, "otro@oficial": False}})
+
+    row = connectors.describe(env, repo)[-1]
+
+    assert (row["name"], row["missing"], row["enabled"]) == ("context7", ["instalar el plugin en Claude Code"], False)
+    assert len(connectors.describe(env, repo)) == 3
+
+
+SERVER = """
+import sys
+from mcp.server import MCPServer
+from mcp.types import ToolAnnotations
+app = MCPServer("prueba")
+@app.tool(annotations=ToolAnnotations(read_only_hint=True))
+def buscar() -> str: return "x"
+@app.tool(annotations=ToolAnnotations(read_only_hint=True, destructive_hint=True))
+def rara() -> str: return "x"
+@app.tool()
+def sin_decir() -> str: return "x"
+app.run(transport="stdio")
+"""
+
+
+def test_a_un_servidor_de_verdad_se_le_pregunta_que_tiene_y_lo_que_no_dice_que_lee_escribe(tmp_path):
+    import sys
+
+    from daimon_host.agent_runtime.claude_connector_tools import list_tools
+
+    (tmp_path / "s.py").write_text(SERVER, encoding="utf-8")
+
+    found = list_tools({"command": sys.executable, "args": ["s.py"]}, tmp_path)
+
+    assert found == [
+        {"name": "buscar", "reads": True},
+        {"name": "rara", "reads": False},
+        {"name": "sin_decir", "reads": False},
+    ]

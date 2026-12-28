@@ -140,14 +140,16 @@ _CLAUDE_ANSWER_TOOLS = "Read,Glob,Grep,WebSearch,WebFetch,ToolSearch"
 _CLAUDE_ANSWER_ALLOWED = f"WebFetch,WebSearch,{_MISMEM_READ}"
 
 
-def _claude_connectors(env: dict[str, str], folder: Path | None = None) -> tuple[list[str], list[str]]:
+def _claude_connectors(
+    env: dict[str, str], folder: Path | None = None, *, read_only: bool = False
+) -> tuple[list[str], list[str]]:
     """Con qué conectores arranca Claude Code lanzado por Daimon: misMEM y los que la persona prestó.
 
     Por defecto el programa carga TODOS los de la cuenta (correo, Drive, calendario, tienda…): son
     unas 140 herramientas que no puede usar acá —no están permitidas— y que igual viajan en cada
     turno y demoran el arranque. Medido el 30/11 con el programa real, un «hola»: 5,6 s con todos,
-    1,9 s sin ninguno. Se le pasa una configuración propia en un archivo que sólo lee la persona: las
-    claves no van en la línea de comandos, donde las vería cualquier proceso.
+    1,9 s sin ninguno. Se le pasa una configuración propia en un archivo que sólo lee la persona. Las
+    claves no van ahí ni en la línea de comandos: completan `env`, y el archivo las nombra.
 
     `folder` es la carpeta de la persona, no la copia (`claude_connectors`). Devuelve los argumentos
     y las herramientas que se suman a las permitidas. Sin ninguno, o si no se pueden preparar,
@@ -155,26 +157,27 @@ def _claude_connectors(env: dict[str, str], folder: Path | None = None) -> tuple
     """
     strict = ["--strict-mcp-config"]
     try:
-        lent = claude_connectors.lent_servers(env, folder)
-    except (OSError, ValueError, TypeError) as exc:
+        lent = claude_connectors.lent_servers(env, folder, read_only=read_only)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
         logger.warning("claude: no se pudieron preparar los conectores (%s)", type(exc).__name__)
-        lent = {}
-    servers: dict[str, Any] = {**lent, **claude_connectors.always_on(env)}
-    # Uno por carpeta: dos corridas a la vez en repos distintos no se pisan la lista.
-    key = hashlib.sha256(str(folder or "").encode()).hexdigest()[:12]
-    target = data_dir() / "claude" / f"conectores-{key}.json"
+        return strict, []
+    # Uno por carpeta y por modo: dos corridas a la vez no se pisan la lista.
+    key = hashlib.sha256(f"{folder or ''}{'?' if read_only else ''}".encode()).hexdigest()[:12]
+    target = data_dir() / "claude" / f"mcp-{key}.json"
     try:
-        # Hasta la 0.1.1-beta.1 era uno solo, con la clave de misMEM adentro.
-        target.with_name("conectores.json").unlink(missing_ok=True)
-        if not servers:
-            # Apagado el último, sus claves no quedan guardadas.
+        # Hasta la 0.1.1-beta.3 las claves quedaban escritas en estos: uno por carpeta que se haya usado.
+        for old in (target.with_name("conectores.json"), *target.parent.glob("conectores-*.json")):
+            if old != claude_connectors.lent_file():
+                old.unlink(missing_ok=True)
+        if not lent.servers:
             target.unlink(missing_ok=True)
             return strict, []
-        claude_connectors.write_private(target, {"mcpServers": servers})
+        claude_connectors.write_private(target, {"mcpServers": lent.servers})
     except OSError as exc:
         logger.warning("claude: no se pudieron guardar los conectores (%s); arranca sin ellos", type(exc).__name__)
         return strict, []
-    return [*strict, "--mcp-config", str(target)], [f"mcp__{name}" for name in lent]
+    env.update(lent.secrets)
+    return [*strict, "--mcp-config", str(target)], lent.tools
 
 
 def _source_folder(context: dict[str, Any]) -> Path | None:
@@ -298,7 +301,9 @@ class _CodingCliMixin(_ExecutorBase):
             model_args += ["--effort", effort]
 
         # En otro hilo: puede preguntarle las variables a la terminal de la persona, que tarda segundos.
-        connectors, lent_tools = await asyncio.to_thread(_claude_connectors, env, _source_folder(context))
+        connectors, lent_tools = await asyncio.to_thread(
+            _claude_connectors, env, _source_folder(context), read_only=read_only
+        )
         confinement = _claude_confinement(workspace, env, read_only=read_only)
 
         async def attempt(session: list[str]) -> tuple[int, ClaudeStream]:

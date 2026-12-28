@@ -3,15 +3,18 @@
 Hasta el 28/12 Daimon lo arrancaba sólo con misMEM: en un repo con su `.mcp.json`, Claude contestaba
 que no tenía ninguno. Acá se listan los que Claude Code usaría en esa carpeta y se agregan los que la
 persona prendió, uno por uno. Nacen apagados: adentro de Daimon el programa no puede preguntar antes
-de cada llamada, así que prender uno es dejarlo usar entero.
+de cada llamada. Al prender uno se le pregunta qué herramientas tiene (`claude_connector_tools`) y
+arrancan prendidas sólo las que declara de lectura; las que escriben las prende la persona, y en una
+consulta no van nunca. Hasta la beta.3 prender uno era habilitarlo entero, también para borrar.
 
 Tres cuidados, porque un servidor `stdio` es un programa que corre fuera del encierro:
 
 - El `.mcp.json` se lee del repo de la persona, nunca de la copia donde escribe el agente, y los
   programas arrancan parados en ese repo.
 - Lo prendido vale para esa definición: si el comando o la dirección cambian, vuelve a estar apagado.
-- Las variables (`${AURO_MCP_TOKEN}`) se resuelven acá y van a un archivo que sólo lee la persona y
-  que el agente no ve. No pasan al entorno de Claude, donde las leería cualquier comando.
+- Las claves no se guardan: el archivo que lee Claude nombra variables (`${DAIMON_CONECTOR_0}`) y el
+  valor va en el entorno de ese proceso. De ahí las saca `daimon-encierro` antes de cada comando de la
+  consola, y `env -u` antes de cada servidor que es un programa: cada uno recibe sólo la suya.
 """
 
 from __future__ import annotations
@@ -32,12 +35,17 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from ..paths import data_dir
+from .claude_connector_tools import list_tools
 
 logger = logging.getLogger(__name__)
 
 #: Va siempre y con sus propias herramientas permitidas (`cli_agents`): no se ofrece dos veces.
 _ALWAYS = "mismem"
 _VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
+#: El comienzo de las variables que llevan las claves. `encierro/daimon-encierro` borra todo lo que empieza así.
+SECRET_PREFIX = "DAIMON_CONECTOR_"
+#: Donde una clave puede estar escrita tal cual, sin variable.
+_SECRET_FIELDS = frozenset({"headers", "env"})
 _NOT_IN_TOOL_NAME = re.compile(r"[^A-Za-z0-9_-]")
 _SHELL_TIMEOUT_SECS = 5.0
 _write_lock = threading.Lock()
@@ -171,7 +179,7 @@ def discover(env: dict[str, str], folder: Path | None) -> list[ClaudeConnector]:
     return sorted(found.values(), key=lambda item: item.name.lower())
 
 
-def _lent_file() -> Path:
+def lent_file() -> Path:
     # Adentro de `claude/`, que el agente no puede leer ni escribir (`cli_agents._claude_confinement`).
     return data_dir() / "claude" / "conectores-prestados.json"
 
@@ -190,19 +198,75 @@ def write_private(target: Path, content: dict[str, Any]) -> None:
         raise
 
 
+class ConnectorError(RuntimeError):
+    """No se pudo prender; el texto es para la persona y no trae nada del servidor."""
+
+
+def _entry(connector: ClaudeConnector) -> dict[str, Any] | None:
+    """Lo guardado de ese conector, si sigue siendo la misma definición. Sin `tools`, viene de la beta.3."""
+    saved = _read(lent_file()).get(connector.id)
+    if isinstance(saved, str):
+        saved = {"fingerprint": saved}
+    return saved if isinstance(saved, dict) and saved.get("fingerprint") == connector.fingerprint else None
+
+
 def is_lent(connector: ClaudeConnector) -> bool:
-    return _read(_lent_file()).get(connector.id) == connector.fingerprint
+    return _entry(connector) is not None
 
 
-def lend(connector: ClaudeConnector, enabled: bool) -> None:
-    """Prende o apaga uno, atado a cómo está definido ahora."""
+def _save(connector: ClaudeConnector, change: Callable[[dict[str, Any] | None], dict[str, Any] | None]) -> None:
     with _write_lock:
-        lent = _read(_lent_file())
-        if enabled:
-            lent[connector.id] = connector.fingerprint
-        else:
+        lent = _read(lent_file())
+        entry = change(_entry(connector))
+        if entry is None:
             lent.pop(connector.id, None)
-        write_private(_lent_file(), lent)
+        else:
+            lent[connector.id] = entry
+        write_private(lent_file(), lent)
+
+
+def turn_on(env: dict[str, str], connector: ClaudeConnector) -> None:
+    """Lo prende con las herramientas que sólo leen, atado a cómo está definido ahora.
+
+    Raises:
+        ConnectorError: le falta una variable o no contestó.
+    """
+    missing: set[str] = set()
+    definition = resolve(connector.definition, Variables(env, connector.root), missing)
+    if missing:
+        raise ConnectorError(f"A {connector.name} le falta {', '.join(sorted(missing))}.")
+    try:
+        tools = list_tools(definition, connector.root or _home(env))
+    except Exception as exc:  # noqa: BLE001 — red, permiso o programa: para la persona es lo mismo
+        # Sólo el tipo: el texto del error puede traer la dirección con la clave.
+        logger.warning("claude: %s no contestó (%s)", connector.name, type(exc).__name__)
+        raise ConnectorError(f"{connector.name} no contestó.") from None
+    entry = {
+        "fingerprint": connector.fingerprint,
+        "tools": tools,
+        "on": [tool["name"] for tool in tools if tool["reads"]],
+    }
+    _save(connector, lambda _: entry)
+
+
+def turn_off(connector: ClaudeConnector) -> None:
+    _save(connector, lambda _: None)
+
+
+def set_tool(connector: ClaudeConnector, tool: str, enabled: bool) -> None:
+    """Prende o apaga una herramienta de un conector prendido.
+
+    Raises:
+        ConnectorError: el conector está apagado o no tiene esa herramienta.
+    """
+
+    def change(entry: dict[str, Any] | None) -> dict[str, Any]:
+        if entry is None or tool not in [item["name"] for item in entry.get("tools", [])]:
+            raise ConnectorError(f"{connector.name} ya no tiene esa herramienta.")
+        others = [name for name in entry["on"] if name != tool]
+        return {**entry, "on": [*others, tool] if enabled else others}
+
+    _save(connector, change)
 
 
 def _shell_environment() -> dict[str, str]:
@@ -266,51 +330,144 @@ def resolve(value: Any, variables: Variables, missing: set[str]) -> Any:
     return _VARIABLE.sub(put, value)
 
 
-def _from_the_repo(definition: dict[str, Any], start: Path) -> dict[str, Any]:
-    """El servidor parado en el repo de la persona: Claude corre en la copia, donde escribe el agente."""
-    placed = dict(definition)
-    if placed.get("command"):
-        args = placed.get("args")
-        placed["args"] = ["-C", str(start), str(placed["command"]), *(args if isinstance(args, list) else [])]
-        placed["command"] = "/usr/bin/env"
-    if isinstance(placed.get("headersHelper"), str):
-        placed["headersHelper"] = f"cd {shlex.quote(str(start))} && {placed['headersHelper']}"
-    return placed
+class Secrets:
+    """Las claves de una corrida: en la configuración queda el nombre y el valor va al entorno de Claude."""
+
+    def __init__(self) -> None:
+        self.values: dict[str, str] = {}
+
+    def hide(self, value: str) -> str:
+        name = next((known for known, held in self.values.items() if held == value), None)
+        if name is None:
+            name = f"{SECRET_PREFIX}{len(self.values)}"
+            self.values[name] = value
+        return f"${{{name}}}"
+
+    def seal(self, value: Any, variables: Variables, *, whole: bool = False) -> Any:
+        """`value` sin nada que pueda ser una clave. `whole`: todo el texto lo es (un header, un `env`)."""
+        if isinstance(value, dict):
+            return {
+                key: self.seal(item, variables, whole=whole or key in _SECRET_FIELDS) for key, item in value.items()
+            }
+        if isinstance(value, list):
+            return [self.seal(item, variables, whole=whole) for item in value]
+        if not isinstance(value, str) or not value:
+            return value
+        if whole:
+            return self.hide(resolve(value, variables, set()))
+        return _VARIABLE.sub(lambda match: self.hide(resolve(match[0], variables, set())), value)
+
+    def place(self, definition: dict[str, Any], start: Path | None) -> dict[str, Any]:
+        """El servidor listo para arrancar: parado en `start` y sin las claves de los demás en su entorno.
+
+        `start` es el repo de la persona: Claude corre en la copia, donde escribe el agente.
+        """
+        placed = dict(definition)
+        if placed.get("command"):
+            args = placed.get("args")
+            placed["args"] = [
+                *(["-C", str(start)] if start else []),
+                *(part for name in self.values for part in ("-u", name)),
+                str(placed["command"]),
+                *(args if isinstance(args, list) else []),
+            ]
+            placed["command"] = "/usr/bin/env"
+        helper = placed.get("headersHelper")
+        if isinstance(helper, str):
+            others = [name for name in self.values if f"${{{name}}}" not in helper]
+            steps = [f"cd {shlex.quote(str(start))}"] if start else []
+            placed["headersHelper"] = " && ".join([*steps, *([f"unset {' '.join(others)}"] if others else []), helper])
+        return placed
 
 
-def lent_servers(env: dict[str, str], folder: Path | None) -> dict[str, dict[str, Any]]:
-    """Los prendidos, listos para `--mcp-config`: `{nombre: definición}` con sus variables puestas."""
-    lent = [connector for connector in discover(env, folder) if is_lent(connector)]
-    if not lent:
-        return {}
-    variables = Variables(env, lent[0].root)
-    ready: dict[str, dict[str, Any]] = {}
-    for connector in lent:
+@dataclass(frozen=True)
+class Lent:
+    """Con qué arranca Claude: sus servidores, las herramientas permitidas y las claves para su entorno."""
+
+    servers: dict[str, dict[str, Any]]
+    tools: list[str]
+    secrets: dict[str, str]
+
+
+def lent_servers(env: dict[str, str], folder: Path | None, *, read_only: bool = False) -> Lent:
+    """misMEM y los prendidos, listos para `--mcp-config`. En una consulta (`read_only`), sólo lo que lee."""
+    secrets = Secrets()
+    sealed: list[tuple[str, dict[str, Any], Path | None]] = []
+    tools: list[str] = []
+    for connector in discover(env, folder):
+        entry = _entry(connector)
+        if entry is None:
+            continue
+        variables = Variables(env, connector.root)
         missing: set[str] = set()
-        definition = resolve(connector.definition, variables, missing)
+        resolve(connector.definition, variables, missing)
         if missing:
             logger.warning("claude: %s queda afuera, falta %s", connector.name, ", ".join(sorted(missing)))
             continue
-        ready[connector.server] = _from_the_repo(definition, connector.root or _home(env))
-    return ready
+        if "tools" not in entry:
+            # Prendido en la beta.3, que lo habilitaba entero: se le pregunta ahora qué tiene.
+            try:
+                turn_on(env, connector)
+            except ConnectorError as exc:
+                logger.warning("claude: %s queda afuera", exc)
+                continue
+            entry = _entry(connector) or {}
+        reads = {tool["name"] for tool in entry.get("tools", []) if tool["reads"]}
+        allowed = [name for name in entry.get("on", []) if not read_only or name in reads]
+        if not allowed:
+            continue
+        tools += [f"mcp__{connector.server}__{_NOT_IN_TOOL_NAME.sub('_', name)}" for name in allowed]
+        sealed.append((connector.server, secrets.seal(connector.definition, variables), connector.root or _home(env)))
+    own_variables = Variables(env, None)
+    for name, definition in always_on(env).items():
+        sealed.append((name, secrets.seal(definition, own_variables), None))
+    # Al final: recién acá se sabe qué claves hay que esconderle a cada programa.
+    return Lent({name: secrets.place(item, start) for name, item, start in sealed}, tools, secrets.values)
+
+
+def _uninstalled_plugins(env: dict[str, str], root: Path | None) -> list[str]:
+    """Los plugins que el repo pide y no están instalados: Claude Code los ofrece, Daimon no los tiene."""
+    if root is None:
+        return []
+    asked = _dict(_read(root / ".claude" / "settings.json").get("enabledPlugins"))
+    installed = _dict(_read(_config_dir(env) / "plugins" / "installed_plugins.json").get("plugins"))
+    return sorted(key for key, on in asked.items() if on and not installed.get(key))
 
 
 def describe(env: dict[str, str], folder: Path | None) -> list[dict[str, Any]]:
     """La lista para la pantalla, sin comandos, direcciones enteras ni claves."""
     connectors = discover(env, folder)
     variables = Variables(env, connectors[0].root) if connectors else None
-    rows = []
+    rows: list[dict[str, Any]] = []
     for connector in connectors:
         missing: set[str] = set()
         resolve(connector.definition, variables, missing)
+        entry = _entry(connector)
         rows.append(
             {
                 "id": connector.id,
                 "name": connector.name,
                 "source": connector.source,
                 "target": connector.target,
-                "enabled": is_lent(connector),
+                "enabled": entry is not None,
                 "missing": sorted(missing),
+                "tools": [
+                    {"name": tool["name"], "reads": tool["reads"], "enabled": tool["name"] in entry["on"]}
+                    for tool in (entry or {}).get("tools", [])
+                ],
+            }
+        )
+    root = _repo_root(folder.resolve()) if folder is not None else None
+    for key in _uninstalled_plugins(env, root):
+        rows.append(
+            {
+                "id": f"plugin::{key}",
+                "name": key.split("@")[0],
+                "source": "plugin",
+                "target": "",
+                "enabled": False,
+                "missing": ["instalar el plugin en Claude Code"],
+                "tools": [],
             }
         )
     return rows

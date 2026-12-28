@@ -22,7 +22,7 @@ class FakeSocket {
 }
 
 function fakeTerminal() {
-  const listeners: { data?: (data: string) => void; resize?: (size: { cols: number; rows: number }) => void } = {};
+  const listeners: { selection?: () => void; data?: (data: string) => void; resize?: (size: { cols: number; rows: number }) => void } = {};
   const term = {
     cols: 100,
     rows: 30,
@@ -33,6 +33,8 @@ function fakeTerminal() {
     dispose: vi.fn(),
     focus: vi.fn(),
     getSelection: vi.fn(() => ""),
+    clearSelection: vi.fn(),
+    onSelectionChange: (listener: () => void) => { listeners.selection = listener; },
     onData: (listener: (data: string) => void) => { listeners.data = listener; },
     onResize: (listener: (size: { cols: number; rows: number }) => void) => { listeners.resize = listener; },
     attachCustomKeyEventHandler: vi.fn(),
@@ -75,6 +77,26 @@ afterEach(() => {
 });
 
 describe("PtySession", () => {
+  it("avisa cuando cambia lo marcado y lo da sin renglones vacíos en los bordes", async () => {
+    const { session, term, listeners, parent } = setup();
+    const heard = vi.fn();
+    const stop = session.onSelection(heard);
+    expect(session.selection()).toBe("");
+    session.attach(parent, "");
+    await settle();
+    term.getSelection.mockReturnValue("  \n\n  total 4\n    a.txt   \n\n");
+    listeners.selection?.();
+    expect(heard).toHaveBeenCalledTimes(1);
+    // La sangría del primer renglón es parte de lo marcado.
+    expect(session.selection()).toBe("  total 4\n    a.txt");
+    session.clearSelection();
+    expect(term.clearSelection).toHaveBeenCalledTimes(1);
+    stop();
+    listeners.selection?.();
+    expect(heard).toHaveBeenCalledTimes(1);
+    session.dispose();
+  });
+
   // 24/11: Agentes le pide a la Terminal instalar o abrir un CLI, a veces antes de que abra.
   it("un comando pedido antes de abrir el shell se escribe cuando conecta; sin `run` no aprieta Enter", async () => {
     const { session, sockets, parent } = setup();
@@ -293,6 +315,21 @@ describe("terminalTheme", () => {
   it("el fondo es transparente: lo pone el panel, igual al del chat", () => {
     expect(terminalTheme("dark").background).toBe("#00000000");
     expect(terminalTheme("light").background).toBe("#00000000");
+  });
+
+  // xterm mezcla la selección con el fondo, y uno transparente es negro: en claro quedaba negro sobre negro.
+  it.each(["light", "dark"] as const)("lo seleccionado se lee, en %s", (scheme) => {
+    const { selectionBackground, foreground } = terminalTheme(scheme) as { selectionBackground: string; foreground: string };
+    const alpha = selectionBackground.length === 9 ? parseInt(selectionBackground.slice(7), 16) / 255 : 1;
+    const light = (hex: string, strength = 1) => {
+      const [r, g, b] = [1, 3, 5].map((at) => {
+        const value = (parseInt(hex.slice(at, at + 2), 16) / 255) * strength;
+        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const [low, high] = [light(selectionBackground, alpha), light(foreground)].sort((a, b) => a - b);
+    expect((high! + 0.05) / (low! + 0.05)).toBeGreaterThan(4.5);
   });
 
   it("el texto cambia con el tema", () => {

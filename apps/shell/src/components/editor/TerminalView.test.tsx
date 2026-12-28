@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PtyTerminalApi } from "../../hooks/usePtyTerminal";
@@ -10,6 +10,12 @@ afterEach(cleanup);
 
 function fakeApi() {
   const detach = vi.fn();
+  const marked = { text: "" };
+  const listeners = new Set<() => void>();
+  const mark = (text: string) => {
+    marked.text = text;
+    listeners.forEach((listener) => listener());
+  };
   const api: PtyTerminalApi = {
     attach: vi.fn(() => detach),
     notify: vi.fn(),
@@ -22,8 +28,14 @@ function fakeApi() {
     selectTab: vi.fn(),
     showPort: vi.fn(() => false),
     closeTab: vi.fn(),
+    selection: vi.fn(() => marked.text),
+    clearSelection: vi.fn(() => mark("")),
+    onSelection: vi.fn((listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    }),
   };
-  return { api, detach };
+  return { api, detach, mark };
 }
 
 describe("TerminalView", () => {
@@ -128,5 +140,55 @@ describe("TerminalView", () => {
     vi.mocked(api.syncTheme).mockClear();
     rerender(<TerminalView api={api} theme="light" />);
     expect(api.syncTheme).toHaveBeenCalledTimes(1);
+  });
+});
+
+// 28/12: «cuando seleccionamos en el terminal con el ratón debe aparecer un botón de adjuntar al chat».
+describe("TerminalView · adjuntar lo marcado", () => {
+  const button = () => screen.queryByRole("button", { name: "Adjuntar al chat" });
+
+  async function select(mark: (text: string) => void, text: string) {
+    fireEvent.pointerDown(document.querySelector("[data-terminal-screen]")!, { button: 0 });
+    await act(async () => mark(text));
+    // Mientras se arrastra no tapa lo que se está marcando.
+    expect(button()).toBeNull();
+    // Se suelta afuera de la terminal.
+    fireEvent.pointerUp(document.body);
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+  }
+
+  it("al soltar aparece el botón; tocado, manda lo marcado y lo desmarca", async () => {
+    const { api, mark } = fakeApi();
+    const onAttach = vi.fn();
+    render(<TerminalView api={api} onAttachSelection={onAttach} />);
+    expect(button()).toBeNull();
+    await select(mark, "error: falta el puerto");
+    fireEvent.click(button()!);
+    expect(onAttach.mock.calls).toEqual([["error: falta el puerto"]]);
+    expect(api.clearSelection).toHaveBeenCalledTimes(1);
+    expect(button()).toBeNull();
+  });
+
+  it("un clic sin marcar nada no lo muestra", async () => {
+    const { api, mark } = fakeApi();
+    render(<TerminalView api={api} onAttachSelection={vi.fn()} />);
+    await select(mark, "");
+    expect(button()).toBeNull();
+  });
+
+  it("si se desmarca, se va", async () => {
+    const { api, mark } = fakeApi();
+    render(<TerminalView api={api} onAttachSelection={vi.fn()} />);
+    await select(mark, "algo");
+    expect(button()).toBeTruthy();
+    await act(async () => mark(""));
+    expect(button()).toBeNull();
+  });
+
+  it("sin un chat donde adjuntarlo no se ofrece", async () => {
+    const { api, mark } = fakeApi();
+    render(<TerminalView api={api} />);
+    await select(mark, "algo");
+    expect(button()).toBeNull();
   });
 });

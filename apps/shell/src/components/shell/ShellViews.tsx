@@ -192,7 +192,7 @@ interface ShellViewsProps {
   onToggleCompanion: () => void;
   onOpenShareChat: () => void;
   /** El `+` del editor abre Ajustes en un complemento. */
-  onConnect: (id: ConnectorId) => void;
+  onConnect: (id: ConnectorId | null) => void;
   /** El complemento que se eligió en el `+`, marcado en Kernel → Conexiones. */
   connectorFocus: ConnectorId | null;
 }

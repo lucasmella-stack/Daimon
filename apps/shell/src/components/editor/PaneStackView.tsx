@@ -43,6 +43,7 @@ function renderPaneContent(
   pane: PaneId,
   deps: {
     terminal: PtyTerminalApi;
+    onAttachTerminal?: (text: string) => void;
     scopedFilesApi: WorkspaceFilesApi;
     openFilePath: string | null;
     theme: EditorTheme;
@@ -88,6 +89,7 @@ function renderPaneContent(
           theme={deps.theme}
           headerSlot={deps.headerSlot}
           onClosePane={deps.onCloseTerminal}
+          onAttachSelection={deps.onAttachTerminal}
         />
       );
     case "files":
@@ -143,6 +145,8 @@ interface PaneStackViewProps {
   headerSlot?: HTMLElement | null;
   onClosePane: (pane: PaneId) => void;
   terminal: PtyTerminalApi;
+  /** Lo marcado en la Terminal, para el cuadro del chat. */
+  onAttachTerminal?: (text: string) => void;
   scopedFilesApi: WorkspaceFilesApi;
   /** Archivo que se eligió en Carpeta; lo muestra la ventana Editor. */
   openFilePath: string | null;
@@ -177,6 +181,7 @@ export function PaneStackView({
   headerSlot = null,
   onClosePane,
   terminal,
+  onAttachTerminal,
   scopedFilesApi,
   openFilePath,
   theme,
@@ -207,6 +212,7 @@ export function PaneStackView({
 
   const deps = {
     terminal,
+    onAttachTerminal,
     scopedFilesApi,
     openFilePath,
     theme,
@@ -280,26 +286,7 @@ export function PaneStackView({
           compact={isCompact(pane)}
           onClose={() => onClosePane(pane)}
         >
-          {renderPaneContent(pane, {
-            terminal,
-            scopedFilesApi,
-            openFilePath,
-            theme,
-            onFileSaved,
-            onBackToFolder,
-            runId,
-            runLive,
-            onDiffReviewed,
-            reviewedChecksum,
-            diff,
-            summary,
-            folder,
-            git,
-            vault,
-            onBrowserEmpty: setBrowserEmpty,
-            picking,
-            browserTools,
-          })}
+          {renderPaneContent(pane, deps)}
         </PaneWindow>
         </React.Fragment>
       ))}

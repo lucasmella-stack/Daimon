@@ -18,6 +18,7 @@ import pytest
 from daimon_host.agent_kernel import progress
 from daimon_host.agent_runtime import AgentTaskExecutor
 from daimon_host.agent_runtime._base import _default_cli_line_runner
+from daimon_host.agent_runtime.claude_connectors import Lent
 from daimon_host.agent_runtime.claude_stream import ClaudeStream
 from daimon_host.app_state import AppState
 from daimon_host.backends import StubBackend
@@ -333,8 +334,12 @@ def test_contestar_y_escribir_son_la_misma_conversacion_y_contestar_no_tiene_con
 def test_un_conector_prestado_sirve_tambien_en_una_consulta(monkeypatch, tmp_path):
     """Decidido con el interruptor (28/12): la ayuda del «?» lo dice."""
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
-    lent = {"auro": {"type": "http", "url": "https://auro.example/mcp"}}
-    monkeypatch.setattr("daimon_host.agent_runtime.cli_agents.claude_connectors.lent_servers", lambda *_: lent)
+    server = {"empresa": {"type": "http", "url": "https://empresa.example/mcp"}}
+
+    def lent(*_, read_only: bool) -> Lent:
+        return Lent(server, ["mcp__empresa__buscar", *([] if read_only else ["mcp__empresa__guardar"])], {})
+
+    monkeypatch.setattr("daimon_host.agent_runtime.cli_agents.claude_connectors.lent_servers", lent)
     executor, calls = _attempts(monkeypatch, [(0, [_result()]), (0, [_result()])])
 
     answer = _session_context("tarea-m")
@@ -343,7 +348,9 @@ def test_un_conector_prestado_sirve_tambien_en_una_consulta(monkeypatch, tmp_pat
     asyncio.run(executor.execute(_session_context("tarea-n")))
 
     for call in calls:
-        assert "mcp__auro" in (_flag(call, "--allowedTools") or "").split(",")
+        assert "mcp__empresa__buscar" in (_flag(call, "--allowedTools") or "").split(",")
+    # Contestando, lo que escribe no va aunque esté prendido.
+    assert ["mcp__empresa__guardar" in (_flag(call, "--allowedTools") or "") for call in calls] == [False, True]
     assert "Bash" not in (_flag(calls[0], "--tools") or "")
 
 
@@ -401,10 +408,14 @@ def test_claude_arranca_solo_con_misMEM_y_su_clave_no_va_en_la_linea_de_comandos
     assert written.is_relative_to(data_dir()) and stat.S_IMODE(written.stat().st_mode) == 0o600
     assert json.loads(written.read_text(encoding="utf-8")) == {
         "mcpServers": {
-            "mismem": {"type": "http", "url": "https://mem.example/mcp", "headers": {"Authorization": secret}}
+            "mismem": {
+                "type": "http",
+                "url": "https://mem.example/mcp",
+                "headers": {"Authorization": "${DAIMON_CONECTOR_0}"},
+            }
         }
     }
-    # La clave vive en el archivo, no en los argumentos, que cualquier proceso puede ver.
+    # La clave va en el entorno de Claude: ni en el archivo ni en los argumentos, que cualquier proceso puede ver.
     assert not any(secret in arg or "clave-de-misMEM" in arg for arg in args)
 
 

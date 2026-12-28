@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/shell/public/icons/daimon-icon-512.png" alt="DAIMON" width="140" height="140">
+  <img src="apps/desktop/src-tauri/icons/icon.png" alt="DAIMON" width="140" height="140">
 </p>
 
 <h1 align="center">DAIMON</h1>
@@ -20,7 +20,12 @@
   <a href="#el-móvil">El móvil</a> ·
   <a href="#arquitectura">Arquitectura</a> ·
   <a href="#filosofía">Filosofía</a> ·
-  <a href="#licencia">Licencia</a>
+  <a href="#licencia">Licencia</a> ·
+  <a href="#in-english">English</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/charla-y-lienzo.webp" alt="La charla, con una página recién hecha abierta en el lienzo de al lado" width="860">
 </p>
 
 ---
@@ -82,6 +87,11 @@ habla, ve la pantalla cuando se lo pedís, programa sobre tus carpetas y hace ta
 | **Móvil** | La misma charla, los bots y el código desde Android, hablando con tu PC. | beta · iPhone, todavía no |
 | **Windows** | Los mismos servicios, con PowerShell. | **sin probar en esta beta** |
 
+<p align="center">
+  <img src="docs/images/codigo.webp" alt="El editor: a la izquierda el pedido, a la derecha el archivo" width="860">
+  <br><sub>Las charlas y el proyecto de las fotos son de ejemplo.</sub>
+</p>
+
 ### Tus datos
 
 - **Quedan en tu computadora**: charlas, proyectos, bots y claves.
@@ -112,7 +122,7 @@ El detalle está en [daimon.soy/privacidad](https://daimon.soy/privacidad/).
 Para tocar el código, o en otra distribución, se [compila desde acá](docs/guides/beta.md#compilarlo).
 
 La [guía de la beta](docs/guides/beta.md) sigue desde acá: los primeros pasos, qué hacer si algo no levanta, actualizar y
-desinstalar.
+desinstalar. Qué cambió en cada versión: [NOVEDADES.md](NOVEDADES.md).
 
 ---
 
@@ -170,7 +180,19 @@ corpora         los módulos de conocimiento      voice-packs        las voces
 ## Contribuir
 
 Un reporte claro ya ayuda. Para tocar el código, [CONTRIBUTING.md](CONTRIBUTING.md). Un problema de seguridad va
-[en privado](SECURITY.md), no en un issue.
+[en privado](SECURITY.md), no en un issue. Acá [nos tratamos bien](CODE_OF_CONDUCT.md).
+
+---
+
+## In English
+
+Daimon is an AI companion that runs on your own computer: chat, voice, screen help, coding agents, scheduled bots and an
+Android app. It works with local models, even on a 4 GB GPU or none, and uses the cloud only when you choose a provider.
+Chats, projects and keys stay on your machine, and there is no telemetry.
+
+It is a public beta for **Ubuntu 24.04 or newer** (64-bit). Download
+[`daimon-amd64.deb`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-amd64.deb) and open it.
+The interface and the documentation are in Spanish for now. Issues in English are welcome.
 
 ---
 

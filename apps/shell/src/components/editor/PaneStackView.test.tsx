@@ -53,8 +53,8 @@ vi.mock("./BrowserPane", () => ({
   },
 }));
 vi.mock("./TerminalView", () => ({
-  TerminalView: () => (
-    <div data-testid="pane-terminal" />
+  TerminalView: ({ onAttachSelection }: { onAttachSelection?: (text: string) => void }) => (
+    <button data-testid="pane-terminal" onClick={() => onAttachSelection?.("error")} />
   ),
 }));
 vi.mock("./FilesPane", () => ({
@@ -87,6 +87,9 @@ afterEach(() => {
 function stubTerminal(overrides: Partial<PtyTerminalApi> = {}): PtyTerminalApi {
   return {
     attach: vi.fn(() => () => {}),
+    selection: vi.fn(() => ""),
+    clearSelection: vi.fn(),
+    onSelection: vi.fn(() => () => {}),
     notify: vi.fn(),
     type: vi.fn(),
     clear: vi.fn(),
@@ -397,6 +400,29 @@ describe("PaneStackView · con pestañas", () => {
     // El mismo nodo: cambiar de pestaña no desmonta la terminal.
     expect(panel("Terminal")).toBe(term);
     expect(term.hidden).toBe(true);
+  });
+
+  it.each([["terminal" as const], [undefined]])("lo marcado en la Terminal sale para el chat, con pestañas y apilada (%s)", (activePane) => {
+    const onAttachTerminal = vi.fn();
+    render(
+      <PaneStackView
+        openPanes={["terminal"]}
+        activePane={activePane}
+        terminal={stubTerminal()}
+        onAttachTerminal={onAttachTerminal}
+        onClosePane={vi.fn()}
+        scopedFilesApi={stubFilesApi()}
+        openFilePath={null}
+        theme="dark"
+        onFileSaved={vi.fn()}
+        summary={SUMMARY}
+        folder={FOLDER}
+        git={GIT}
+        vault={VAULT}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("pane-terminal"));
+    expect(onAttachTerminal.mock.calls).toEqual([["error"]]);
   });
 
   it("al pasar a otro proyecto no queda escrita la clave del anterior: se guardaría en el que no es", () => {

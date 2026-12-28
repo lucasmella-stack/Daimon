@@ -17,7 +17,7 @@ Los paquetes:
 
 - **`apps/shell`** — la aplicación web (React + Vite + Tailwind). La UI de todo:
   chat, editor, memoria, proyectos, ajustes.
-- **`apps/desktop`** — el envoltorio nativo Tauri 2 (0.1.1-beta.3). Empaqueta el
+- **`apps/desktop`** — el envoltorio nativo Tauri 2 (0.1.1-beta.4). Empaqueta el
   `dist` del shell y agrega las teclas globales (Alt+Z/X/C, las únicas: van por el
   portal `GlobalShortcuts`; F2 y los atajos de adentro de la app —Alt+A, Alt+H— se
   retiraron el 15/10/2026. El Rust avisa cuáles aprobó el sistema con
