@@ -213,6 +213,23 @@ def ensure_repository(folder: Path) -> bool:
     return initialized
 
 
+def _seed_index(root: Path, index: Path, env: dict[str, str]) -> bool:
+    """El árbol de HEAD con las fechas que la persona ya tiene en su índice: git relee sólo lo que cambió.
+
+    Desde un índice vacío releía el repositorio entero en cada mensaje del Editor (28/12: 1,1 s con 3500
+    archivos). `False` si hay que hacerlo así: sin índice, o con un conflicto a medio resolver.
+    """
+    own = Path(_git(root, "rev-parse", "--path-format=absolute", "--git-path", "index").stdout.strip())
+    if not own.is_file():
+        return False
+    # Con su fecha (`copy2`): git la usa para desconfiar de lo que cambió en el mismo instante.
+    shutil.copy2(own, index)
+    if _git(root, "read-tree", "-m", "HEAD", env=env, check=False).returncode == 0:
+        return True
+    index.unlink(missing_ok=True)
+    return False
+
+
 def snapshot_commit(repo: Path) -> str:
     """Commit object of the current working tree (untracked included), touching nothing.
 
@@ -231,7 +248,8 @@ def snapshot_commit(repo: Path) -> str:
         # Se parte del árbol de HEAD (y no de un índice vacío) para que los
         # archivos rastreados sigan rastreados aunque un exclude los tape, y
         # para que un borrado en el árbol quede reflejado en la instantánea.
-        _git(root, "read-tree", "HEAD", env=env)
+        if not _seed_index(root, Path(env["GIT_INDEX_FILE"]), env):
+            _git(root, "read-tree", "HEAD", env=env)
         _stage_all(root, env=env)
         tree = _git(root, "write-tree", env=env).stdout.strip()
     if tree == head_tree:
@@ -294,7 +312,8 @@ def create_worktree(source: Path, runtime_root: Path, objective: str, *, from_sn
     base_branch = _git(repo, "symbolic-ref", "--quiet", "--short", "HEAD", check=False).stdout.strip()
     if not base_branch and not from_snapshot:
         raise GitWorkflowError("El checkout fuente está en detached HEAD; elegí una rama antes de continuar.")
-    _git(repo, "worktree", "add", "-b", branch, str(target), base_commit)
+    # Con varios hilos escribe la copia en la mitad del tiempo.
+    _git(repo, "-c", "checkout.workers=4", "worktree", "add", "-b", branch, str(target), base_commit)
     return WorktreeInfo(
         source_root=str(repo),
         worktree=str(target),

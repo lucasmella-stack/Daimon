@@ -21,6 +21,14 @@ function setup() {
   return { ...hook, upload };
 }
 
+/** Un envío que no salió: las fotos se suben y vuelven al cuadro, listas para reintentar. */
+async function send(photos: ReturnType<typeof useAgentPhotos>): Promise<string[]> {
+  const taken = photos.take();
+  const ids = await photos.uploadAll(taken);
+  photos.giveBack(taken);
+  return ids;
+}
+
 describe("useAgentPhotos: las fotos de Código esperan en el input", () => {
   it("una imagen queda como miniatura y no se sube hasta mandar", async () => {
     const { result, upload } = setup();
@@ -39,13 +47,13 @@ describe("useAgentPhotos: las fotos de Código esperan en el input", () => {
     });
     let ids: string[] = [];
     await act(async () => {
-      ids = await result.current.uploadAll();
+      ids = await send(result.current);
     });
     expect(ids).toEqual(["att-1"]);
     const sent = upload.mock.calls[0]![0];
     expect([sent.name, sent.type, sent.size]).toEqual(["captura.png", "image/png", 3]);
     await act(async () => {
-      ids = await result.current.uploadAll();
+      ids = await send(result.current);
     });
     expect(ids).toEqual(["att-1"]);
     expect(upload).toHaveBeenCalledTimes(1);
@@ -55,12 +63,12 @@ describe("useAgentPhotos: las fotos de Código esperan en el input", () => {
     const { result, upload } = setup();
     await act(async () => {
       await result.current.add(png());
-      await result.current.uploadAll();
+      await send(result.current);
     });
     act(() => result.current.replace(result.current.photos[0]!.id, { base64: "TUFSQ0FEQQ", mime: "image/jpeg" }));
     let ids: string[] = [];
     await act(async () => {
-      ids = await result.current.uploadAll();
+      ids = await send(result.current);
     });
     expect(ids).toEqual(["att-2"]);
     expect(upload.mock.calls[1]![0].type).toBe("image/jpeg");
@@ -74,7 +82,9 @@ describe("useAgentPhotos: las fotos de Código esperan en el input", () => {
       await result.current.add(png("grande.png"));
     });
     await act(async () => {
-      await expect(result.current.uploadAll()).rejects.toThrow("No se pudo adjuntar grande.png: Daimon contestó con un error (413)");
+      const taken = result.current.take();
+      await expect(result.current.uploadAll(taken)).rejects.toThrow("No se pudo adjuntar grande.png: Daimon contestó con un error (413)");
+      result.current.giveBack(taken);
     });
     expect(result.current.photos).toHaveLength(1);
   });
@@ -90,7 +100,7 @@ describe("useAgentPhotos: las fotos de Código esperan en el input", () => {
     expect(added).toBe(false);
     act(() => result.current.remove(result.current.photos[0]!.id));
     expect(result.current.photos.map((p) => p.name)).toEqual(["b.png"]);
-    act(() => result.current.clear());
+    act(() => void result.current.take());
     expect(result.current.photos).toEqual([]);
   });
 });

@@ -30,7 +30,12 @@ export interface RunTranscriptProps {
   bubble?: "editor" | "chat";
   /** La foto que iba con el pedido (data: URL), arriba del globo como en el Chat (16/12). */
   photo?: string;
+  /** El pedido está en marcha: mientras ninguna tarea trabaja todavía, los ojitos dicen que se prepara. */
+  live?: boolean;
 }
+
+/** Tareas que ya se pueden tomar y nadie empezó. */
+const NOT_STARTED = new Set(["ready", "leased", "queued", "pending"]);
 
 export interface RunAnswerActions {
   pinned: boolean;
@@ -47,7 +52,7 @@ export interface RunAnswerActions {
  * terminar su tarea. Antes sólo se dibujaba la tarjeta de estado, así que la
  * pantalla parecía vacía aunque el trabajo estuviera hecho.
  */
-export function RunTranscript({ objective, tasks, onOpenTerminal, missingKeys, answerActions, bubble = "editor", photo }: RunTranscriptProps) {
+export function RunTranscript({ objective, tasks, onOpenTerminal, missingKeys, answerActions, bubble = "editor", photo, live = false }: RunTranscriptProps) {
   // Con el modelo local un paso tarda minutos: algo tiene que moverse y decir qué hace, o la
   // corrida parece colgada. El reloj va una sola vez, arriba del cuadro (18/11).
   // Los pasos intermedios van plegados y lo último que se dijo, a la vista: para una
@@ -61,12 +66,18 @@ export function RunTranscript({ objective, tasks, onOpenTerminal, missingKeys, a
       else next.add(id);
       return next;
     });
+  // Desde que se manda hasta que alguien empieza: en el hilo, con los ojitos, y no en el cuadro de texto
+  // ni como un estado suelto.
+  const preparing =
+    live &&
+    !tasks.some((task) => task.status === "running" || task.status === "waiting_approval") &&
+    (tasks.length === 0 || tasks.some((task) => NOT_STARTED.has(task.status)));
   // Una tarea que todavía no empezó no tiene nada que leer: su nombre y su estado están en el
   // badge de arriba del cuadro. Listadas acá, las que esperaban se leían dos veces
   //.
   const shown = tasks
     .map((task, index) => ({ task, index }))
-    .filter(({ task }) => !(tasks.length > 1 && !isFinished(task.status) && task.status !== "running" && !task.error && !readableOutput(task.agentId, task.output) && !task.steps?.length));
+    .filter(({ task }) => !((tasks.length > 1 || preparing) && !isFinished(task.status) && task.status !== "running" && !task.error && !readableOutput(task.agentId, task.output) && !task.steps?.length));
   // Con una sola en marcha la nombra el cartel de abajo; con dos a la vez el cartel no alcanza y sus
   // pasos salían pegados sin decir de quién eran.
   const runningTogether = tasks.filter((task) => task.status === "running").length > 1;
@@ -177,6 +188,12 @@ export function RunTranscript({ objective, tasks, onOpenTerminal, missingKeys, a
           </Fragment>
         );
       })}
+      {preparing && (
+        <p className="flex items-center gap-2 text-xs text-(--ed-muted)" aria-live="polite">
+          <ThinkingEyes />
+          <span>preparando…</span>
+        </p>
+      )}
     </div>
   );
 }

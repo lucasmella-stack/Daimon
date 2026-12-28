@@ -87,6 +87,29 @@ describe("RunTranscript", () => {
     expect(screen.queryByText("en cola")).toBeNull();
   });
 
+  // 28/12, Lucas: la espera no va en el cuadro de texto; «que en la reflexión de los ojitos se vea».
+  it.each([
+    ["recién mandado, sin tareas", []],
+    ["con la tarea sin tomar", [task({ status: "ready" })]],
+    ["entre una tarea y la siguiente", [task({ id: "a", output: "hallazgos" }), task({ id: "b", status: "leased" })]],
+  ])("en marcha y nadie empezó (%s): los ojitos dicen que se prepara", (_case, tasks) => {
+    const { container } = render(<RunTranscript objective="x" tasks={tasks} live />);
+    const line = screen.getByText("preparando…").closest("p")!;
+    expect(line.querySelector("[data-thinking-eyes], svg")).toBeTruthy();
+    expect(screen.queryByText("en cola")).toBeNull();
+    expect(container.querySelectorAll("article")).toHaveLength(tasks.length > 1 ? 1 : 0);
+  });
+
+  it.each([
+    ["ya trabaja", [task({ status: "running" })], true],
+    ["espera un permiso", [task({ id: "a", status: "waiting_approval" }), task({ id: "b", status: "ready" })], true],
+    ["terminó", [task({ output: "hecho" })], true],
+    ["no está en marcha", [task({ status: "ready" })], false],
+  ])("si %s, no dice que se prepara", (_case, tasks, live) => {
+    render(<RunTranscript objective="x" tasks={tasks} live={live} />);
+    expect(screen.queryByText("preparando…")).toBeNull();
+  });
+
   it("una sola tarea que quedó sin respuesta dice en qué quedó", () => {
     render(<RunTranscript objective="x" tasks={[task({ status: "cancelled", output: "" })]} />);
     expect(screen.getByText(/cancelada/i)).toBeTruthy();

@@ -10,7 +10,7 @@ export interface AgentPhoto {
   src: string;
 }
 
-interface Pending {
+export interface PendingPhoto {
   id: string;
   name: string;
   photo: PhotoAttachment;
@@ -26,7 +26,7 @@ function nameFor(name: string, mime: string): string {
   return `${name.replace(/\.[^.]+$/, "")}.${ext}`;
 }
 
-function toFile(item: Pending): File {
+function toFile(item: PendingPhoto): File {
   const bytes = Uint8Array.from(atob(item.photo.base64), (char) => char.charCodeAt(0));
   return new File([bytes], item.name, { type: item.photo.mime });
 }
@@ -36,11 +36,11 @@ function toFile(item: Pending): File {
  * pueden marcar y se suben al host recién al mandar (una sola vez aunque se reintente).
  */
 export function useAgentPhotos(upload: (file: File) => Promise<AgentAttachment>) {
-  const [pending, setPending] = useState<Pending[]>([]);
-  // `uploadAll` corre entre renders: lee y anota lo subido sin esperar a React.
+  const [pending, setPending] = useState<PendingPhoto[]>([]);
+  // `take` y `giveBack` corren entre renders: leen lo último sin esperar a React.
   const latest = useRef(pending);
   latest.current = pending;
-  const update = (next: Pending[]) => {
+  const update = (next: PendingPhoto[]) => {
     latest.current = next;
     setPending(next);
   };
@@ -68,11 +68,20 @@ export function useAgentPhotos(upload: (file: File) => Promise<AgentAttachment>)
   }, []);
 
   const remove = useCallback((id: string) => update(latest.current.filter((item) => item.id !== id)), []);
-  const clear = useCallback(() => update([]), []);
 
-  const uploadAll = useCallback(async (): Promise<string[]> => {
+  /** Las que van con el pedido salen del cuadro: una pegada mientras se manda es del pedido siguiente. */
+  const take = useCallback((): PendingPhoto[] => {
+    const taken = latest.current;
+    update([]);
+    return taken;
+  }, []);
+  /** El pedido no salió: vuelven, delante de las que se hayan puesto después. */
+  const giveBack = useCallback((items: PendingPhoto[]) => update([...items, ...latest.current]), []);
+
+  /** Sube las que falten y lo anota en cada una, para no repetirlas si se reintenta. */
+  const uploadAll = useCallback(async (items: PendingPhoto[]): Promise<string[]> => {
     const ids: string[] = [];
-    for (const item of latest.current) {
+    for (const item of items) {
       if (!item.uploadedId) {
         let uploaded: AgentAttachment;
         try {
@@ -80,7 +89,7 @@ export function useAgentPhotos(upload: (file: File) => Promise<AgentAttachment>)
         } catch (cause) {
           throw new Error(`No se pudo adjuntar ${item.name}: ${messageOf(cause)}`);
         }
-        update(latest.current.map((other) => (other.id === item.id ? { ...other, uploadedId: uploaded.id } : other)));
+        item.uploadedId = uploaded.id;
         ids.push(uploaded.id);
       } else {
         ids.push(item.uploadedId);
@@ -91,5 +100,5 @@ export function useAgentPhotos(upload: (file: File) => Promise<AgentAttachment>)
 
   const photos: AgentPhoto[] = pending.map((item) => ({ id: item.id, name: item.name, src: photoSrc(item.photo) }));
   const photoOf = (id: string) => pending.find((item) => item.id === id)?.photo ?? null;
-  return { photos, photoOf, add, addPhoto, replace, remove, clear, uploadAll };
+  return { photos, photoOf, add, addPhoto, replace, remove, take, giveBack, uploadAll };
 }

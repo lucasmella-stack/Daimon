@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from daimon_host import git_workflow
 from daimon_host.git_workflow import (
     GitWorkflowError,
     apply_to_checkout,
@@ -338,3 +339,72 @@ def test_commit_worktree_skips_a_nested_repo_without_commits(tmp_path: Path) -> 
 def test_branch_name_drops_accents_instead_of_cutting_words(tmp_path: Path) -> None:
     info = create_worktree(repository(tmp_path), tmp_path / "runtime", "Agregá envío en Ñuñoa")
     assert "agrega-envio-en-nunoa-" in info.branch
+
+
+def _messy(tmp_path: Path, case: str) -> Path:
+    """Un repositorio en un estado de los que se ven en la calle."""
+    source = repository(tmp_path)
+    for name in ("igual.txt", "borrado.txt", "suelto.txt", "tapado.txt"):
+        (source / name).write_text(f"{name}\n")
+    git(source, "add", ".")
+    git(source, "commit", "-m", "varios")
+    # Mismo tamaño y mismo instante: si git se fía de la fecha, se pierde el cambio.
+    (source / "igual.txt").write_text("IGUAL.txt\n")
+    (source / "borrado.txt").unlink()
+    git(source, "rm", "--cached", "--quiet", "suelto.txt")
+    (source / ".git" / "info" / "exclude").write_text("tapado.txt\nsuelto.txt\nignorado.txt\n")
+    (source / "tapado.txt").write_text("tapado y cambiado\n")
+    (source / "ignorado.txt").write_text("no va\n")
+    (source / "preparado.txt").write_text("preparado\n")
+    git(source, "add", "preparado.txt")
+    (source / "preparado.txt").write_text("y después cambiado\n")
+    if case == "sin mirar":
+        git(source, "update-index", "--assume-unchanged", "README.md")
+        (source / "README.md").write_text("cambio callado\n")
+    elif case == "salteado":
+        git(source, "update-index", "--skip-worktree", "README.md")
+        (source / "README.md").write_text("cambio salteado\n")
+    elif case == "mismo instante":
+        # Lo que git no distingue por la fecha: se guardó y se volvió a escribir sin que avance el reloj.
+        git(source, "config", "core.trustctime", "false")
+        git(source, "config", "core.checkStat", "minimal")
+        git(source, "reset", "--quiet", "--hard")
+        same = (source / "igual.txt").stat().st_mtime_ns - 10**10
+        os.utime(source / "igual.txt", ns=(same, same))
+        git(source, "update-index", "--refresh")
+        (source / "igual.txt").write_text("IGUAL.txt\n")
+        os.utime(source / "igual.txt", ns=(same, same))
+        os.utime(source / ".git" / "index", ns=(same, same))
+    elif case == "sin índice":
+        (source / ".git" / "index").unlink()
+    elif case == "conflicto":
+        blob = git(source, "rev-parse", "HEAD:README.md")
+        entries = "".join(f"100644 {blob} {stage}\tREADME.md\n" for stage in (1, 2, 3))
+        git(source, "rm", "--cached", "--quiet", "README.md")
+        subprocess.run(["git", "-C", str(source), "update-index", "--index-info"], input=entries, text=True, check=True)
+    return source
+
+
+@pytest.mark.parametrize("case", ["común", "sin mirar", "salteado", "mismo instante", "sin índice", "conflicto"])
+def test_la_instantanea_rapida_es_igual_a_releer_todo(tmp_path: Path, monkeypatch, case: str) -> None:
+    """28/12: cada mensaje del Editor releía el repositorio entero antes de mostrarse."""
+    source = _messy(tmp_path, case)
+
+    fast = git(source, "rev-parse", f"{snapshot_commit(source)}^{{tree}}")
+    monkeypatch.setattr(git_workflow, "_seed_index", lambda *_: False)
+    whole = git(source, "rev-parse", f"{snapshot_commit(source)}^{{tree}}")
+
+    assert fast == whole
+
+
+def test_la_instantanea_no_relee_lo_que_no_cambio(tmp_path: Path) -> None:
+    source = repository(tmp_path)
+    index = tmp_path / "indice"
+
+    assert git_workflow._seed_index(source, index, {"GIT_INDEX_FILE": str(index)}) is True
+    # Con la fecha guardada, git no tiene nada por revisar.
+    done = subprocess.run(
+        ["git", "-C", str(source), "diff-files", "--name-only"],
+        env={**os.environ, "GIT_INDEX_FILE": str(index)}, capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    assert done.stdout == ""
