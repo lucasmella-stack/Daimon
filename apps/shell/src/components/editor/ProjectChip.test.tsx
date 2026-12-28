@@ -46,6 +46,13 @@ describe('ProjectChip: chico y con buscador', () => {
     expect(screen.getByText('Ninguna carpeta se llama así.')).toBeTruthy();
   });
 
+  it('sin ninguna carpeta todavía no dice que falta una: nadie buscó nada', () => {
+    render(<ProjectChip label="Elegir carpeta" workspace="" workspaces={[]} onSelect={() => {}} onOpenLocalFolder={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Carpeta: Elegir carpeta' }));
+    expect(screen.getByText('Abrir carpeta…')).toBeTruthy();
+    expect(screen.queryByText('Ninguna carpeta se llama así.')).toBeNull();
+  });
+
   it('«Abrir carpeta…» va separado por una línea, y al cerrar la búsqueda se vacía', () => {
     render(
       <ProjectChip label="daimon" workspace="" workspaces={workspaces} onSelect={() => {}} onOpenLocalFolder={() => {}} />,

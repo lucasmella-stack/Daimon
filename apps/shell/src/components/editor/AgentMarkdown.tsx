@@ -1,3 +1,4 @@
+import { useRef, type ReactNode } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
@@ -5,6 +6,26 @@ import remarkMath from 'remark-math';
 import 'katex/dist/katex.min.css';
 
 import { openWebLink } from '../../app/externalBrowser';
+import { CopyButton } from '../chat/AnswerActions';
+
+/** Un bloque de código con su ícono de copiar, siempre a la vista. */
+function CodeBlock({ children }: { children?: ReactNode }) {
+  const block = useRef<HTMLPreElement>(null);
+  return (
+    <div className="relative my-3">
+      <pre
+        ref={block}
+        className="overflow-x-auto rounded-md border border-(--ed-border) bg-(--ed-card) p-3 pr-11 text-[13px] leading-relaxed [&_code]:bg-transparent [&_code]:p-0"
+      >
+        {children}
+      </pre>
+      <div className="absolute right-2 top-2 rounded-md bg-(--ed-card)">
+        {/* Sin el renglón vacío del final: pegado en una terminal, ejecutaría el comando. */}
+        <CopyButton text={() => (block.current?.textContent ?? '').replace(/\n+$/, '')} />
+      </div>
+    </div>
+  );
+}
 
 /**
  * Lo que escribió un agente, con formato: títulos, listas, negritas y código,
@@ -28,11 +49,7 @@ const COMPONENTS: Components = {
   // Lo que el modelo marca como importante, con resaltador suave del color de los ojos.
   strong: ({ children }) => <strong className="ed-resaltado font-semibold text-(--ed-text)">{children}</strong>,
   code: ({ children }) => <code className="ed-code rounded px-1 py-0.5 text-[0.87em]">{children}</code>,
-  pre: ({ children }) => (
-    <pre className="my-3 overflow-x-auto rounded-md border border-(--ed-border) bg-(--ed-card) p-3 text-[13px] leading-relaxed [&_code]:bg-transparent [&_code]:p-0">
-      {children}
-    </pre>
-  ),
+  pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   blockquote: ({ children }) => (
     <blockquote className="my-3 border-l-2 border-(--ed-border) pl-3 text-(--ed-muted)">{children}</blockquote>
   ),

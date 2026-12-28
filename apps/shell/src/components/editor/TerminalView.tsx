@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { IconPlus, IconTerminal, IconX } from "@tabler/icons-react";
+import { IconMessagePlus, IconPlus, IconTerminal, IconX } from "@tabler/icons-react";
 
 import type { PtyTerminalApi } from "../../hooks/usePtyTerminal";
+import { Button } from "../ui/panel";
 
 interface TerminalViewProps {
   api: PtyTerminalApi;
@@ -16,13 +17,19 @@ interface TerminalViewProps {
   headerSlot?: HTMLElement | null;
   /** En el encabezado, la × de la única terminal cierra el panel (17/12). */
   onClosePane?: () => void;
+  /** Lo marcado con el mouse va al cuadro del chat. Sin esto no se ofrece. */
+  onAttachSelection?: (text: string) => void;
 }
 
+/** Lo que ocupa el botón: para que entre aunque se marque contra el borde. */
+const ATTACH_WIDTH = 160;
+const ATTACH_HEIGHT = 36;
+
 /** Las terminales del editor: shells de verdad, sobre el mismo fondo que el chat. */
-export function TerminalView({ api, theme, headerSlot, onClosePane }: TerminalViewProps) {
+export function TerminalView({ api, theme, headerSlot, onClosePane, onAttachSelection }: TerminalViewProps) {
   const screenRef = useRef<HTMLDivElement | null>(null);
   const panelId = useId();
-  const { attach, syncTheme } = api;
+  const { attach, syncTheme, selection, clearSelection, onSelection } = api;
   const inHeader = headerSlot !== undefined;
 
   useEffect(() => {
@@ -33,6 +40,43 @@ export function TerminalView({ api, theme, headerSlot, onClosePane }: TerminalVi
   useEffect(() => {
     syncTheme();
   }, [syncTheme, theme]);
+
+  const [attachAt, setAttachAt] = useState<{ left: number; top: number } | null>(null);
+  useEffect(() => {
+    setAttachAt(null);
+    // Se desmarcó (un clic, una tecla, otra cosa escrita encima): el botón se va con lo marcado.
+    return onSelection(() => {
+      if (!selection()) setAttachAt(null);
+    });
+  }, [onSelection, selection]);
+
+  // Se suelta en cualquier lado: al marcar es común salirse de la terminal.
+  const endDrag = useRef<(() => void) | null>(null);
+  useEffect(() => () => endDrag.current?.(), []);
+  const watchDrag = (down: ReactPointerEvent<HTMLDivElement>) => {
+    setAttachAt(null);
+    endDrag.current?.();
+    if (down.button > 0) return;
+    const screen = down.currentTarget;
+    const release = (up: PointerEvent) => {
+      endDrag.current?.();
+      // xterm cierra lo marcado en el `mouseup`, que viene después.
+      window.setTimeout(() => {
+        if (!screen.isConnected || !selection()) return;
+        const box = screen.getBoundingClientRect();
+        const within = (value: number, max: number) => Math.max(4, Math.min(value, max));
+        setAttachAt({
+          left: within(up.clientX - box.left, box.width - ATTACH_WIDTH),
+          top: within(up.clientY - box.top + 10, box.height - ATTACH_HEIGHT),
+        });
+      }, 0);
+    };
+    window.addEventListener("pointerup", release);
+    endDrag.current = () => {
+      window.removeEventListener("pointerup", release);
+      endDrag.current = null;
+    };
+  };
 
   const controls = (
     <>
@@ -107,7 +151,32 @@ export function TerminalView({ api, theme, headerSlot, onClosePane }: TerminalVi
       ) : (
         <div className="flex shrink-0 items-center gap-1 border-b border-(--ed-border) px-2 py-1">{controls}</div>
       )}
-      <div ref={screenRef} id={panelId} role="tabpanel" data-terminal-screen className="min-h-0 flex-1 overflow-hidden px-3 py-2" />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={screenRef}
+          id={panelId}
+          role="tabpanel"
+          data-terminal-screen
+          onPointerDownCapture={watchDrag}
+          className="min-h-0 flex-1 overflow-hidden px-3 py-2"
+        />
+        {attachAt && onAttachSelection && (
+          <Button
+            variant="primary"
+            style={attachAt}
+            className="absolute z-10 shadow-lg"
+            onClick={() => {
+              const text = selection();
+              clearSelection();
+              setAttachAt(null);
+              if (text) onAttachSelection(text);
+            }}
+          >
+            <IconMessagePlus size={15} aria-hidden="true" />
+            Adjuntar al chat
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

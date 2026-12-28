@@ -21,6 +21,9 @@ def main() -> int:
             raise ValueError("no llegó el encierro")
         if len(sys.argv) != 2:
             raise ValueError("se esperaba un solo comando")
+        # Las claves de los conectores (`claude_connectors.SECRET_PREFIX`) son del programa, no del comando.
+        for name in [name for name in os.environ if name.startswith("DAIMON_CONECTOR_")]:
+            del os.environ[name]
         os.execv(prefix[0], [*prefix, "bash", "-c", sys.argv[1]])
     except Exception as exc:  # noqa: BLE001 — cualquier falla es no correr
         print(f"Daimon no pudo encerrar el comando y no lo corrió: {exc}", file=sys.stderr)

@@ -15,7 +15,8 @@ export function terminalTheme(scheme: TerminalScheme): Record<string, string> {
       ...shared,
       foreground: "#29292c",
       cursor: "#29292c",
-      selectionBackground: "#0000002e",
+      // Sólido: xterm lo mezcla con el fondo, y el transparente cuenta como negro.
+      selectionBackground: "#bfbfbd",
       black: "#29292c",
       red: "#c4314b",
       green: "#14804a",

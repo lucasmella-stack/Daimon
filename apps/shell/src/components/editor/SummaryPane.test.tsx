@@ -44,6 +44,15 @@ const empty: SummaryPaneProps = {
 };
 
 describe('SummaryPane', () => {
+  it('dice cuántos conectores de Claude hay prendidos y lleva a prenderlos', () => {
+    const onOpenConnectors = vi.fn();
+    const { rerender } = render(<SummaryPane {...base} connectors={{ on: 0, total: 3 }} onOpenConnectors={onOpenConnectors} />);
+    fireEvent.click(screen.getByRole('button', { name: '0 de 3 conectores' }));
+    expect(onOpenConnectors).toHaveBeenCalledTimes(1);
+    rerender(<SummaryPane {...base} connectors={null} />);
+    expect(screen.queryByText(/conectores/)).toBeNull();
+  });
+
   it('muestra las seis secciones, en orden', () => {
     render(<SummaryPane {...base} />);
     expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual([

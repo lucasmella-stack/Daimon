@@ -66,6 +66,9 @@ import { useTitleBarSlot } from "./shell/titleBarSlot";
 import { SummaryPane, type SummaryPaneProps } from "./editor/SummaryPane";
 import { Popover } from "./ui/Popover";
 import { uploadAttachment } from "../app/agentAttachments";
+import { isInstalledApp } from "../app/installedApp";
+import { useClaudeConnectorCount } from "../hooks/useClaudeConnectorCount";
+import { terminalSelectionFile } from "../app/terminalSelection";
 import { pickedElementsFile, type PickedElement } from "../app/pickedElements";
 import { photoSrc, type PhotoAttachment } from "../app/photoAttachment";
 import { useAgentPhotos } from "../hooks/useAgentPhotos";
@@ -89,7 +92,8 @@ interface EditorPanelProps {
   cloudStatusText?: string;
   onManageModels?: () => void;
   /** El `+` del prompt abre Ajustes en un complemento. */
-  onConnect?: (id: ConnectorId) => void;
+  /** `null` = la página de conexiones, sin marcar ninguna. */
+  onConnect?: (id: ConnectorId | null) => void;
   /** Starts a durable, Git-isolated coding team without leaving the Editor. */
   onStartTeam?: (
     text: string,
@@ -348,6 +352,11 @@ export function EditorPanel({
     if (rememberWorkspace) localStorage.setItem(WORKSPACE_KEY, workspace);
   }, [rememberWorkspace, workspace]);
 
+  const needsFolder = workspace === "" && isInstalledApp();
+  const claudeConnectors = useClaudeConnectorCount(
+    activeProgram?.startsWith("claude-code") && !needsFolder && !isLocalWorkspaceId(workspace) ? workspace : null,
+  );
+
   // Una carpeta abierta desde el navegador no tiene ruta en el host: esa terminal abre en la raíz.
   const terminal = usePtyTerminal(isLocalWorkspaceId(workspace) ? "" : workspace);
   // Un comando pedido desde otra parte de la app (Agentes: instalar o abrir un CLI): se muestra
@@ -407,22 +416,24 @@ export function EditorPanel({
     return scope?.isDir && scope.children ? { ...filesApi, files: scope.children } : filesApi;
   }, [externalFiles, externalRoot, filesApi, localWorkspace.filesApi, localWorkspace.isOpen, workspace]);
 
-  const openLocalFolder = async () => {
+  /** Devuelve la carpeta que quedó elegida, o `null` si se cerró sin elegir. */
+  const openLocalFolder = async (): Promise<string | null> => {
     // En la app de escritorio, el selector nativo (como en Work): el del navegador no existe en
     // WebKitGTK y decía «requiere Chrome/Edge o la app de escritorio» (16/11).
     if (isTauriRuntime()) {
       const picked = await pickWorkFolder();
-      if (!picked) return;
+      if (!picked) return null;
       selectWorkspace(picked);
       showPane("folder");
       terminal.notify(`Carpeta abierta: ${picked}`);
-      return;
+      return picked;
     }
     const opened = await localWorkspace.open();
-    if (!opened) return;
+    if (!opened) return null;
     selectWorkspace(opened.id);
     showPane("folder");
     terminal.notify(`Carpeta abierta: ${opened.name}`);
+    return opened.id;
   };
 
   // Clonar un repo lo deja en repos/<nombre> y lo selecciona como workspace.
@@ -567,6 +578,12 @@ export function EditorPanel({
     setSubmitting(true);
     setPromptFeedback(null);
     const command = onAgentCommand ? parseAgentInputCommand(text) : null;
+    // Recién instalado no hay carpeta: se pide ahora y el pedido sigue. Antes fallaba con un error de Git.
+    const target = needsFolder && !command ? await openLocalFolder() : workspace;
+    if (target === null) {
+      setSubmitting(false);
+      return;
+    }
     // Todo lo que va con el pedido sale del cuadro ahora: lo que se escriba o se pegue mientras se manda
     // es del siguiente.
     const sent = { attachments, picked: pickedElements, photos: command ? [] : photos.take() };
@@ -586,7 +603,7 @@ export function EditorPanel({
       const pickedIds = sent.picked.length > 0 ? [(await uploadAttachment(pickedElementsFile(sent.picked))).id] : [];
       await onStartTeam(
         text,
-        workspace,
+        target,
         [...sent.attachments.map((item) => item.id), ...photoIds, ...pickedIds],
         teamChoiceFor({
           mode: modelMode,
@@ -644,6 +661,15 @@ export function EditorPanel({
     }
   };
 
+  const attachTerminal = (text: string) => {
+    if (attachments.length + photos.photos.length + (pickedElements.length > 0 ? 1 : 0) >= MAX_ATTACHMENTS) {
+      setPromptFeedback({ tone: "error", text: `Entran hasta ${MAX_ATTACHMENTS} adjuntos por pedido.` });
+      return;
+    }
+    const tab = terminal.tabs.find((item) => item.id === terminal.activeId);
+    void attachFiles([terminalSelectionFile(text, tab?.label ?? "daimon", attachments.map((item) => item.name))]);
+  };
+
   /** La página del Navegador como foto del pedido, ya abierta para marcarla. */
   const annotatePage = (photo: PhotoAttachment) => {
     if (attachments.length + photos.photos.length + (pickedElements.length > 0 ? 1 : 0) >= MAX_ATTACHMENTS) {
@@ -674,7 +700,8 @@ export function EditorPanel({
   );
 
   const workspaceChoices: WorkspaceChoice[] = [
-    { id: "", label: "daimon", hint: "repo completo" },
+    // En la app instalada la carpeta de Daimon es el programa: ahí no hay nada que editar.
+    ...(isInstalledApp() ? [] : [{ id: "", label: "daimon", hint: "repo completo" }]),
     ...(localWorkspace.isOpen
       ? [{
           id: localWorkspace.id,
@@ -682,12 +709,14 @@ export function EditorPanel({
           hint: localWorkspace.isRepo ? "carpeta local · repo git" : "carpeta local",
         }]
       : []),
-    ...rootDirs.map((dir) => ({
+    ...rootDirs.filter((dir) => !isInstalledApp() || dir.startsWith("repos/")).map((dir) => ({
       id: dir,
       label: dir.startsWith("repos/") ? dir.slice("repos/".length) : `daimon/${dir}`,
       hint: dir.startsWith("repos/") ? "repo clonado" : "carpeta",
     })),
   ];
+
+  const folderLabel = needsFolder ? "Elegir carpeta" : workspaceLabelFor(workspace, workspaceChoices);
 
   // La columna derecha existe mientras haya algún panel abierto; la barra del
   // chat los abre y cierra (antes había un botón para plegarla).
@@ -776,7 +805,9 @@ export function EditorPanel({
       }
     : undefined;
   const summary: SummaryPaneProps = {
-    workspaceLabel: workspaceLabelFor(workspace, workspaceChoices),
+    workspaceLabel: folderLabel,
+    connectors: claudeConnectors,
+    onOpenConnectors: () => onConnect?.(null),
     branch,
     remoteHost: getBackendHost(),
     onOpenRemote: () => onOpenRemote?.(),
@@ -953,7 +984,7 @@ export function EditorPanel({
           leading={
             !activeRun && earlierRuns.length === 0 ? (
               <ProjectChip
-                label={workspaceLabelFor(workspace, workspaceChoices)}
+                label={folderLabel}
                 workspace={workspace}
                 workspaces={workspaceChoices}
                 onSelect={selectWorkspace}
@@ -1087,6 +1118,7 @@ export function EditorPanel({
             browserTools={{ annotate: annotatePage, showServerLogs }}
             onClosePane={(pane) => setOpenPanes((prev) => closePane(prev, pane))}
             terminal={terminal}
+            onAttachTerminal={attachTerminal}
             scopedFilesApi={scopedFilesApi}
             openFilePath={openFilePath}
             theme={theme}

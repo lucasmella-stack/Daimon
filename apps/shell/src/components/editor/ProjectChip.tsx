@@ -98,7 +98,7 @@ function FolderPicker({
           aria-label="Buscar carpeta"
         />
       </div>
-      {shown.length === 0 && <p className="px-3 pb-1 text-xs text-ink-muted">Ninguna carpeta se llama así.</p>}
+      {query && shown.length === 0 && <p className="px-3 pb-1 text-xs text-ink-muted">Ninguna carpeta se llama así.</p>}
       <div ref={listRef} className="max-h-56 overflow-y-auto">
         <Menu
           aria-label="Carpeta"

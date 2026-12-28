@@ -50,10 +50,13 @@ vi.mock("./editor/PaneStackView", () => ({
     folder: { label: "Carpeta", icon: null },
     git: { label: "Git", icon: null },
   },
-  PaneStackView: ({ picking }: { picking: BrowserPicking }) => (
+  PaneStackView: ({ picking, onAttachTerminal }: { picking: BrowserPicking; onAttachTerminal: (text: string) => void }) => (
+    <>
+    <button type="button" onClick={() => onAttachTerminal("error: falta el puerto")}>marcar terminal</button>
     <button type="button" onClick={() => picking.onChange([PICKED, { ...PICKED, id: "b", label: "Cancelar" }])}>
       marcar dos
     </button>
+    </>
   ),
 }));
 
@@ -496,6 +499,18 @@ describe("EditorPanel · fotos en el input de Código", () => {
     expect([uploads[0]!.name, uploads[0]!.type]).toEqual(["captura.jpg", "image/jpeg"]);
   });
 
+  it("lo marcado en la Terminal espera como adjunto y viaja con el pedido", async () => {
+    const uploads = stubUpload();
+    const onStartTeam = renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "marcar terminal" }));
+    await screen.findByTitle("Quitar terminal.txt");
+    expect(await uploads[0]!.text()).toContain("error: falta el puerto");
+
+    await submit(onStartTeam);
+    expect(onStartTeam.mock.calls[0]![2]).toEqual(["att-1"]);
+  });
+
   it("pegar respeta el tope de 10 adjuntos, como elegir con el +", async () => {
     stubUpload();
     renderPanel();
@@ -507,5 +522,9 @@ describe("EditorPanel · fotos en el input de Código", () => {
       await waitFor(() => expect(screen.getAllByAltText("Foto adjunta").length).toBe(Math.min(i + 1, 10)));
     }
     expect(screen.getAllByAltText("Foto adjunta")).toHaveLength(10);
+    // Lo marcado en la Terminal tampoco entra, y lo dice.
+    fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "marcar terminal" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Entran hasta 10 adjuntos");
   });
 });

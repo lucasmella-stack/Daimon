@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it, vi, onTestFinished } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, cleanup, fireEvent, render as renderRaw, screen } from "@testing-library/react";
 
 import type { AgentRunSummary } from "@daimon/core";
@@ -757,5 +757,66 @@ describe("EditorPanel · el Resumen en una ventana angosta", () => {
     act(() => capturedProps.summary?.onOpenDiff());
     expect(screen.queryByTestId("summary-pane")).toBeNull();
     expect(capturedProps.openPanes).toEqual(["diff"]);
+  });
+});
+
+// 28/12: recién instalado, el Editor arrancaba en la carpeta del programa y el primer pedido fallaba con un error de Git.
+describe("EditorPanel · la app instalada, sin carpeta elegida", () => {
+  const PLACEHOLDER = "Planeá, construí — / para módulos, @ para contexto";
+  const open = () => {
+    const onStartTeam = vi.fn(async () => {});
+    render(
+      <EditorPanel models={[]} modelId="" onSelectModel={() => {}} modelMode="local" onModeChange={() => {}} activeRun={null} onStartTeam={onStartTeam} />,
+    );
+    const input = screen.getByPlaceholderText(PLACEHOLDER) as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: "arreglá el login" } });
+    return { onStartTeam, input, send: () => act(async () => void fireEvent.keyDown(input, { key: "Enter" })) };
+  };
+  beforeEach(() => {
+    localStorage.clear();
+    window.__DAIMON_PORTS__ = { host: 18180 };
+    Object.assign(desktop, { tauri: true, picked: null, pickCalls: 0 });
+  });
+  afterEach(() => {
+    delete window.__DAIMON_PORTS__;
+    Object.assign(desktop, { tauri: false, picked: null });
+    localStorage.clear();
+  });
+
+  it("el primer pedido pide la carpeta y sigue en la que se eligió", async () => {
+    desktop.picked = "/home/ana/tienda";
+    const { onStartTeam, send, input } = open();
+    expect(screen.getByRole("button", { name: "Carpeta: Elegir carpeta" })).toBeTruthy();
+    await send();
+    expect(desktop.pickCalls).toBe(1);
+    expect((onStartTeam.mock.calls as unknown[][])[0]!.slice(0, 2)).toEqual(["arreglá el login", "/home/ana/tienda"]);
+    expect(input.value).toBe("");
+    expect(screen.getByRole("button", { name: "Carpeta: tienda" })).toBeTruthy();
+  });
+
+  it("si se cierra sin elegir no se manda nada y lo escrito queda", async () => {
+    const { onStartTeam, send, input } = open();
+    await send();
+    expect(onStartTeam).not.toHaveBeenCalled();
+    expect(input.value).toBe("arreglá el login");
+    desktop.picked = "/home/ana/tienda";
+    await send();
+    expect(onStartTeam).toHaveBeenCalledTimes(1);
+  });
+
+  it("la carpeta del programa no se ofrece como proyecto", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Carpeta: Elegir carpeta" }));
+    expect(screen.queryByRole("menuitemradio", { name: /daimon/ })).toBeNull();
+    expect(screen.queryByText("daimon")).toBeNull();
+    expect(screen.getByText("Abrir carpeta…")).toBeTruthy();
+  });
+
+  it("en el repositorio de Daimon sigue como siempre", async () => {
+    delete window.__DAIMON_PORTS__;
+    const { onStartTeam, send } = open();
+    await send();
+    expect(desktop.pickCalls).toBe(0);
+    expect((onStartTeam.mock.calls as unknown[][])[0]![1]).toBe("");
   });
 });

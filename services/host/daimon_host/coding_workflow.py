@@ -1212,11 +1212,12 @@ def _short_path(request: CodingRunCreate, writer_agent: str, model_ref: str | No
 
 
 class ClaudeConnectorLend(BaseModel):
-    """Prender o apagar un conector de Claude Code en una carpeta."""
+    """Prender o apagar un conector de Claude Code en una carpeta, o una de sus herramientas (`tool`)."""
 
     id: str = Field(min_length=1, max_length=4096)
     enabled: bool
     workspace: str = Field(default="", max_length=4096)
+    tool: str | None = Field(default=None, min_length=1, max_length=512)
 
 
 def build_coding_workflow_router(service: CodingWorkflowService) -> APIRouter:
@@ -1247,12 +1248,21 @@ def build_coding_workflow_router(service: CodingWorkflowService) -> APIRouter:
     def lend_claude_connector(request: ClaudeConnectorLend):
         """Prende o apaga uno. Se busca de nuevo acá: el pedido sólo trae cuál, nunca cómo está definido."""
         folder = service.connector_folder(request.workspace)
-        found = claude_connectors.discover(dict(os.environ), folder)
+        env = dict(os.environ)
+        found = claude_connectors.discover(env, folder)
         connector = next((item for item in found if item.id == request.id), None)
         if connector is None:
             raise HTTPException(status_code=404, detail="Claude Code ya no tiene ese conector.")
-        claude_connectors.lend(connector, request.enabled)
-        return {"connectors": claude_connectors.describe(dict(os.environ), folder)}
+        try:
+            if request.tool is not None:
+                claude_connectors.set_tool(connector, request.tool, request.enabled)
+            elif request.enabled:
+                claude_connectors.turn_on(env, connector)
+            else:
+                claude_connectors.turn_off(connector)
+        except claude_connectors.ConnectorError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {"connectors": claude_connectors.describe(env, folder)}
 
     @router.get("/coding-activity")
     def coding_activity():

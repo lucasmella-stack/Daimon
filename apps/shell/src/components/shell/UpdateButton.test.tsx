@@ -51,18 +51,29 @@ describe("el botón de actualizar, arriba del perfil", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("con una nueva, un clic la baja y muestra por dónde va", async () => {
+  it("con una nueva, un clic la baja y el botón se llena por dentro, sin número ni circulito", async () => {
     read.mockResolvedValue(update());
     await show();
+    expect(document.querySelector("[data-liquid]")).toBeNull();
     start.mockResolvedValue(update({ state: "bajando" }));
     read.mockResolvedValue(update({ state: "bajando", progress: 42 }));
     fireEvent.click(screen.getByRole("button", { name: "Actualizar Daimon" }));
     await pass(1000);
     expect(start).toHaveBeenCalledTimes(1);
-    expect((screen.getByRole("button", { name: "Bajando 42 %" }) as HTMLButtonElement).disabled).toBe(true);
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Descargando" });
+    const level = () => button.querySelector<HTMLElement>("[data-liquid]")!.style.width;
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toBe("Descargando");
+    expect(button.querySelector("svg")).toBeNull();
+    expect(level()).toBe("42%");
     read.mockResolvedValue(update({ state: "bajando", progress: 80 }));
     await pass(1000);
-    expect(screen.getByRole("button", { name: "Bajando 80 %" })).toBeTruthy();
+    expect(level()).toBe("80%");
+    // Ya bajada queda lleno mientras se instala.
+    read.mockResolvedValue(update({ state: "instalando", progress: 100 }));
+    await pass(1000);
+    expect(button.textContent).toBe("Instalando");
+    expect(level()).toBe("100%");
   });
 
   it("si Ubuntu no pudo pedir la contraseña, avisa y deja el comando escrito, una sola vez", async () => {

@@ -60,11 +60,12 @@ export function AnswerIconButton({ title, onClick, children }: { title: string; 
   );
 }
 
-function CopyButton({ text }: { text: string }) {
+/** `text` puede ser una función: lo que hay en pantalla recién se lee al tocarlo. */
+export function CopyButton({ text }: { text: string | (() => string) }) {
   const [copied, setCopied] = useState(false);
   const copy = () => {
     navigator.clipboard
-      .writeText(text)
+      .writeText(typeof text === "string" ? text : text())
       .then(() => {
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1200);

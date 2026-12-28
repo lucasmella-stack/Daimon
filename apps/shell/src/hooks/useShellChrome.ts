@@ -9,7 +9,7 @@ export interface ShellChromeApi {
   /** El complemento que pidió el `+` del editor, para marcarlo en Kernel → Conexiones. */
   connectorFocus: ConnectorId | null;
   /** Marca ese complemento; quien llama lleva la vista a Kernel → Conexiones. */
-  openConnector: (id: ConnectorId) => void;
+  openConnector: (id: ConnectorId | null) => void;
   /** Se deja de marcar al salir de Conexiones: la próxima visita no vuelve a saltar ahí. */
   clearConnectorFocus: () => void;
   closeSettings: () => void;
@@ -28,7 +28,7 @@ export function useShellChrome(): ShellChromeApi {
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
-  const openConnector = useCallback((id: ConnectorId) => setConnectorFocus(id), []);
+  const openConnector = useCallback((id: ConnectorId | null) => setConnectorFocus(id), []);
   const clearConnectorFocus = useCallback(() => setConnectorFocus(null), []);
   const openDrawer = useCallback(() => setDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);

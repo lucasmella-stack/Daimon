@@ -16,6 +16,10 @@ export interface PtyTerminalApi {
   /** Escribe un comando en la terminal activa; con `run`, lo ejecuta. */
   type: (text: string, run: boolean) => void;
   clear: () => void;
+  /** Lo marcado con el mouse en la terminal activa; vacío si no hay nada. */
+  selection: () => string;
+  clearSelection: () => void;
+  onSelection: (listener: () => void) => () => void;
   syncTheme: () => void;
   tabs: TerminalTabInfo[];
   activeId: number;
@@ -115,6 +119,9 @@ export function usePtyTerminal(folder: string): PtyTerminalApi {
         session.focus();
       },
       clear: () => session.clear(),
+      selection: () => session.selection(),
+      clearSelection: () => session.clearSelection(),
+      onSelection: (listener) => session.onSelection(listener),
       syncTheme: () => session.syncTheme(),
       tabs: tabs.map(({ id, label, folder }) => ({ id, label, folder })),
       activeId: active.id,

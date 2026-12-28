@@ -4,8 +4,8 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { ClaudeConnectors } from "./ClaudeConnectors";
 
-const { list, lend } = vi.hoisted(() => ({ list: vi.fn(), lend: vi.fn() }));
-vi.mock("../../app/cliAgentsApi", () => ({ listClaudeConnectors: list, lendClaudeConnector: lend }));
+const { list, lend, setTool } = vi.hoisted(() => ({ list: vi.fn(), lend: vi.fn(), setTool: vi.fn() }));
+vi.mock("../../app/cliAgentsApi", () => ({ listClaudeConnectors: list, lendClaudeConnector: lend, setClaudeConnectorTool: setTool }));
 
 const row = (name: string, enabled = false, missing: string[] = []) => ({
   id: `repo:${name}`,
@@ -23,21 +23,21 @@ afterEach(() => {
 });
 
 it("muestra los de la carpeta abierta en Código, apagados, y prende el que se toca", async () => {
-  localStorage.setItem("daimon.workspace.scope", "/repos/auro");
-  list.mockResolvedValue({ connectors: [row("auro-ci"), row("auro-erp", false, ["AURO_MCP_TOKEN"])] });
-  lend.mockResolvedValue({ connectors: [row("auro-ci", true), row("auro-erp", false, ["AURO_MCP_TOKEN"])] });
+  localStorage.setItem("daimon.workspace.scope", "/repos/empresa");
+  list.mockResolvedValue({ connectors: [row("empresa-ci"), row("empresa-erp", false, ["EMPRESA_MCP_TOKEN"])] });
+  lend.mockResolvedValue({ connectors: [row("empresa-ci", true), row("empresa-erp", false, ["EMPRESA_MCP_TOKEN"])] });
   render(<ClaudeConnectors />);
 
-  const ci = await screen.findByRole("switch", { name: "auro-ci" });
-  expect(list).toHaveBeenCalledWith("/repos/auro");
+  const ci = await screen.findByRole("switch", { name: "empresa-ci" });
+  expect(list).toHaveBeenCalledWith("/repos/empresa");
   expect(ci.getAttribute("aria-checked")).toBe("false");
   // El destino a la vista: al prenderlo, la clave de la persona va ahí.
-  expect(screen.getByText("auro-ci.example")).toBeTruthy();
-  expect(screen.getByText("falta AURO_MCP_TOKEN")).toBeTruthy();
+  expect(screen.getByText("empresa-ci.example")).toBeTruthy();
+  expect(screen.getByText("falta EMPRESA_MCP_TOKEN")).toBeTruthy();
 
   fireEvent.click(ci);
-  await waitFor(() => expect(screen.getByRole("switch", { name: "auro-ci" }).getAttribute("aria-checked")).toBe("true"));
-  expect(lend).toHaveBeenCalledWith("repo:auro-ci", true, "/repos/auro");
+  await waitFor(() => expect(screen.getByRole("switch", { name: "empresa-ci" }).getAttribute("aria-checked")).toBe("true"));
+  expect(lend).toHaveBeenCalledWith("repo:empresa-ci", true, "/repos/empresa");
 });
 
 it("sin ninguno, la sección no aparece", async () => {
@@ -47,4 +47,30 @@ it("sin ninguno, la sección no aparece", async () => {
     await list.mock.results[0]?.value;
   });
   expect(container.textContent).toBe("");
+});
+
+it("prendido, muestra sus herramientas; la que cambia algo lo dice y se prende aparte", async () => {
+  const tools = [
+    { name: "buscar", reads: true, enabled: true },
+    { name: "borrar", reads: false, enabled: false },
+  ];
+  list.mockResolvedValue({ connectors: [{ ...row("empresa-ci", true), tools }] });
+  setTool.mockResolvedValue({ connectors: [{ ...row("empresa-ci", true), tools: [tools[0], { ...tools[1], enabled: true }] }] });
+  render(<ClaudeConnectors />);
+
+  const toggle = await screen.findByRole("button", { name: "Herramientas de empresa-ci" });
+  expect(toggle.textContent).toBe("1 de 2 herramientas");
+  expect(screen.queryByRole("switch", { name: "buscar" })).toBeNull();
+  fireEvent.click(toggle);
+  expect(screen.getByRole("switch", { name: "buscar" }).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(screen.getByRole("switch", { name: "borrar, cambia algo" }));
+  await waitFor(() => expect(toggle.textContent).toBe("2 de 2 herramientas"));
+  expect(setTool).toHaveBeenCalledWith("repo:empresa-ci", "borrar", true, "");
+});
+
+it("al que le falta algo no se lo puede prender", async () => {
+  list.mockResolvedValue({ connectors: [row("context7", false, ["instalar el plugin en Claude Code"])] });
+  render(<ClaudeConnectors />);
+  expect(((await screen.findByRole("switch", { name: "context7" })) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText("falta instalar el plugin en Claude Code")).toBeTruthy();
 });
