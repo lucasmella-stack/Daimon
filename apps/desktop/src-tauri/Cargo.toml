@@ -1,6 +1,6 @@
 [package]
 name = "daimon-desktop"
-version = "0.1.1-beta.2"
+version = "0.1.1-beta.3"
 edition = "2021"
 description = "Daimon native desktop wrapper with a global summon hotkey."
 

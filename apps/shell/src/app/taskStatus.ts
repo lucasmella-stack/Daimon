@@ -6,6 +6,8 @@
 const TASK_STATUS_LABEL: Record<string, string> = {
   queued: 'en cola',
   pending: 'en cola',
+  ready: 'en cola',
+  leased: 'en cola',
   blocked: 'esperando',
   running: 'trabajando…',
   waiting_approval: 'esperando aprobación',

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render as renderRaw, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderRaw, screen, waitFor } from "@testing-library/react";
 
 import type { AgentModelChoice } from "../app/agentModels";
 import { TEAM_STORAGE_KEY } from "../app/teamChoice";
@@ -287,6 +287,133 @@ describe("EditorPanel · la carpeta del pedido es la de la sesión", () => {
   it("la principal recuerda la carpeta de la sesión que eligió", () => {
     renderWith({ activeSession: sessionIn("b", "services"), activeSessionId: "b" });
     expect(localStorage.getItem(WORKSPACE_KEY)).toBe("services");
+  });
+});
+
+// 28/12: «no se envía directamente». El mensaje esperaba en el cuadro, con un cartel, a que el host
+// armara la copia del repositorio.
+describe("EditorPanel · mandar no espera al host", () => {
+  const PLACEHOLDER = "Planeá, construí — / para módulos, @ para contexto";
+
+  function renderWaiting() {
+    let settle = { ok: () => {}, fail: (_cause: Error) => {} };
+    const onStartTeam = vi.fn(
+      () => new Promise<void>((resolve, reject) => { settle = { ok: () => resolve(), fail: reject }; }),
+    );
+    render(
+      <EditorPanel models={MODELS} modelId="qwen3-vl-30b" onSelectModel={() => {}} modelMode="local" onModeChange={() => {}} onStartTeam={onStartTeam} />,
+    );
+    const input = () => screen.getByPlaceholderText<HTMLTextAreaElement>(PLACEHOLDER);
+    const write = (value: string) => fireEvent.change(input(), { target: { value } });
+    const send = () => fireEvent.submit(input().closest("form")!);
+    return { onStartTeam, input, write, send, settle: () => settle };
+  }
+
+  it("sale del cuadro y se ve en el hilo en el momento, sin cartel; lo que se escribe mientras tanto queda", async () => {
+    const { onStartTeam, input, write, send, settle } = renderWaiting();
+    write("Arreglá el parser");
+    send();
+
+    expect(input().value).toBe("");
+    expect(screen.getByText("Arreglá el parser")).toBeTruthy();
+    // La espera se ve en el hilo, con los ojitos; en el cuadro, nada.
+    expect(input().closest("form")!.textContent).not.toMatch(/preparando|validando/i);
+    expect(screen.getByText("preparando…")).toBeTruthy();
+
+    write("y después los tests");
+    send();
+    await waitFor(() => expect(onStartTeam).toHaveBeenCalledTimes(1));
+    await act(async () => settle().ok());
+
+    expect(input().value).toBe("y después los tests");
+    // De ahí en más lo muestra la corrida: no se lee dos veces.
+    expect(screen.queryByText("Arreglá el parser")).toBeNull();
+  });
+
+  async function paste(input: HTMLElement, name: string, total: number) {
+    const image = new File([new Uint8Array([65, 66, 67])], name, { type: "image/png" });
+    fireEvent.paste(input, { clipboardData: { files: [image], getData: () => "" } });
+    await waitFor(() => expect(screen.getAllByAltText("Foto adjunta")).toHaveLength(total));
+  }
+
+  function stubUploads() {
+    const names: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (!(init?.body instanceof FormData)) return new Response("{}", { status: 404 });
+      names.push((init.body.get("file") as File).name);
+      return new Response(JSON.stringify({ id: `att-${names.length}`, name: names.at(-1), content_type: "image/png", kind: "image", size: 3, checksum: "x" }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+    return names;
+  }
+
+  it("la foto sale con su mensaje, y la que se pega mientras se manda queda para el siguiente", async () => {
+    stubUploads();
+    const { onStartTeam, input, write, send, settle } = renderWaiting();
+    await paste(input(), "primera.png", 1);
+    write("Mirá esto");
+    send();
+    expect(screen.queryByAltText("Foto adjunta")).toBeNull();
+
+    await waitFor(() => expect(onStartTeam).toHaveBeenCalledTimes(1));
+    await paste(input(), "segunda.png", 1);
+    await act(async () => settle().ok());
+
+    expect(screen.getAllByAltText("Foto adjunta")).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("si no salió, la foto también vuelve y al reintentar no se sube dos veces", async () => {
+    const names = stubUploads();
+    const { onStartTeam, input, write, send, settle } = renderWaiting();
+    await paste(input(), "primera.png", 1);
+    write("Mirá esto");
+    send();
+    await waitFor(() => expect(onStartTeam).toHaveBeenCalledTimes(1));
+    await act(async () => settle().fail(new Error("sin lugar")));
+    expect(screen.getAllByAltText("Foto adjunta")).toHaveLength(1);
+
+    send();
+    await waitFor(() => expect(onStartTeam).toHaveBeenCalledTimes(2));
+    expect(names).toEqual(["primera.png"]);
+    expect((onStartTeam.mock.calls as unknown[][])[1]![2]).toEqual(["att-1"]);
+    await act(async () => settle().ok());
+    vi.unstubAllGlobals();
+  });
+
+  it("si no salió, vuelve todo lo que llevaba: archivos, elementos marcados y fotos, delante de lo nuevo", async () => {
+    stubUploads();
+    const { onStartTeam, input, write, send, settle } = renderWaiting();
+    fireEvent.change(document.querySelector<HTMLInputElement>('input[type="file"]')!, {
+      target: { files: [new File(["hola"], "nota.txt", { type: "text/plain" })] },
+    });
+    await screen.findByTitle("Quitar nota.txt");
+    fireEvent.click(screen.getByRole("button", { name: "Navegador" }));
+    fireEvent.click(await screen.findByRole("button", { name: "marcar dos" }));
+    await paste(input(), "primera.png", 1);
+    write("Mirá esto");
+    send();
+    expect(screen.queryByTitle("Quitar nota.txt")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Elementos marcados" })).toBeNull();
+    await waitFor(() => expect(onStartTeam).toHaveBeenCalledTimes(1));
+    await paste(input(), "segunda.png", 1);
+    await act(async () => settle().fail(new Error("sin lugar")));
+
+    expect(screen.getByTitle("Quitar nota.txt")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Elementos marcados" }).textContent).toBe("1Guardar2Cancelar");
+    expect(screen.getAllByAltText("Foto adjunta")).toHaveLength(2);
+    vi.unstubAllGlobals();
+  });
+
+  it("si no salió, vuelve al cuadro arriba de lo nuevo y dice por qué", async () => {
+    const { onStartTeam, input, write, send, settle } = renderWaiting();
+    write("Arreglá el parser");
+    send();
+    write("y los tests");
+    await waitFor(() => expect(onStartTeam).toHaveBeenCalledTimes(1));
+    await act(async () => settle().fail(new Error("sin lugar en el disco")));
+
+    expect(input().value).toBe("Arreglá el parser\ny los tests");
+    expect(screen.getByRole("alert").textContent).toContain("sin lugar en el disco");
   });
 });
 

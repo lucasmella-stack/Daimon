@@ -19,6 +19,9 @@ describe('taskStatusLabel', () => {
   it('el resto de los estados del host también tiene nombre', () => {
     expect(taskStatusLabel('queued')).toBe('en cola');
     expect(taskStatusLabel('pending')).toBe('en cola');
+    // Recién mandado se leía «ready», en inglés (28/12).
+    expect(taskStatusLabel('ready')).toBe('en cola');
+    expect(taskStatusLabel('leased')).toBe('en cola');
     expect(taskStatusLabel('waiting_approval')).toBe('esperando aprobación');
     expect(taskStatusLabel('skipped')).toBe('omitida');
   });

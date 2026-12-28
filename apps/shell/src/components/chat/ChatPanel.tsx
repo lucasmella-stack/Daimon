@@ -451,6 +451,7 @@ export function ChatPanel({
             objective={work.activeRun.objective}
             tasks={work.runTasks}
             bubble="chat"
+            live={work.activeRun.status === "queued" || work.activeRun.status === "running"}
             photo={work.runPhotos?.[work.activeRun.id]}
           />
           {/* Con la corrida cambia todo: lo que dijo un comando de la anterior no queda pegado. */}

@@ -268,6 +268,9 @@ export function EditorPanel({
   /** La captura del Navegador que se está anotando: si se cierra sin guardar, no queda en el pedido. */
   const [annotatingId, setAnnotatingId] = useState<string | null>(null);
   const markingPhoto = markingPhotoId ? photos.photoOf(markingPhotoId) : null;
+  // Lo recién mandado se ve en el hilo mientras el host arma la copia del repositorio; antes quedaba en el
+  // cuadro con un cartel y parecía que no salía. `after`: la corrida que había al mandarlo.
+  const [sending, setSending] = useState<{ text: string; after: string | undefined } | null>(null);
   const [promptFeedback, setPromptFeedback] = useState<{
     tone: "info" | "success" | "error";
     text: string;
@@ -562,20 +565,29 @@ export function EditorPanel({
     }
     if (!text || !onStartTeam || submitting) return;
     setSubmitting(true);
-    setPromptFeedback({ tone: "info", text: "Preparando el equipo y validando el repositorio…" });
+    setPromptFeedback(null);
+    const command = onAgentCommand ? parseAgentInputCommand(text) : null;
+    // Todo lo que va con el pedido sale del cuadro ahora: lo que se escriba o se pegue mientras se manda
+    // es del siguiente.
+    const sent = { attachments, picked: pickedElements, photos: command ? [] : photos.take() };
+    if (!command) {
+      setSending({ text, after: activeRun?.id });
+      setPromptDraft("");
+      setAttachments([]);
+      setPickedElements([]);
+    }
     try {
-      const command = parseAgentInputCommand(text);
       if (command && onAgentCommand) {
         terminal.notify(await onAgentCommand(command));
         setPromptDraft("");
         return;
       }
-      const photoIds = await photos.uploadAll();
-      const pickedIds = pickedElements.length > 0 ? [(await uploadAttachment(pickedElementsFile(pickedElements))).id] : [];
+      const photoIds = await photos.uploadAll(sent.photos);
+      const pickedIds = sent.picked.length > 0 ? [(await uploadAttachment(pickedElementsFile(sent.picked))).id] : [];
       await onStartTeam(
         text,
         workspace,
-        [...attachments.map((item) => item.id), ...photoIds, ...pickedIds],
+        [...sent.attachments.map((item) => item.id), ...photoIds, ...pickedIds],
         teamChoiceFor({
           mode: modelMode,
           canUseRemoteModels: Boolean(remoteReady),
@@ -585,15 +597,17 @@ export function EditorPanel({
           program: activeProgram,
         }),
       );
-      setPromptDraft("");
-      setAttachments([]);
-      photos.clear();
-      setPickedElements([]);
       // Sin cartel verde en el cuadro: el aviso de la corrida, justo arriba, ya dice que arrancó y
-      // cómo va. Se limpia un error anterior, si quedaba.
-      setPromptFeedback(null);
+      // cómo va.
       terminal.notify("Equipo iniciado. El progreso aparece en el panel del editor.");
     } catch (error) {
+      // No salió: vuelve al cuadro, arriba de lo que ya haya escrito ahí.
+      if (!command) {
+        setPromptDraft((current) => (current.trim() ? `${text}\n${current}` : text));
+        setAttachments((current) => [...sent.attachments, ...current]);
+        setPickedElements((current) => [...sent.picked, ...current]);
+        photos.giveBack(sent.photos);
+      }
       const detail = messageOf(error);
       const actionable = /git|repository|repositorio|worktree/i.test(detail)
         ? `${detail} Elegí “Clonar repo…” y trabajá sobre repos/<nombre>; las carpetas sueltas sirven para editar, pero el equipo necesita Git para aislar y revisar cambios.`
@@ -603,6 +617,7 @@ export function EditorPanel({
         `No se pudo iniciar el equipo: ${detail}`,
       );
     } finally {
+      setSending(null);
       setSubmitting(false);
     }
   };
@@ -655,7 +670,7 @@ export function EditorPanel({
   // Abre en lo último de la sesión y lo sigue mientras corre, salvo que se haya subido a leer.
   const transcriptScroll = useStickToBottom<HTMLDivElement>(
     activeSession?.id ?? null,
-    `${earlierRuns.length}:${activeRun?.id ?? ""}:${runTasks.length}:${runTasks.at(-1)?.status ?? ""}:${runTasks.at(-1)?.output.length ?? 0}`,
+    `${sending ? "mandando" : ""}:${earlierRuns.length}:${activeRun?.id ?? ""}:${runTasks.length}:${runTasks.at(-1)?.status ?? ""}:${runTasks.at(-1)?.output.length ?? 0}`,
   );
 
   const workspaceChoices: WorkspaceChoice[] = [
@@ -870,6 +885,7 @@ export function EditorPanel({
           <RunTranscript
             objective={activeRun.objective}
             tasks={runTasks}
+            live={activeRun.status === "queued" || activeRun.status === "running"}
             answerActions={answerActions}
             missingKeys={{ names: missingKeys, onOpen: () => showPane("vault") }}
             // Un comando del agente se ve en la Terminal: se abre y muestra lo que corrió y lo que salió.
@@ -879,6 +895,7 @@ export function EditorPanel({
             }}
           />
         )}
+        {sending && sending.after === activeRun?.id && <RunTranscript objective={sending.text} tasks={[]} live />}
         {/* Sin la tarjeta de la corrida: lo que se le contesta va como
             sugerencia en el cuadro de texto; las tareas y los resultados, en el Resumen;
             el diff, en Cambios. Lo único que queda acá es lo que pide una respuesta:
