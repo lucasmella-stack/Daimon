@@ -174,3 +174,15 @@ def test_el_paquete_pide_lo_que_importan_los_ayudantes_del_sistema() -> None:
 
     assert pedidos <= set(paquetes), f"falta decir qué paquete trae {pedidos - set(paquetes)}"
     assert not [p for p in ("python3-gi", "python3-gi-cairo", "python3-cairo", *(paquetes[n] for n in pedidos)) if p not in depende]
+
+
+def test_el_informe_de_wsl_no_lleva_el_nombre_ni_la_carpeta(tmp_path: Path) -> None:
+    script = (LAUNCHER.parents[1] / "probar-wsl.sh").read_text(encoding="utf-8")
+    limpiar = next(linea for linea in script.splitlines() if linea.startswith('sed -i "s#$HOME#'))
+    informe = tmp_path / "informe.txt"
+    usuario = subprocess.run(["id", "-un"], capture_output=True, text=True, check=True).stdout.strip()
+    informe.write_text(f"error en {tmp_path}/algo de {usuario}\n", encoding="utf-8")
+
+    subprocess.run(["bash", "-c", limpiar], env={**os.environ, "HOME": str(tmp_path), "INFORME": str(informe)}, check=True)
+
+    assert informe.read_text(encoding="utf-8") == "error en ~/algo de (usuario)\n"
