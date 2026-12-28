@@ -781,6 +781,7 @@ export function EditorPanel({
     onOpenFolder: () => showPane("folder", "summary"),
     onOpenGit: () => showPane("git", "summary"),
     runs: sessionRuns(runs, activeSessionId),
+    onOpenTasks: tasksDocked && activeRun ? () => setTasksPaneOpen(true) : undefined,
     now: Date.now(),
   };
 
@@ -894,7 +895,7 @@ export function EditorPanel({
         )}
         </div>
         <div className="flex shrink-0 flex-col items-center gap-2 px-4 pb-6">
-        {/* Las tareas de la corrida, abiertas: arriba del cuadro. Cerradas son un badge debajo (30/11). */}
+        {/* Sin lugar para la columna, las tareas se abren arriba del cuadro. Cerradas son un badge debajo (30/11). */}
         {/* Con la columna abierta, el recuadro no repite la misma lista. */}
         {!tasksPaneShown && tasksView.box}
         <AgentPrompt

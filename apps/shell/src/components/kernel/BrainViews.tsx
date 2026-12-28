@@ -14,6 +14,7 @@ import type { ConnectorId } from '../../app/connectors';
 import { BrowserCookiesSection } from '../settings/BrowserCookiesSection';
 import { BotServersSection } from '../settings/BotServersSection';
 import { ConnectorsSection } from '../settings/ConnectorsSection';
+import { ClaudeConnectors } from '../settings/ClaudeConnectors';
 import { MailSection } from '../settings/MailSection';
 import { RemoteSection } from '../settings/RemoteSection';
 import { GroupStyleContext } from '../ui/groupStyle';
@@ -79,6 +80,7 @@ function BrainView(props: BrainViewsProps) {
         <Page>
           {/* El correo va arriba: es lo que se conecta primero; los demás complementos siguen abajo. */}
           <MailSection />
+          <ClaudeConnectors />
           <ConnectorsSection focus={props.connectorFocus ?? null} />
           {/* Tus sesiones del navegador dentro del de Daimon (paso 3, 26/11). */}
           <BrowserCookiesSection />

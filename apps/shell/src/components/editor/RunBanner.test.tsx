@@ -140,8 +140,7 @@ describe('RunBanner · el orden de las tareas', () => {
   });
 });
 
-// 15/12: «al cuadro le ponés un botón de expandir al lado del de minimizar y que se abra
-// al lado del chat».
+// 15/12: «que se abra al lado del chat»; 28/12: directo al tocar el badge, en segundo plano.
 describe('Las tareas al costado', () => {
   function Box({ onExpand }: { onExpand?: () => void }) {
     const { badge, box } = useRunTasks(run('running'), { onExpand });
@@ -153,21 +152,18 @@ describe('Las tareas al costado', () => {
     );
   }
 
-  it('el recuadro trae el botón de expandir al lado del de minimizar, y lo avisa', () => {
+  it('tocar el badge las abre al costado, sin el recuadro en el medio', () => {
     const calls: number[] = [];
     render(<Box onExpand={() => calls.push(1)} />);
     fireEvent.click(screen.getByRole('button', { name: 'Ver las tareas' }));
-    const expand = screen.getByRole('button', { name: 'Abrir las tareas al costado' });
-    const hide = screen.getByRole('button', { name: 'Ocultar las tareas' });
-    expect(expand.nextElementSibling).toBe(hide);
-    fireEvent.click(expand);
     expect(calls).toEqual([1]);
+    expect(screen.queryByRole('button', { name: 'Ocultar las tareas' })).toBeNull();
   });
 
-  it('sin dónde abrirlas, no hay botón de expandir', () => {
+  it('sin lugar al costado, se abren arriba del cuadro', () => {
     render(<Box />);
     fireEvent.click(screen.getByRole('button', { name: 'Ver las tareas' }));
-    expect(screen.queryByRole('button', { name: 'Abrir las tareas al costado' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ocultar las tareas' })).toBeTruthy();
   });
 
   it('la columna separa lo que corre de lo terminado, y lo terminado se pliega', () => {

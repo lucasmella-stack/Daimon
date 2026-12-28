@@ -306,8 +306,8 @@ describe("ChatPanel: en Work, las preguntas van por Consulta y la respuesta se v
   });
 
   // 18/11: cuánto lleva, una vez, también en el chat. 1/12: el
-  // badge va en la fila de abajo del cuadro, como en el Editor; el recuadro se abre arriba.
-  it("una tarea de Work en marcha dice debajo del cuadro por qué tarea va; al tocarlo, las tareas se abren arriba", () => {
+  // badge va en la fila de abajo del cuadro, como en el Editor; al tocarlo se abre la columna (28/12).
+  it("una tarea de Work en marcha dice debajo del cuadro por qué tarea va; al tocarlo, se abren al costado", () => {
     const run = {
       id: "run_1", sessionId: "ses_1", objective: "agregá un test", surface: "chat", workspace: "/home/ana/mi-app",
       mode: "team", status: "running", createdAt: 0, updatedAt: 0,
@@ -318,7 +318,7 @@ describe("ChatPanel: en Work, las preguntas van por Consulta y la respuesta se v
 
     // Lo que se anuncia va sin el reloj; el recuadro lo muestra al lado.
     expect(screen.getByRole("status").textContent).toBe("Trabajando · tarea 1 de 1");
-    // El badge va adentro del cuadro, en su fila de abajo; el recuadro con el reloj se abre al tocarlo.
+    // El badge va adentro del cuadro, en su fila de abajo.
     const badge = document.querySelector<HTMLElement>("form [data-run-badge]");
     expect(badge?.querySelector("[data-count]")?.textContent).toBe("1/1");
     expect(document.querySelectorAll("[data-run-badge]")).toHaveLength(1);
@@ -326,11 +326,9 @@ describe("ChatPanel: en Work, las preguntas van por Consulta y la respuesta se v
     expect(screen.queryAllByText("Implementar y probar")).toHaveLength(0);
 
     fireEvent.click(badge!);
-    // Abierto, el recuadro queda arriba del cuadro (afuera) y el badge le deja el lugar.
-    const box = document.querySelector("[data-run-banner]");
-    expect(box?.closest("form")).toBeNull();
-    expect(box?.textContent).toContain("Implementar y probar");
-    expect(box!.compareDocumentPosition(document.querySelector("form")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector("[data-run-tasks-pane]")?.textContent).toContain("Implementar y probar");
+    expect(document.querySelector("[data-run-banner]")).toBeNull();
+    // Con la columna abierta el badge no haría nada: vuelve al cerrarla.
     expect(document.querySelector("[data-run-badge]")).toBeNull();
   });
 
@@ -366,7 +364,7 @@ describe("ChatPanel: en Work, las preguntas van por Consulta y la respuesta se v
 });
 
 describe("Work: las tareas al costado del chat (15/12)", () => {
-  it("expandir el recuadro abre la columna de tareas al lado del chat, y cerrarla vuelve al chat entero", () => {
+  it("tocar el badge abre la columna de tareas al lado del chat, y cerrarla vuelve al chat entero", () => {
     const run = {
       id: "run_1",
       objective: "buscar en la carpeta",
@@ -378,7 +376,6 @@ describe("Work: las tareas al costado del chat (15/12)", () => {
     const { container } = render(<ChatPanel {...BASE_PROPS} work={buildWork({ folder: "/home/ana/x", activeRun: run })} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Ver las tareas" }));
-    fireEvent.click(screen.getByRole("button", { name: "Abrir las tareas al costado" }));
 
     const pane = container.querySelector("[data-run-tasks-pane]");
     expect(pane).not.toBeNull();
@@ -389,8 +386,8 @@ describe("Work: las tareas al costado del chat (15/12)", () => {
     expect(container.querySelector("[data-run-tasks-pane]")).toBeNull();
   });
 
-  it("en la Charla común no hay botón de expandir: no hay corrida", () => {
+  it("en la Charla común no hay tareas que abrir: no hay corrida", () => {
     render(<ChatPanel {...BASE_PROPS} />);
-    expect(screen.queryByRole("button", { name: "Abrir las tareas al costado" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ver las tareas" })).toBeNull();
   });
 });

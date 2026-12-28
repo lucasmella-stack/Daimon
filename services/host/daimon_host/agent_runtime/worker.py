@@ -132,6 +132,11 @@ class AgentKernelWorker:
         self._inflight.clear()
         self._inflight_runs.clear()
 
+    @property
+    def busy(self) -> bool:
+        """Hay alguna tarea corriendo ahora."""
+        return any(not task.done() for task in self._inflight_runs)
+
     def is_run_inflight(self, run_id: str) -> bool:
         return any(assigned == run_id and not task.done() for task, assigned in self._inflight_runs.items())
 

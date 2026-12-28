@@ -4,7 +4,6 @@ import {
   IconCheck,
   IconChevronDown,
   IconChevronRight,
-  IconLayoutSidebarRightExpand,
   IconCircle,
   IconCircleCheck,
   IconCircleX,
@@ -66,8 +65,9 @@ function taskIcon(status: string): ReactNode {
  *
  * - `badge`: chiquito, el ícono de cómo va la corrida y por qué tarea va («2/5»). Va DEBAJO del
  *   texto, en la fila de abajo del cuadro: en el Editor y, desde el 1/12, también en el Chat.
- * - `box`: el recuadro con las tareas, que se abre arriba del cuadro al tocar el badge. Cerrarlo lo
- *   devuelve al badge: no se va, así se puede volver a mirar, también con la corrida terminada.
+ * - `box`: el recuadro con las tareas, arriba del cuadro. Desde el 28/12 tocar el badge abre la
+ *   columna «Tareas en segundo plano» (`onExpand`) y el recuadro queda para cuando la columna no entra.
+ *   Cerrarlo lo devuelve al badge, también con la corrida terminada.
  *
  * Cuando una está a la vista la otra es `null`. El hilo no lista las tareas que todavía no
  * empezaron (`RunTranscript`), así que acá es donde se ven todas.
@@ -90,13 +90,13 @@ export function useRunTasks(
   const share = banner.total > 0 ? banner.done / banner.total : 0;
   // En marcha, por cuál va; terminada, cuántas quedaron hechas.
   const count = banner.total > 0 ? `${live ? Math.min(banner.done + 1, banner.total) : banner.done}/${banner.total}` : '';
-  if (openFor !== run.id) {
+  if (onExpand || openFor !== run.id) {
     const badge = (
       <span className="flex shrink-0 items-center">
         <button
           type="button"
           data-run-badge
-          onClick={() => setOpenFor(run.id)}
+          onClick={onExpand ?? (() => setOpenFor(run.id))}
           aria-expanded={false}
           aria-label="Ver las tareas"
           title={live ? banner.label : banner.text}
@@ -126,21 +126,6 @@ export function useRunTasks(
           <span role="status">{live ? banner.label : banner.text}</span>
           {live && <span data-elapsed>{` · ${banner.elapsed}`}</span>}
         </span>
-        {/* Expandir: las tareas pasan a una columna al costado del chat (15/12). */}
-        {onExpand && (
-          <button
-            type="button"
-            onClick={() => {
-              setOpenFor(null);
-              onExpand();
-            }}
-            aria-label="Abrir las tareas al costado"
-            title="Abrir las tareas al costado"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-faint transition hover:bg-edge hover:text-ink-soft"
-          >
-            <IconLayoutSidebarRightExpand size={14} />
-          </button>
-        )}
         <button
           type="button"
           onClick={() => setOpenFor(null)}
@@ -216,9 +201,9 @@ export function RunTasksPane({ run, onClose }: { run: AgentRunSummary | null; on
     </li>
   );
   return (
-    <aside data-run-tasks-pane aria-label="Tareas" className="flex h-full min-h-0 w-full flex-col bg-(--ed-card)">
+    <aside data-run-tasks-pane aria-label="Tareas en segundo plano" className="flex h-full min-h-0 w-full flex-col bg-(--ed-card)">
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-divider px-3">
-        <span className="min-w-0 flex-1 truncate text-sm text-ink">Tareas</span>
+        <span className="min-w-0 flex-1 truncate text-sm text-ink">Tareas en segundo plano</span>
         <button
           type="button"
           onClick={onClose}

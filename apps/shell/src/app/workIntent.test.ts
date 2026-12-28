@@ -16,6 +16,10 @@ describe('qué quiere el pedido de Work: leer y contestar, o cambiar algo', () =
     'Analizá el módulo de pagos sin tocar nada',
     'qué opinás de cómo está organizado el proyecto?',
     'Buscá dónde se arma el prompt de sistema',
+    '¿Qué hace la conexión con la base?',
+    'cómo se hace la migración',
+    'necesito que me hagas un resumen del repo',
+    'explicame qué pasa cuando conectes el cable',
   ])('consulta: %s', (text) => {
     expect(detectWorkIntent(text)).toBe('ask');
   });
@@ -32,9 +36,26 @@ describe('qué quiere el pedido de Work: leer y contestar, o cambiar algo', () =
     'Hacé que el login guarde la sesión',
     'Escribí tests para classifier.py',
     'actualizá las dependencias',
+    // Los dos pedidos de Lucas del 28/12, que corrieron como consulta.
+    'Necesito que revises esto y conectes el sistema de daimon a todo lo que esta conectado la app de claude',
+    'bueno hace toda la conexion porfa revisa sin romper nada',
+    'haceme los cambios',
+    'quiero que me hagas la migración',
+    'hacelo',
   ])('cambio: %s', (text) => {
     expect(detectWorkIntent(text)).toBe('change');
   });
+
+  it.each(['necesito que crees un endpoint', 'quiero que me crees la tabla'])('cambio: %s', (text) => {
+    expect(detectWorkIntent(text)).toBe('change');
+  });
+
+  it.each(['quiero que me digas si crees que está bien', '¿hace falta la conexión?', 'hace falta configuración para esto'])(
+    'consulta: %s',
+    (text) => {
+      expect(detectWorkIntent(text)).toBe('ask');
+    },
+  );
 
   // 8/12: «que haga lo que se le ordene». «fijate» en Descargas armó el equipo entero y
   // propuso integrar un README; sin una orden de cambiar algo, se lee y se contesta.

@@ -259,7 +259,7 @@ describe('TeamSlots: el esfuerzo de cada puesto', () => {
 
   it('un esfuerzo guardado que el modelo ya no tiene se muestra como Default', () => {
     setup({ efforts: { arquitecto: 'xhigh', peon: null }, onEffort: vi.fn() });
-    expect(effort('Arquitecto')?.getAttribute('aria-label')).toBe('Esfuerzo: Normal');
+    expect(effort('Arquitecto')?.getAttribute('aria-label')).toBe('Esfuerzo: Default');
   });
 
   it('un host que no informa esfuerzos, o un puesto que escribe con un programa, no lo ofrecen', () => {

@@ -330,6 +330,23 @@ def test_contestar_y_escribir_son_la_misma_conversacion_y_contestar_no_tiene_con
     assert _flag(calls[0], "--session-id") == _flag(calls[1], "--session-id") is not None
 
 
+def test_un_conector_prestado_sirve_tambien_en_una_consulta(monkeypatch, tmp_path):
+    """Decidido con el interruptor (28/12): la ayuda del «?» lo dice."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    lent = {"auro": {"type": "http", "url": "https://auro.example/mcp"}}
+    monkeypatch.setattr("daimon_host.agent_runtime.cli_agents.claude_connectors.lent_servers", lambda *_: lent)
+    executor, calls = _attempts(monkeypatch, [(0, [_result()]), (0, [_result()])])
+
+    answer = _session_context("tarea-m")
+    answer["task"] = {**answer["task"], "agent_id": "claude-code-answer", "client_id": "answer"}
+    asyncio.run(executor.execute(answer))
+    asyncio.run(executor.execute(_session_context("tarea-n")))
+
+    for call in calls:
+        assert "mcp__auro" in (_flag(call, "--allowedTools") or "").split(",")
+    assert "Bash" not in (_flag(calls[0], "--tools") or "")
+
+
 def test_un_saludo_contestado_por_claude_tampoco_se_guarda_como_conclusion(monkeypatch):
     remembered: list[dict[str, Any]] = []
     monkeypatch.setattr("daimon_host.agent_runtime.cli_agents.shutil.which", lambda _name: "/bin/tool")
@@ -402,7 +419,7 @@ def test_sin_misMEM_configurado_claude_arranca_sin_conectores(monkeypatch, tmp_p
     if content is not None:
         (config / ".claude.json").write_text(content, encoding="utf-8")
 
-    assert _claude_connectors({"CLAUDE_CONFIG_DIR": str(config)}) == ["--strict-mcp-config"]
+    assert _claude_connectors({"CLAUDE_CONFIG_DIR": str(config)}) == (["--strict-mcp-config"], [])
 
 
 def test_si_la_conversacion_no_arranca_se_sigue_sin_ella_como_antes(monkeypatch, tmp_path):

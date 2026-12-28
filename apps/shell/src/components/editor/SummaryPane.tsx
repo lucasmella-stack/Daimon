@@ -39,6 +39,8 @@ export interface SummaryPaneProps {
   onOpenFolder?: () => void;
   onOpenGit?: () => void;
   runs: { running: AgentRunSummary[]; finished: number };
+  /** Abre la columna con las tareas de la corrida; ausente si no entra al costado. */
+  onOpenTasks?: () => void;
   /** Para "13 s" de las corridas en curso; el llamador pasa `Date.now()`. */
   now: number;
 }
@@ -188,6 +190,7 @@ export function SummaryPane(props: SummaryPaneProps) {
     },
     tareas: {
       title: 'Tareas en segundo plano',
+      onTitleClick: props.onOpenTasks,
       empty: props.runs.running.length === 0 && props.runs.finished === 0,
       body: (
         <>

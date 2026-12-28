@@ -30,6 +30,7 @@ import { Segmented } from './ui/Segmented.js';
 import { useDControlConnected } from '../app/dControlConnected.js';
 import { activeSectionOf, BRAIN_VIEWS, CODE_VIEWS, sectionOptions as buildSectionOptions } from './shell/sections.js';
 import { useSidebarCollapsed } from './shell/sidebarCollapsed.js';
+import { UpdateButton } from './shell/UpdateButton.js';
 import { StretchLabel } from './shell/StretchLabel.js';
 import { BrainNav } from './kernel/BrainNav.js';
 import { KernelSidebarStatus } from './kernel/KernelSidebarStatus.js';
@@ -524,6 +525,7 @@ export function ShellSidebar({
             onClick={() => void pwa.promptInstall()}
           />
         )}
+        <UpdateButton collapsed={collapsed} />
         {/* Plegada, la llavecita va arriba del perfil: en una fila no entran los dos. */}
         <div className={collapsed ? 'flex flex-col-reverse items-center' : 'flex items-center gap-0.5'}>
           <div className={collapsed ? 'w-full' : 'min-w-0 flex-1'}>

@@ -78,7 +78,9 @@ con la versión y tu sistema, sin tus charlas ni archivos. Lo que parece una cla
 
 ## Actualizar
 
-Bajá el `.deb` nuevo e instalalo encima. No toca tu configuración ni tus charlas. El móvil, igual: instalá el APK nuevo.
+Cuando hay una versión nueva aparece **Actualizar Daimon** arriba de tu perfil: un clic la baja, Ubuntu te pide la contraseña
+y la app se reabre. No toca tu configuración ni tus charlas. La `0.1.1-beta.1` no trae el botón: ahí bajá el `.deb` nuevo,
+instalalo encima y abrí Daimon. El móvil, igual: instalá el APK nuevo.
 
 ## Desinstalar
 

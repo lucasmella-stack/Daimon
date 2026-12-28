@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi, onTestFinished } from "vitest";
 import { act, cleanup, fireEvent, render as renderRaw, screen } from "@testing-library/react";
 
 import type { AgentRunSummary } from "@daimon/core";
@@ -233,7 +233,11 @@ describe("EditorPanel · el badge de las tareas", () => {
   const after = (first: Element, second: Element) =>
     Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  it("cerrado va debajo del cuadro; abierto, el recuadro va arriba y el badge se va", () => {
+  it("cerrado va debajo del cuadro; sin lugar al costado, se abre arriba y el badge se va", () => {
+    viewport.wide = false;
+    onTestFinished(() => {
+      viewport.wide = true;
+    });
     renderPanel({ activeRun: baseRun({ tasks }) });
     const input = screen.getByRole("textbox");
     const badge = document.querySelector("[data-run-badge]")!;
@@ -258,12 +262,11 @@ describe("EditorPanel · las tareas al costado, como en Work", () => {
     { id: "t2", runId: "run_1", title: "Implementar y probar", agentId: "a", status: "running", dependsOn: [], writeScopes: [], mandatory: true },
   ] as unknown as AgentRunSummary["tasks"];
 
-  it("el recuadro abre la columna de Tareas y cerrarla la saca", () => {
+  it("el badge abre la columna de Tareas y cerrarla la saca", () => {
     renderPanel({ activeRun: baseRun({ tasks }) });
     fireEvent.click(screen.getByRole("button", { name: "Ver las tareas" }));
-    fireEvent.click(screen.getByRole("button", { name: "Abrir las tareas al costado" }));
 
-    const pane = screen.getByRole("complementary", { name: "Tareas" });
+    const pane = screen.getByRole("complementary", { name: "Tareas en segundo plano" });
     expect(pane.textContent).toContain("En ejecución 1");
     expect(pane.textContent).toContain("Implementar y probar");
     expect(document.querySelector("[data-run-banner]")).toBeNull();
@@ -271,7 +274,7 @@ describe("EditorPanel · las tareas al costado, como en Work", () => {
     expect(screen.queryByRole("button", { name: "Ver las tareas" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Cerrar las tareas" }));
-    expect(screen.queryByRole("complementary", { name: "Tareas" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Tareas en segundo plano" })).toBeNull();
     expect(screen.getByRole("button", { name: "Ver las tareas" })).toBeTruthy();
   });
 
@@ -282,12 +285,11 @@ describe("EditorPanel · las tareas al costado, como en Work", () => {
       renderPanel({ activeRun: baseRun({ tasks }) });
       const expand = () => {
         fireEvent.click(screen.getByRole("button", { name: "Ver las tareas" }));
-        fireEvent.click(screen.getByRole("button", { name: "Abrir las tareas al costado" }));
       };
       const pane = (name: string) => screen.queryByRole("complementary", { name });
       expect(pane("Resumen")).not.toBeNull();
       expand();
-      expect(pane("Tareas")).not.toBeNull();
+      expect(pane("Tareas en segundo plano")).not.toBeNull();
       expect(pane("Resumen")).toBeNull();
       expect(screen.getByRole("button", { name: "Resumen" }).getAttribute("aria-pressed")).toBe("false");
       fireEvent.click(screen.getByRole("button", { name: "Cerrar las tareas" }));
@@ -296,7 +298,7 @@ describe("EditorPanel · las tareas al costado, como en Work", () => {
       // El ícono del Resumen también lo devuelve a su lugar.
       expand();
       fireEvent.click(screen.getByRole("button", { name: "Resumen" }));
-      expect(pane("Tareas")).toBeNull();
+      expect(pane("Tareas en segundo plano")).toBeNull();
       expect(pane("Resumen")).not.toBeNull();
     } finally {
       column.width = null;
@@ -308,8 +310,7 @@ describe("EditorPanel · las tareas al costado, como en Work", () => {
     try {
       renderPanel({ activeRun: baseRun({ tasks }) });
       fireEvent.click(screen.getByRole("button", { name: "Ver las tareas" }));
-      fireEvent.click(screen.getByRole("button", { name: "Abrir las tareas al costado" }));
-      expect(screen.queryByRole("complementary", { name: "Tareas" })).not.toBeNull();
+      expect(screen.queryByRole("complementary", { name: "Tareas en segundo plano" })).not.toBeNull();
       expect(screen.queryByRole("complementary", { name: "Resumen" })).not.toBeNull();
     } finally {
       column.width = null;
@@ -322,7 +323,7 @@ describe("EditorPanel · las tareas al costado, como en Work", () => {
       renderPanel({ activeRun: baseRun({ tasks }) });
       fireEvent.click(screen.getByRole("button", { name: "Ver las tareas" }));
       expect(document.querySelector("[data-run-banner]")).not.toBeNull();
-      expect(screen.queryByRole("button", { name: "Abrir las tareas al costado" })).toBeNull();
+      expect(screen.queryByRole("complementary", { name: "Tareas en segundo plano" })).toBeNull();
     } finally {
       viewport.wide = true;
     }

@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from .agent_context import AgentContextStore
 from .agent_kernel import AgentKernelStore, ArtifactCreate, RunCreate, SessionCreate, equipo
 from .agent_kernel.presets import accepted_objective
+from .agent_runtime import claude_connectors
 from .agent_runtime.cli_catalog import CLI_MODEL
 from .agents.endpoints import is_local_ref
 from .git_workflow import (
@@ -298,6 +299,14 @@ class CodingWorkflowService:
         if not resolved.is_dir():
             raise GitWorkflowError(f"La carpeta no existe: {resolved}")
         return resolved
+
+    def connector_folder(self, workspace: str) -> Path | None:
+        """La carpeta donde buscar los conectores de Claude; sin una que sirva, sólo los de la persona."""
+        try:
+            return self._resolve_workspace(workspace)
+        except GitWorkflowError as exc:
+            logger.info("conectores de Claude: sólo los de la persona (%s)", exc)
+            return None
 
     def _is_external_source(self, source: Path) -> bool:
         return not source.resolve().is_relative_to(self.workspace_root)
@@ -1202,6 +1211,14 @@ def _short_path(request: CodingRunCreate, writer_agent: str, model_ref: str | No
     return is_local_ref(model_ref or "")
 
 
+class ClaudeConnectorLend(BaseModel):
+    """Prender o apagar un conector de Claude Code en una carpeta."""
+
+    id: str = Field(min_length=1, max_length=4096)
+    enabled: bool
+    workspace: str = Field(default="", max_length=4096)
+
+
 def build_coding_workflow_router(service: CodingWorkflowService) -> APIRouter:
     router = APIRouter(prefix="/v1/agent-kernel", tags=["agent-kernel"])
 
@@ -1220,6 +1237,22 @@ def build_coding_workflow_router(service: CodingWorkflowService) -> APIRouter:
             return service.work_folder(workspace, text)
         except GitWorkflowError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @router.get("/claude-connectors")
+    def list_claude_connectors(workspace: str = ""):
+        """Los conectores que Claude Code tiene en esa carpeta y cuáles se le prestaron a Daimon."""
+        return {"connectors": claude_connectors.describe(dict(os.environ), service.connector_folder(workspace))}
+
+    @router.put("/claude-connectors")
+    def lend_claude_connector(request: ClaudeConnectorLend):
+        """Prende o apaga uno. Se busca de nuevo acá: el pedido sólo trae cuál, nunca cómo está definido."""
+        folder = service.connector_folder(request.workspace)
+        found = claude_connectors.discover(dict(os.environ), folder)
+        connector = next((item for item in found if item.id == request.id), None)
+        if connector is None:
+            raise HTTPException(status_code=404, detail="Claude Code ya no tiene ese conector.")
+        claude_connectors.lend(connector, request.enabled)
+        return {"connectors": claude_connectors.describe(dict(os.environ), folder)}
 
     @router.get("/coding-activity")
     def coding_activity():

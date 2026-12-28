@@ -29,6 +29,27 @@ const CHANGE_WORDS = new Set([
   'create', 'write',
 ]);
 
+/** «Necesito que conectes…»: con la persona pidiendo, también ordenan (salió como consulta). */
+const WANTED_WORDS = new Set([
+  'agregues', 'anadas', 'arregles', 'corrijas', 'cambies', 'implementes', 'borres', 'elimines', 'renombres',
+  'refactorices', 'escribas', 'muevas', 'modifiques', 'reemplaces', 'saques', 'pongas', 'instales', 'migres', 'mejores',
+  'optimices', 'limpies', 'completes', 'conviertas', 'traduzcas', 'configures', 'generes', 'desarrolles', 'construyas',
+  'integres', 'conectes', 'actualices', 'armes',
+]);
+const WANTING = /\b(necesito|quiero|quisiera|querria|preciso|pido|gustaria) que\b/;
+/** «Crees» también es de creer: ordena sólo pegado al pedido, y no en «quiero que me digas si crees que…». */
+const WANTING_CREATED = new RegExp(`${WANTING.source}( me| nos)? crees\\b(?! que\\b)`);
+
+/** «Hacé la conexión», «hacé los cambios»: hacer una de estas cosas es cambiar algo; un resumen, no. */
+const MAKE_WORDS = new Set(['hace', 'haceme', 'hacer', 'hagas', 'haz']);
+const MADE_THINGS = new Set([
+  'conexion', 'conexiones', 'cambio', 'cambios', 'arreglo', 'arreglos', 'integracion', 'migracion', 'correccion',
+  'correcciones', 'ajuste', 'ajustes', 'configuracion', 'instalacion', 'implementacion', 'refactor',
+]);
+/** Delante de «hace», cuentan o preguntan: «¿qué hace la conexión?», «cómo se hace el cambio». */
+const NOT_ORDERING = new Set(['que', 'como', 'se', 'quien', 'lo', 'cuando', 'donde']);
+const DO_IT = new Set(['hacelo', 'hacela', 'hacelos', 'hacelas']);
+
 /** Delante de estas palabras el verbo describe, no ordena: "dónde se arma", "lo que actualiza". */
 export const DESCRIBING = new Set(['se', 'que']);
 
@@ -109,6 +130,16 @@ export function detectWorkIntent(text: string): WorkIntent {
   const orders = tokens.some((word, index) => CHANGE_WORDS.has(word) && !DESCRIBING.has(tokens[index - 1] ?? ''));
   // "Hacé que el login…" ordena un cambio; "hacé un resumen" no.
   const makeItSo = tokens.some((word, index) => (word === 'hace' || word === 'haceme') && tokens[index + 1] === 'que');
-  if (orders || makeItSo) return 'change';
+  const sentence = tokens.join(' ');
+  const wanted =
+    WANTING_CREATED.test(sentence) || (WANTING.test(sentence) && tokens.some((word) => WANTED_WORDS.has(word)));
+  const makes = tokens.some(
+    (word, index) =>
+      MAKE_WORDS.has(word) &&
+      tokens[index + 1] !== 'falta' &&
+      (word === 'hagas' || !NOT_ORDERING.has(tokens[index - 1] ?? '')) &&
+      tokens.slice(index + 1, index + 4).some((next) => MADE_THINGS.has(next)),
+  );
+  if (orders || makeItSo || wanted || makes || tokens.some((word) => DO_IT.has(word))) return 'change';
   return 'ask';
 }

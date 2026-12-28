@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Daimon instalado con el .deb. Sin argumentos abre la app; con `up`, `down`, `status`, `logs` o `restart`
-# maneja sus servicios.
+# maneja sus servicios. `reabrir` cierra la ventana abierta y abre la versión instalada: lo usa la actualización.
 #
 # En /usr/lib/daimon está lo pesado, que no cambia: la ventana, el host, Python, el oído y las voces. En
 # ~/.local/share/daimon-app va lo de cada persona: una copia liviana del programa (lo que sus scripts
@@ -77,7 +77,11 @@ preparar() {
   flock -w 120 9 || { echo "otra ventana de Daimon se está preparando y no termina" >&2; return 1; }
   if ! cmp -s "$APP/VERSION" "$REPO/VERSION"; then
     # Los servicios de la versión anterior siguen corriendo con sus archivos: se apagan antes de cambiarlos.
-    if [ -f "$REPO/VERSION" ]; then bash "$REPO/scripts/daimon" down 9>&- > "$RUN/actualizar.log" 2>&1 || true; fi
+    # La ventana también: cerrarla con la X sólo la esconde, y al abrir Daimon volvía la de la versión anterior.
+    if [ -f "$REPO/VERSION" ]; then
+      bash "$REPO/scripts/daimon" down 9>&- > "$RUN/actualizar.log" 2>&1 || true
+      cerrar_ventana
+    fi
     rm -f "$REPO/VERSION"
     local parte
     for parte in "${PARTES[@]}"; do
@@ -107,6 +111,24 @@ abrir() {
   exec "$APP/bin/daimon-desktop" "$@"
 }
 
+# Cierra la ventana de esta persona. Recién actualizado, el programa que corre ya no está en el disco y
+# Linux lo nombra con « (deleted)» al final.
+cerrar_ventana() {
+  local proceso programa ventanas=() vez
+  for proceso in /proc/[0-9]*; do
+    [ -O "$proceso" ] || continue
+    programa="$(readlink "$proceso/exe" 2>/dev/null || true)"
+    if [ "${programa% (deleted)}" = "$APP/bin/daimon-desktop" ]; then ventanas+=("${proceso#/proc/}"); fi
+  done
+  [ "${#ventanas[@]}" -gt 0 ] || return 0
+  kill "${ventanas[@]}" 2> /dev/null || true
+  for vez in $(seq 50); do
+    kill -0 "${ventanas[@]}" 2> /dev/null || return 0
+    sleep 0.1
+  done
+  kill -9 "${ventanas[@]}" 2> /dev/null || true
+}
+
 # Abierta desde el menú no hay terminal: el error se muestra en una ventana.
 avisar() {
   echo "$1" >&2
@@ -118,6 +140,7 @@ case "${1:-}" in
   --version) cat "$APP/VERSION"; exit 0 ;;
   -h|--help) echo "daimon                abre la app"; echo "daimon status|logs|up|down|restart"; exit 0 ;;
 esac
+if [ "${1:-}" = reabrir ]; then cerrar_ventana; shift; fi
 # Fuera de un `if`: adentro bash ignora los errores de la función y seguiría con el programa a medio copiar.
 set +e
 detalle="$(set -e; preparar 2>&1)"
