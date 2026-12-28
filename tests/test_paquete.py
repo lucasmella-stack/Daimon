@@ -186,3 +186,31 @@ def test_el_informe_de_wsl_no_lleva_el_nombre_ni_la_carpeta(tmp_path: Path) -> N
     subprocess.run(["bash", "-c", limpiar], env={**os.environ, "HOME": str(tmp_path), "INFORME": str(informe)}, check=True)
 
     assert informe.read_text(encoding="utf-8") == "error en ~/algo de (usuario)\n"
+
+
+@pytest.mark.parametrize("arguments", [["reabrir"], []], ids=["con el botón", "instalada a mano"])
+def test_la_version_nueva_cierra_la_ventana_vieja_y_abre_la_suya(app: App, arguments: list[str]) -> None:
+    """El programa que corre ya se reemplazó en el disco y Linux lo da por borrado."""
+    app.run()
+    app.log(2)
+    window = app.app / "bin/daimon-desktop"
+    script = window.read_text(encoding="utf-8")
+    window.unlink()
+    # Un `bash` que espera: el `sleep` de Ubuntu 26.04 mira con qué nombre lo llaman y se iba solo.
+    shutil.copy(shutil.which("bash") or "/bin/bash", window)
+    old = subprocess.Popen([str(window), "-c", "read"], stdin=subprocess.PIPE)
+    other = subprocess.Popen(["sleep", "60"])
+    try:
+        time.sleep(0.2)
+        window.unlink()
+        window.write_text(script, encoding="utf-8")
+        window.chmod(0o755)
+        app.version("2")
+        assert old.poll() is None
+        app.run(*arguments)
+        assert old.wait(timeout=5) != 0 and other.poll() is None
+        assert sum(line.startswith("ventana") for line in app.log(5)) == 2
+        assert (app.repo / "VERSION").read_text(encoding="utf-8") == "2"
+    finally:
+        old.kill()
+        other.kill()

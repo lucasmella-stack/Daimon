@@ -428,8 +428,10 @@ export function ChatPanel({
     work?.mode === "work" && !!work.activeRun && !isFinished(work.activeRun.status) ? work : null;
   // Cómo va la corrida de Work: el badge en la fila de abajo del cuadro y, al tocarlo, las tareas arriba.
   const tasksPaneOpen = tasksPaneWanted && work?.mode === "work";
+  const tasksPaneOnly = tasksPaneOpen && !openPanel;
   const tasksView = useRunTasks(work?.mode === "work" ? (work.activeRun ?? null) : null, {
-    onExpand: work?.mode === "work" ? () => setTasksPaneWanted(true) : undefined,
+    // Con otro panel ocupando el costado, las tareas van en el recuadro.
+    onExpand: work?.mode === "work" && !openPanel ? () => setTasksPaneWanted(true) : undefined,
   });
   const hasMessages = voiceMode || history.length > 0 || !!streamingReply || isThinking || !!chatError || !!voiceError || hasWorkContent;
 
@@ -521,7 +523,8 @@ export function ChatPanel({
             onClearFolder={work?.onClearFolder}
             workIntent={work ? workIntent : undefined}
             onToggleWorkIntent={work ? () => work.onIntentOverride(workIntent === "ask" ? "change" : "ask") : undefined}
-            runBadge={tasksView.badge}
+            // Con la columna abierta el botón no haría nada, como en el Editor.
+            runBadge={tasksPaneOnly ? undefined : tasksView.badge}
             creationMenu={
               <CreationMenu
                 {...(work ? { onAttachFolder: work.onPickFolder } : {})}
@@ -686,7 +689,6 @@ export function ChatPanel({
     </div>
   ) : null;
 
-  const tasksPaneOnly = tasksPaneOpen && !browserOpen && !computerOpen && !codeAgentOpen;
   // Split view: chat left, side panel right (stacked on mobile), divider drag-resizes.
   return (
     <CanvasSplitView

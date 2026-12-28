@@ -231,8 +231,8 @@ export function modelOption(ref: string, catalog: BotModelCatalog | null): BotMo
 }
 
 const EFFORT_LABELS: Record<string, string> = {
-  "": "Normal",
-  default: "Normal",
+  "": "Default",
+  default: "Default",
   none: "Sin razonar",
   minimal: "Mínimo",
   low: "Bajo",

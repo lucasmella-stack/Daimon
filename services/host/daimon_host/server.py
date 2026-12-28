@@ -989,6 +989,11 @@ def create_app(
             )
         )
         app.include_router(build_coding_workflow_router(coding_workflow))
+        from .app_update import AppUpdater, build_app_update_router, installed_version
+
+        app.include_router(
+            build_app_update_router(AppUpdater(current=installed_version(), busy=lambda: agent_worker.busy))
+        )
         # Los paneles de la sesión del teléfono (Carpeta, Git, Terminal): siempre en la copia de la sesión.
         from .phone.session_routes import build_session_tools_router
 

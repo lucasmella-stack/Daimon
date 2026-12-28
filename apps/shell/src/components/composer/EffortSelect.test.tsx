@@ -34,10 +34,10 @@ describe('EffortSelect', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('muestra Normal y las variantes que el host dice que tiene el modelo', async () => {
+  it('muestra Default y las variantes que el host dice que tiene el modelo', async () => {
     hostSays({ 'deepseek-v4-pro': ['low', 'high', 'max'] });
     render(<EffortSelect model={model('deepseek-v4-pro')} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Esfuerzo: Normal' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Esfuerzo: Default' }));
     const slider = screen.getByRole('slider', { name: 'Esfuerzo' });
     expect(slider.getAttribute('aria-valuemax')).toBe('3');
     fireEvent.keyDown(slider, { key: 'ArrowRight' });

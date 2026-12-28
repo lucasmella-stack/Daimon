@@ -166,7 +166,7 @@ describe('ApiKeySection · el equipo y las conexiones se cargan por separado', (
     tagsApi.setModelTagEffort.mockResolvedValue({ tags, modes: { arquitecto: 'manual', peon: 'manual' }, efforts: { arquitecto: 'high', peon: null } });
     render(<ApiKeySection apiKeys={{}} onUpdate={() => {}} />);
 
-    fireEvent.click(await within(slot('Arquitecto')).findByRole('button', { name: 'Esfuerzo: Normal' }));
+    fireEvent.click(await within(slot('Arquitecto')).findByRole('button', { name: 'Esfuerzo: Default' }));
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Esfuerzo' }), { key: 'End' });
 
     await waitFor(() => expect(tagsApi.setModelTagEffort).toHaveBeenCalledWith('arquitecto', 'high'));

@@ -383,7 +383,7 @@ describe('ModelSelect: un programa con suscripción propia', () => {
   it('con él elegido el esfuerzo es el del programa, se guarda con su elección y viaja como su esfuerzo', () => {
     localStorage.clear();
     open({ selectedProgram: 'claude-code' });
-    fireEvent.click(screen.getByRole('button', { name: 'Esfuerzo: Normal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Esfuerzo: Default' }));
     const slider = screen.getByRole('slider', { name: 'Esfuerzo' });
     expect(slider.getAttribute('aria-valuemax')).toBe('3');
     fireEvent.keyDown(slider, { key: 'End' });

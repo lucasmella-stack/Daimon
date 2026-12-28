@@ -111,7 +111,7 @@ Homepage: https://daimon.soy
 Section: utils
 Priority: optional
 Depends: libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0, libayatana-appindicator3-1, libssl3t64 | libssl3, libstdc++6, libgomp1, python3, curl, git, procps, iproute2, util-linux, tar, xz-utils, bubblewrap, python3-gi, python3-gi-cairo, python3-cairo, gir1.2-gtk-3.0, gir1.2-pango-1.0, gir1.2-gstreamer-1.0, gir1.2-atspi-2.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, libnss3, libgbm1, libasound2t64 | libasound2, libatspi2.0-0t64 | libatspi2.0-0, libxcomposite1, libxdamage1, libxkbcommon0
-Recommends: gstreamer1.0-plugins-bad, gstreamer1.0-libav, gstreamer1.0-pipewire | gstreamer1.0-pulseaudio, xdg-desktop-portal, zenity
+Recommends: pkexec, gstreamer1.0-plugins-bad, gstreamer1.0-libav, gstreamer1.0-pipewire | gstreamer1.0-pulseaudio, xdg-desktop-portal, zenity
 Description: Daimon, tu asistente en tu computadora
  Charla, voz, agentes y memoria. Piensa con la nube o con un modelo que se baja
  desde la propia app y corre en la computadora.

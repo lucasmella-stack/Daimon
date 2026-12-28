@@ -17,7 +17,7 @@ Los paquetes:
 
 - **`apps/shell`** — la aplicación web (React + Vite + Tailwind). La UI de todo:
   chat, editor, memoria, proyectos, ajustes.
-- **`apps/desktop`** — el envoltorio nativo Tauri 2 (0.1.1-beta.1). Empaqueta el
+- **`apps/desktop`** — el envoltorio nativo Tauri 2 (0.1.1-beta.2). Empaqueta el
   `dist` del shell y agrega las teclas globales (Alt+Z/X/C, las únicas: van por el
   portal `GlobalShortcuts`; F2 y los atajos de adentro de la app —Alt+A, Alt+H— se
   retiraron el 15/10/2026. El Rust avisa cuáles aprobó el sistema con
@@ -157,6 +157,15 @@ La app instalada con el `.deb` usa otra familia, para convivir con una copia com
 corren todos juntos de a mil. Los elige `scripts/paquete/deb/daimon` la primera vez, y sus datos,
 su configuración y sus registros van en `~/.local/share/daimon-app`.
 
+Se actualiza desde la app (`app_update.py`, 28/12): el host mira la última versión publicada en GitHub cada
+media hora, sin mandar nada de la persona; al tocar el botón la baja, la compara con `SHA256SUMS`, la instala con
+`pkexec apt-get` y `daimon reabrir` cierra la ventana vieja y abre la nueva. Con una tarea en marcha no arranca.
+Corrido desde el clon no se ofrece.
+
+Para que aparezca, la versión de GitHub tiene que ser la última, con la etiqueta `v<versión>`, y traer
+`daimon-amd64.deb` y un `SHA256SUMS` que lo nombre (`sha256sum daimon-amd64.deb daimon-android*.apk > SHA256SUMS`).
+La suma detecta una bajada rota, no una cuenta de GitHub tomada: el paquete no va firmado.
+
 ---
 
 ## 3. Superficie HTTP
@@ -217,11 +226,15 @@ Por prefijo, con el conteo del perfil `full`:
   leyendo, la persona lo aprueba (`plan:approve`) y lo hace, en la misma conversación. Qué
   puede usar lo fija `cli_agents.py` (decisión del 30/11): trabajando, la consola, la web y misMEM;
   contestando, leer, la web y buscar en misMEM. Adentro de Daimon el programa no puede pedir
-  permiso paso a paso, así que lo permitido corre sin preguntar y el resto de los conectores de
-  la cuenta (correo, Drive, calendario, tienda) ni siquiera se carga: el programa arranca con
-  `--strict-mcp-config` y una configuración propia con sólo misMEM (`_claude_connectors` copia su
-  entrada de `~/.claude.json` a `<datos>/claude/conectores.json`, privado, para que la clave no
-  vaya en la línea de comandos). Con los ~140 conectores cargados un «hola» tardaba 5,6 s; así, 2,5.Va
+  permiso paso a paso, así que lo permitido corre sin preguntar y los conectores de la cuenta de
+  claude.ai (correo, Drive, calendario, tienda) ni siquiera se cargan: el programa arranca con
+  `--strict-mcp-config` y una configuración propia con misMEM y los que la persona prenda
+  (`_claude_connectors` la escribe en `<datos>/claude/conectores-<carpeta>.json`, privado, para que
+  las claves no vayan en la línea de comandos). Los que se pueden prender son los de su Claude Code:
+  `~/.claude.json`, el `.mcp.json` del repositorio y los plugins (`claude_connectors.py`, 28/12).
+  Nacen apagados, se prenden en Cerebro → Conexiones, y si su definición cambia se
+  apagan. Los que son un programa corren fuera del encierro, parados en el repositorio de la persona
+  y no en la copia. Con los ~140 conectores cargados un «hola» tardaba 5,6 s; así, 2,5.Va
   encerrado (`_claude_confinement`, 1/12): sus herramientas de leer no salen de la copia
   (`blockReadsOutsideWorkingDirectories`, más las claves negadas una por una) y su consola corre
   adentro del encierro del agente nativo (`agents/sandbox.py`: sin red —ni el host—, sin ver las
@@ -789,9 +802,9 @@ Editor. Antes sólo existía el paso en curso y se pisaba (19/11).
 
 **Tareas y pasos.** Una corrida tiene tareas (Implementar, Revisar); cada tarea, pasos. Debajo del
 cuadro del Editor, a la izquierda de la fila del modelo, un badge (`RunBanner.tsx`, `useRunTasks`)
-lleva el ícono de cómo va la corrida y por qué tarea va («2/5»); tocarlo abre arriba del cuadro el
-recuadro con las tareas, y cerrarlo lo devuelve al badge. El hilo no lista las tareas que todavía
-no empezaron. En el chat es igual desde el 1/12: el badge va en la fila de abajo del cuadro y el recuadro se abre arriba. El pedido de permiso es un recuadro con lo que va a hacer a
+lleva el ícono de cómo va la corrida y por qué tarea va («2/5»); tocarlo abre las tareas en la columna de
+la derecha (28/12) o, si no hay lugar, en un recuadro arriba del cuadro; cerrarlas lo devuelve al badge. El hilo no lista las tareas que todavía
+no empezaron. En el chat es igual desde el 1/12: el badge va en la fila de abajo del cuadro y las tareas van al costado, o arriba si hay otro panel abierto. El pedido de permiso es un recuadro con lo que va a hacer a
 la vista y el botón de permitir relleno (`permissionCard.ts`, el mismo en Editor y chat).
 
 **La tarjeta de la corrida** (`components/editor/RunView.tsx`, chat en Work) muestra sólo lo que

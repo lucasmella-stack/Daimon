@@ -33,3 +33,29 @@ export function listCliAgents(): Promise<{ clis: CliAgentStatus[] }> {
 export function probeCliAgent(id: string): Promise<CliProbe> {
   return fetchJson(`${LOCAL_HOST_BASE_URL}/v1/agent-kernel/cli-agents/${encodeURIComponent(id)}/probe`, { method: "POST" });
 }
+
+/** Un conector (MCP) que Claude Code ya tiene y se le puede prestar dentro de Daimon. */
+export interface ClaudeConnector {
+  id: string;
+  name: string;
+  /** De dónde sale: la cuenta de la persona, el repositorio o un plugin. */
+  source: string;
+  target: string;
+  enabled: boolean;
+  /** Las variables que pide y no están puestas; nunca su valor. */
+  missing: string[];
+}
+
+const CONNECTORS_URL = `${LOCAL_HOST_BASE_URL}/v1/agent-kernel/claude-connectors`;
+
+export function listClaudeConnectors(workspace: string): Promise<{ connectors: ClaudeConnector[] }> {
+  return fetchJson(`${CONNECTORS_URL}?${new URLSearchParams({ workspace })}`, { cache: "no-store" });
+}
+
+export function lendClaudeConnector(id: string, enabled: boolean, workspace: string): Promise<{ connectors: ClaudeConnector[] }> {
+  return fetchJson(CONNECTORS_URL, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, enabled, workspace }),
+  });
+}

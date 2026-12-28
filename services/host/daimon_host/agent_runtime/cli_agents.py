@@ -9,6 +9,7 @@ materialización del diff. Es el único módulo que conoce `DAIMON_ROOT` y
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -27,7 +28,7 @@ from ..agents.sandbox import sandbox_prefix, secret_paths
 from ..child_env import sanitized_child_environment
 from ..git_workflow import GitWorkflowError, worktree_diff, worktree_status
 from ..paths import DAIMON_ROOT, data_dir, data_uri
-from . import claude_bash_hook
+from . import claude_bash_hook, claude_connectors
 from ._base import AgentExecutionResult, _ExecutorBase
 from .claude_stream import ClaudeStream
 from .cli_catalog import CLI_MODEL, cli_info
@@ -120,8 +121,8 @@ def _claude_session_exists(session_id: str, env: dict[str, str]) -> bool:
 
 
 #: Qué puede usar Claude Code lanzado por Daimon (decisión de «quiero usar Claude
-#: entero desde Daimon», con la consola, la web y misMEM; los conectores que actúan hacia afuera
-#: —correo, Drive, calendario, tienda— no, hasta que Daimon pueda mostrar el permiso antes).
+#: entero desde Daimon», con la consola, la web y misMEM). Los conectores de su cuenta de claude.ai
+#: —correo, Drive, calendario— no; los de su configuración, los que prenda (`claude_connectors`).
 #: Adentro de Daimon el programa no puede preguntar paso a paso: lo que está en «permitidas» corre
 #: sin preguntar y todo lo demás se rechaza solo. `ToolSearch` es con lo que encuentra las
 #: herramientas de misMEM. Probado con el programa real (2.1.332): la consola y misMEM corren, y
@@ -139,39 +140,50 @@ _CLAUDE_ANSWER_TOOLS = "Read,Glob,Grep,WebSearch,WebFetch,ToolSearch"
 _CLAUDE_ANSWER_ALLOWED = f"WebFetch,WebSearch,{_MISMEM_READ}"
 
 
-def _claude_connectors(env: dict[str, str]) -> list[str]:
-    """Con qué conectores arranca Claude Code lanzado por Daimon: sólo misMEM.
+def _claude_connectors(env: dict[str, str], folder: Path | None = None) -> tuple[list[str], list[str]]:
+    """Con qué conectores arranca Claude Code lanzado por Daimon: misMEM y los que la persona prestó.
 
     Por defecto el programa carga TODOS los de la cuenta (correo, Drive, calendario, tienda…): son
     unas 140 herramientas que no puede usar acá —no están permitidas— y que igual viajan en cada
     turno y demoran el arranque. Medido el 30/11 con el programa real, un «hola»: 5,6 s con todos,
-    1,9 s sin ninguno. Se le pasa una configuración propia con la entrada de misMEM copiada de la
-    suya (`~/.claude.json`) a un archivo que sólo lee la persona: la clave de misMEM no va en la
-    línea de comandos, donde la vería cualquier proceso.
+    1,9 s sin ninguno. Se le pasa una configuración propia en un archivo que sólo lee la persona: las
+    claves no van en la línea de comandos, donde las vería cualquier proceso.
 
-    Sin misMEM configurado, o si no se puede leer, arranca sin conectores.
+    `folder` es la carpeta de la persona, no la copia (`claude_connectors`). Devuelve los argumentos
+    y las herramientas que se suman a las permitidas. Sin ninguno, o si no se pueden preparar,
+    arranca sin conectores.
     """
     strict = ["--strict-mcp-config"]
-    config_dir = env.get("CLAUDE_CONFIG_DIR")
-    source = Path(config_dir) / ".claude.json" if config_dir else Path(env.get("HOME") or Path.home()) / ".claude.json"
     try:
-        servers = json.loads(source.read_text(encoding="utf-8")).get("mcpServers")
-        mismem = servers.get("mismem") if isinstance(servers, dict) else None
-        if not isinstance(mismem, dict):
-            return strict
-        target = data_dir() / "claude" / "conectores.json"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        # Se crea ya privado (0600) y se reemplaza de una: nunca existe a medio escribir ni legible por otros.
-        temp = target.with_suffix(".tmp")
-        descriptor = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            json.dump({"mcpServers": {"mismem": mismem}}, handle)
-        os.chmod(temp, 0o600)
-        os.replace(temp, target)
-    except (OSError, ValueError, AttributeError) as exc:
-        logger.warning("claude: no se pudo preparar misMEM (%s); arranca sin conectores", type(exc).__name__)
-        return strict
-    return [*strict, "--mcp-config", str(target)]
+        lent = claude_connectors.lent_servers(env, folder)
+    except (OSError, ValueError, TypeError) as exc:
+        logger.warning("claude: no se pudieron preparar los conectores (%s)", type(exc).__name__)
+        lent = {}
+    servers: dict[str, Any] = {**lent, **claude_connectors.always_on(env)}
+    # Uno por carpeta: dos corridas a la vez en repos distintos no se pisan la lista.
+    key = hashlib.sha256(str(folder or "").encode()).hexdigest()[:12]
+    target = data_dir() / "claude" / f"conectores-{key}.json"
+    try:
+        # Hasta la 0.1.1-beta.1 era uno solo, con la clave de misMEM adentro.
+        target.with_name("conectores.json").unlink(missing_ok=True)
+        if not servers:
+            # Apagado el último, sus claves no quedan guardadas.
+            target.unlink(missing_ok=True)
+            return strict, []
+        claude_connectors.write_private(target, {"mcpServers": servers})
+    except OSError as exc:
+        logger.warning("claude: no se pudieron guardar los conectores (%s); arranca sin ellos", type(exc).__name__)
+        return strict, []
+    return [*strict, "--mcp-config", str(target)], [f"mcp__{name}" for name in lent]
+
+
+def _source_folder(context: dict[str, Any]) -> Path | None:
+    """La carpeta que la persona eligió para la sesión, no la copia donde escribe el agente."""
+    raw = ((context.get("session") or {}).get("metadata") or {}).get("source_workspace")
+    if not isinstance(raw, str):
+        return None
+    folder = Path(raw) if Path(raw).is_absolute() else DAIMON_ROOT / raw
+    return folder if folder.is_dir() else None
 
 
 #: La carpeta con el lanzador `daimon-encierro`; va primera en el PATH del programa.
@@ -285,7 +297,8 @@ class _CodingCliMixin(_ExecutorBase):
         if claude is not None and effort in claude.efforts:
             model_args += ["--effort", effort]
 
-        connectors = _claude_connectors(env)
+        # En otro hilo: puede preguntarle las variables a la terminal de la persona, que tarda segundos.
+        connectors, lent_tools = await asyncio.to_thread(_claude_connectors, env, _source_folder(context))
         confinement = _claude_confinement(workspace, env, read_only=read_only)
 
         async def attempt(session: list[str]) -> tuple[int, ClaudeStream]:
@@ -306,7 +319,7 @@ class _CodingCliMixin(_ExecutorBase):
                 "--tools",
                 _CLAUDE_ANSWER_TOOLS if read_only else _CLAUDE_WORK_TOOLS,
                 "--allowedTools",
-                _CLAUDE_ANSWER_ALLOWED if read_only else _CLAUDE_WORK_ALLOWED,
+                ",".join([_CLAUDE_ANSWER_ALLOWED if read_only else _CLAUDE_WORK_ALLOWED, *lent_tools]),
             ]
             stream = ClaudeStream(
                 workspace,
