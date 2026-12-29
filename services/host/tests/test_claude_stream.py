@@ -158,8 +158,8 @@ def test_la_consola_misMEM_y_la_web_se_leen_como_pasos_y_buscar_herramientas_no(
 
 
 def test_la_herramienta_de_un_conector_se_lee_sin_su_nombre_interno():
-    _stream, reports, steps = _run([_use("t1", "mcp__empresa-erp__memoria_mapa"), _done("t1")])
-    assert (reports[0], steps[0]["text"]) == ("Usando memoria_mapa de empresa-erp", "Usé memoria_mapa de empresa-erp")
+    _stream, reports, steps = _run([_use("t1", "mcp__mi-tienda__buscar_pedidos"), _done("t1")])
+    assert (reports[0], steps[0]["text"]) == ("Usando buscar_pedidos de mi-tienda", "Usé buscar_pedidos de mi-tienda")
 
 
 def test_sin_senal_se_dice_que_esta_reintentando_y_al_volver_se_va():

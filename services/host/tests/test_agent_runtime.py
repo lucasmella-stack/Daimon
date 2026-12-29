@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import threading
-import time
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -29,14 +28,17 @@ from daimon_host.server import create_app
 
 
 class _ConcurrentBackend:
+    """Contesta recién cuando hubo `meet` pedidos adentro a la vez, así se ve si entran juntos."""
+
     name = "concurrent-stub"
     model_id = "test-model"
 
-    def __init__(self) -> None:
+    def __init__(self, meet: int = 1) -> None:
         self.active = 0
         self.max_active = 0
         self.prompts: list[str] = []
         self._lock = threading.Lock()
+        self._meet, self._met = meet, threading.Event()
 
     def generate(self, messages: list[ChatMessage]) -> BackendResult:
         prompt = str(messages[-1].content)
@@ -44,7 +46,9 @@ class _ConcurrentBackend:
             self.active += 1
             self.max_active = max(self.max_active, self.active)
             self.prompts.append(prompt)
-        time.sleep(0.06)
+            if self.active >= self._meet:
+                self._met.set()
+        self._met.wait(3)
         with self._lock:
             self.active -= 1
         return BackendResult(
@@ -155,7 +159,7 @@ def _team_run(store: AgentKernelStore, **kwargs: Any) -> dict[str, Any]:
 def test_worker_runs_parallel_dag_creates_artifacts_and_remembers_terminal(tmp_path):
     async def run() -> None:
         store = AgentKernelStore(tmp_path / "kernel.db")
-        backend = _ConcurrentBackend()
+        backend = _ConcurrentBackend(meet=2)
         memories: list[dict[str, str]] = []
         executor = AgentTaskExecutor(
             _state(backend),
@@ -165,7 +169,7 @@ def test_worker_runs_parallel_dag_creates_artifacts_and_remembers_terminal(tmp_p
         worker = AgentKernelWorker(store, executor, concurrency=2, poll_interval=0.01)
         created = _team_run(store)
 
-        completed = await worker.run_until_blocked(created["id"], timeout=5)
+        completed = await worker.run_until_blocked(created["id"], timeout=20)
 
         assert completed["status"] == "completed"
         assert backend.max_active == 2

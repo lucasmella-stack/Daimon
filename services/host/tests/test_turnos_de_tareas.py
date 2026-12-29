@@ -80,8 +80,12 @@ def test_una_suscripcion_no_espera_detras_de_dos(tmp_path, agent):
             assert _live_text(store, worker, runs[4]) == "En la cola: hay 4 tareas en marcha"
             assert _live_text(store, worker, runs[0]) is None  # la que ya corre no espera a nadie
             executor.release.set()
-            await _settle(executor, {})
-            assert {store.snapshot(run_id)["status"] for run_id in runs} == {"completed"}
+            for _ in range(1000):  # el ejecutor termina antes de que quede anotado: en un disco lento se nota
+                status = {store.snapshot(run_id)["status"] for run_id in runs}
+                if status == {"completed"}:
+                    break
+                await asyncio.sleep(0.01)
+            assert status == {"completed"}
         finally:
             await worker.stop()
 
