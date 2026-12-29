@@ -91,7 +91,8 @@ fn finish(root: &Path, log: &str, step: impl FnOnce(&mut Command) -> &mut Comman
 
 fn lock_file(root: &Path, name: &str) -> std::io::Result<std::fs::File> {
     std::fs::create_dir_all(root.join(RUN))?;
-    std::fs::File::options().create(true).append(true).open(root.join(RUN).join(name))
+    // `read`: Windows no deja trabar un archivo abierto sólo para agregar.
+    std::fs::File::options().create(true).read(true).append(true).open(root.join(RUN).join(name))
 }
 
 /// Prende los servicios sin esperarlos. Con otro arranque en marcha no hace nada: dos a la vez se pisan.
@@ -148,7 +149,7 @@ pub fn open() {
 mod tests {
     #[cfg(unix)]
     use super::prepare;
-    use super::{answers, hidden, installed, ports};
+    use super::{answers, hidden, installed, lock_file, ports};
     use std::io::{Read, Write};
 
     #[test]
@@ -202,6 +203,20 @@ mod tests {
         assert_eq!(prepare(&root, &root).unwrap_err().to_string(), "OSError: no queda lugar en el disco");
         std::fs::write(root.join("scripts/entorno-paquete.py"), "exit 3").unwrap();
         assert_eq!(prepare(&root, &root).unwrap_err().to_string(), "exit status: 3");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// Corre también en Windows: ahí el candado no se dejaba cerrar y Daimon no abría.
+    #[test]
+    fn el_candado_deja_pasar_de_a_uno() {
+        let root = std::env::temp_dir().join(format!("daimon-candado-{}", std::process::id()));
+        let first = lock_file(&root, "preparar.lock").unwrap();
+        first.lock().unwrap();
+        let second = lock_file(&root, "preparar.lock").unwrap();
+        assert!(matches!(second.try_lock(), Err(std::fs::TryLockError::WouldBlock)));
+        drop(first);
+        second.try_lock().unwrap();
+        drop(second);
         std::fs::remove_dir_all(&root).unwrap();
     }
 

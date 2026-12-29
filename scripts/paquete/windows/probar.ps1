@@ -86,6 +86,8 @@ Paso "instalar, como $env:USERNAME en $casa (administradora: $esAdmin)"
 $salida = Correr $Instalador "/SILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$prueba\instalar.txt`""
 Ver "instalador" ($salida -like "0 *") $salida
 if (-not (Test-Path $python)) { "no está $python"; Get-Content "$prueba\instalar.txt" -Tail 30; exit 1 }
+# El instalador ya la está abriendo, y quien no espera le hace clic también al ícono.
+Start-Process "$P\Daimon.exe"
 $reloj = [Diagnostics.Stopwatch]::StartNew()
 while (-not (Get-Process Daimon -ErrorAction Ignore | Where-Object MainWindowHandle) -and $reloj.Elapsed.TotalSeconds -lt 180) { Start-Sleep -Milliseconds 300 }
 Ver "aparece la ventana" ($reloj.Elapsed.TotalSeconds -lt 180) ("a los {0:N0} s de instalado" -f $reloj.Elapsed.TotalSeconds)
@@ -94,6 +96,7 @@ Foto "abriendo"
 Ensayar "recien-instalado" "abre"
 Start-Sleep 5
 Foto "recien-instalado"
+Ver "una sola ventana" (@(Get-Process Daimon -ErrorAction Ignore).Count -eq 1)
 if ($script:fallas) {
     # Lo demás fallaría por lo mismo, de a tres minutos por paso.
     Guardar-Registros "no-abrio"
@@ -113,11 +116,13 @@ Ver "nada escucha fuera de esta PC" ($afuera -and -not ($afuera -notmatch "^(127
 $env_antes = Get-FileHash "$P\services\host\.env"
 $datos = Get-Datos
 
-Paso "apagarlo y volver a abrirlo"
+Paso "apagarlo y volver a abrirlo, sin preparar y con dos clics seguidos"
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$P\scripts\apagar.ps1" $P | Out-Host
 Ver "no queda nada prendido" (-not (Get-Vivos)) ((Get-Vivos).Name -join ", ")
-Start-Process "$P\Daimon.exe"
+Remove-Item "$P\.daimon-runtime\VERSION"
+1..2 | ForEach-Object { Start-Process "$P\Daimon.exe" }
 Ensayar "reabierto" "abre", "servicios", "voz"
+Ver "una sola ventana" (@(Get-Process Daimon -ErrorAction Ignore).Count -eq 1)
 
 Paso "actualizarlo con su botón"
 # Con otro Python: el de la app se reemplaza, y antes el instalador corta a quien lo esté usando.
