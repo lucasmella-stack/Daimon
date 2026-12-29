@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -182,6 +183,30 @@ def test_approval_is_durable_and_resolved_exactly_once(tmp_path):
     repeated = store.resolve_approval(approval["id"], ApprovalResolve(decision="rejected", resolved_by="otro"))
     assert resolved["status"] == repeated["status"] == "approved"
     assert store.snapshot(run["id"])["status"] == "running"
+
+
+@pytest.mark.parametrize("read", ["snapshot", "list_runs", "list_run_summaries"])
+def test_una_corrida_se_lee_de_un_solo_momento(tmp_path, monkeypatch, read):
+    """30/12: un pedido de permiso que entraba entre dos consultas se veía con la corrida todavía en marcha."""
+    store = AgentKernelStore(tmp_path / "kernel.db")
+    run = store.start_run(store.create_run(RunCreate(session_id=_session(store)["id"], objective="Probar"))["id"])
+    task_id = run["tasks"][0]["id"]
+    pending = [lambda: store.request_approval(task_id, ApprovalCreate(action_type="terminal.exec"))]
+    connect = store._connect
+
+    def interrupted():
+        conn = connect()
+        conn.set_trace_callback(lambda sql: pending.pop()() if pending and "FROM agent_task" in sql else None)
+        return conn
+
+    def states() -> tuple[str, str]:
+        seen = store.snapshot(run["id"]) if read == "snapshot" else getattr(store, read)()[0]
+        return seen["status"], seen["tasks"][0]["status"]
+
+    before = states()
+    monkeypatch.setattr(store, "_connect", interrupted)
+    assert states() == before and not pending  # el pedido entró en el medio, y la foto es la de antes
+    assert states() == ("waiting_approval", "waiting_approval")
 
 
 def test_rejected_approval_fails_task_and_cancels_siblings(tmp_path):

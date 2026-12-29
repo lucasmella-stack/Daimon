@@ -74,6 +74,16 @@ class _KernelBase:
         self._endurecer_permisos()
         return conn
 
+    def _read(self) -> sqlite3.Connection:
+        """Una conexión para leer varias tablas tal como estaban en un mismo momento.
+
+        Sin la transacción cada consulta ve la base de su propio instante: una corrida salía en marcha
+        con un pedido de permiso ya adentro, si el pedido entraba justo entre las dos.
+        """
+        conn = self._connect()
+        conn.execute("BEGIN")
+        return conn
+
     def _endurecer_permisos(self) -> None:
         """La base guarda el cuerpo de los correos propuestos: sólo la lee la persona (0600).
 

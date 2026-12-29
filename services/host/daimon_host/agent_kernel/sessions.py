@@ -287,7 +287,7 @@ class _SessionsRunsMixin(_KernelBase):
 
     def snapshot(self, run_id: str, *, conn: sqlite3.Connection | None = None) -> dict[str, Any]:
         owns = conn is None
-        opened = conn or self._connect()
+        opened = conn or self._read()
         try:
             run = self._decode(opened.execute("SELECT * FROM agent_run WHERE id=?", (run_id,)).fetchone())
             if not run:
@@ -320,13 +320,13 @@ class _SessionsRunsMixin(_KernelBase):
             args.append(surface)
         where = " WHERE " + " AND ".join(clausulas)
         limite = "" if session_id else " LIMIT 200"
-        with self._connect() as conn:
+        with self._read() as conn:
             rows = conn.execute(f"SELECT id FROM agent_run{where} ORDER BY created_at DESC{limite}", args).fetchall()
             return [self.snapshot(row[0], conn=conn) for row in rows]
 
     def list_run_summaries(self) -> list[dict[str, Any]]:
         """Return rail-friendly state without results, artifacts or policy blobs."""
-        with self._connect() as conn:
+        with self._read() as conn:
             runs = conn.execute(
                 "SELECT id,session_id,objective,surface,workspace,mode,status,created_at,updated_at "
                 "FROM agent_run WHERE surface!=? ORDER BY created_at DESC LIMIT 200",
