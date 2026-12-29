@@ -75,7 +75,7 @@ fn finish(command: &mut Command) -> std::io::Result<()> {
 fn start_services(root: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(root.join(RUN))?;
     let lock = std::fs::File::create(root.join(RUN).join("desktop-start.lock"))?;
-    if lock.try_lock().is_err() {
+    if matches!(lock.try_lock(), Err(std::fs::TryLockError::WouldBlock)) {
         return Ok(());
     }
     let mut up = hidden("powershell.exe", root, "desktop-start.log")?;

@@ -8,6 +8,16 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# El motor falso para los lanzadores de Windows. PowerShell 5.1 le saca las comillas a lo que les pasa a los
+# programas: con la plantilla como argumento el motor de verdad no arrancaba, así que ahí va por el entorno.
+WINDOWS_SPY = """#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+assert not [arg for arg in args if '"' in arg], "PowerShell 5.1 le saca las comillas"
+template = os.environ.get("LLAMA_ARG_CHAT_TEMPLATE_KWARGS")
+print(json.dumps(args + (["--chat-template-kwargs", template] if template else [])))
+"""
+
 
 def test_helper_has_its_own_context_and_disables_thinking(tmp_path):
     scripts = tmp_path / "scripts"
@@ -26,6 +36,23 @@ def test_helper_has_its_own_context_and_disables_thinking(tmp_path):
     assert args[args.index("--parallel") + 1] == "1"
     assert json.loads(args[args.index("--chat-template-kwargs") + 1]) == {"enable_thinking": False}
     assert "--slot-save-path" not in args
+
+
+@pytest.mark.skipif(shutil.which("pwsh") is None, reason="sin PowerShell")
+def test_the_windows_helper_builds_the_same_command(tmp_path):
+    model, spy = tmp_path / "helper.gguf", tmp_path / "llama-server"
+    model.touch()
+    env = {k: v for k, v in os.environ.items() if not k.startswith("DAIMON_")}
+    env.update(DAIMON_HELPER_BIN=str(spy), DAIMON_HELPER_GGUF=str(model), DAIMON_HELPER_PORT="18002")
+    commands = []
+    for shell, script in (["bash"], "start-helper.sh"), (["pwsh", "-NoProfile", "-File"], "start-helper.ps1"):
+        spy.write_text(WINDOWS_SPY if script.endswith(".ps1") else WINDOWS_SPY.replace("assert not", "assert"))
+        spy.chmod(0o755)
+        result = subprocess.run(
+            [*shell, str(ROOT / "scripts" / script)], env=env, cwd=tmp_path, capture_output=True, text=True, check=True
+        )
+        commands.append(json.loads(result.stdout.splitlines()[-1]))
+    assert commands[0] == commands[1]
 
 
 def test_n_cpu_moe_flag_only_appears_when_variable_is_set(tmp_path):
@@ -343,6 +370,7 @@ def test_the_windows_launcher_builds_the_same_command(tmp_path, extra):
         draft.touch()
         extra = {"DAIMON_DRAFT_GGUF": str(draft), **extra}
     linux, _ = _llm_args(tmp_path, **extra)
+    (tmp_path / "llama-server").write_text(WINDOWS_SPY)
     shutil.copy(ROOT / "scripts/start-llm.ps1", tmp_path / "scripts")
     env = {k: v for k, v in os.environ.items() if not k.startswith("DAIMON_")}
     env.update(_launcher_env(tmp_path / "llama-server", tmp_path / "main.gguf", tmp_path / "mmproj.gguf"),

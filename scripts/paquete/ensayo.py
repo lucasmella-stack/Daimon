@@ -9,6 +9,7 @@ bot, y baja y usa un modelo local. Deja lo que probó en la carpeta de la person
 
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
@@ -210,6 +211,8 @@ def voz(app: App) -> str:
 
 
 def oido(app: App) -> str:
+    if not hasattr(app, "wav"):
+        voz(app)
     app.ask("POST", "/v1/senses/whisper/base/install?activate=true")
 
     until(
@@ -318,15 +321,20 @@ def modelo(app: App) -> str:
     started = time.monotonic()
     app.ask("POST", f"/v1/models/{MODEL}/download?use=true")
 
-    def in_use() -> bool:
+    app.switch = {}
+
+    def settled() -> bool:
         report = app.ask("GET", "/v1/models/catalog")
-        app.switch = report.get("switch")
-        return report.get("active") == MODEL
+        app.switch = report.get("switch") or {}
+        return app.switch.get("state") == "error" or any(
+            m["id"] == MODEL and m["active"] for m in report["models"]
+        )
 
     try:
-        until(in_use, 600, "el modelo en uso")
+        until(settled, 600, "el modelo en uso")
     except AssertionError as error:
-        raise AssertionError(f"{error}; {getattr(app, 'switch', None)}") from None
+        raise AssertionError(f"{error}; {app.switch}") from None
+    assert app.switch.get("state") != "error", app.switch
     ready = time.monotonic() - started
     until(lambda: app.ask("GET", "/health", port="LLM"), 120, "el motor del modelo")
     app.ask("PUT", "/v1/policy", {"mode": "local_always"})
@@ -374,8 +382,9 @@ def launcher(app: App, action: str) -> None:
         command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass"]
         command += ["-File", script, action]
     quiet = subprocess.DEVNULL
+    # Sin un modelo local, `up` levanta todo lo demás y avisa con un 1.
     subprocess.run(
-        command, stdin=quiet, stdout=quiet, stderr=quiet, timeout=240, check=True
+        command, stdin=quiet, stdout=quiet, stderr=quiet, timeout=240, check=False
     )
 
 
@@ -414,9 +423,14 @@ def boton(app: App) -> str:
     started = time.monotonic()
     app.ask("POST", "/v1/app-update")
     try:
-        until(lambda: report()["current"] != "0.0.1", 300, "la versión nueva")
+        until(
+            lambda: report()["current"] != "0.0.1" or app.update["error"],
+            300,
+            "la versión nueva",
+        )
     except AssertionError as error:
         raise AssertionError(f"{error}; {app.update}") from None
+    assert not app.update["error"], app.update
     assert real in source.read_text(encoding="utf-8"), "el programa no se reemplazó"
     return f"quedó {app.update['current']} en {time.monotonic() - started:.0f} s"
 
@@ -457,7 +471,8 @@ STEPS = {
     for step in (abre, servicios, voz, oido, nube, codigo, horario, modelo)
 }
 APART = {"boton": boton}
-if WINDOWS:
+# Con permisos de administrador WebView2 no hace caso de su variable de entorno, y la ventana no se deja manejar.
+if WINDOWS and not ctypes.windll.shell32.IsUserAnAdmin():
     STEPS["ventana"] = ventana
 
 

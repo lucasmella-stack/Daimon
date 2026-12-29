@@ -2,6 +2,14 @@
 
 ## Próxima
 
+- **Daimon para Windows.** Un instalador de un clic para Windows 10 y 11, sin permiso de administrador, que después se
+  actualiza con el mismo botón. Es la primera versión: qué falta y qué cambia ahí, en la
+  [guía](docs/guides/beta.md#en-windows).
+- **Y con WSL, también de un clic.** Pone WSL, Ubuntu y Daimon si no los tenés, o usa el Ubuntu que ya usás. Ahí el botón
+  de actualizar ya no pide contraseña ni deja un comando para pegar.
+- **El ruido ya no se vuelve palabras.** Al dictar con música, teclas o silencio de fondo aparecían frases que nadie dijo:
+  a la app instalada le faltaba el detector de voz.
+
 En la app del móvil:
 
 - **Con poca señal, un mensaje o «Detener» ya no hacen cola.** Las pantallas preguntaban de nuevo sin esperar la respuesta

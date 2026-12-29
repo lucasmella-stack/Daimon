@@ -1414,7 +1414,10 @@ def test_windows_resuelve_el_pensamiento_como_su_lanzador(
     shutil.copy(ROOT / "scripts" / "start-llm.ps1", tmp_path / "scripts")
     espia = tmp_path / "llama-server"
     espia.write_text(
-        "#!/usr/bin/env python3\nimport sys,json\nprint(json.dumps(sys.argv[1:]))\n",
+        # En Windows la plantilla va por el entorno (test_local_model_launchers.py, WINDOWS_SPY).
+        "#!/usr/bin/env python3\nimport sys,json,os\n"
+        "plantilla = os.environ.get('LLAMA_ARG_CHAT_TEMPLATE_KWARGS')\n"
+        "print(json.dumps(sys.argv[1:] + (['--chat-template-kwargs', plantilla] if plantilla else [])))\n",
         encoding="utf-8",
     )
     espia.chmod(0o755)

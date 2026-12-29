@@ -179,7 +179,9 @@ def test_start_llm_ps1_pasa_los_mismos_flags() -> None:
     # .ps1 tiene que sumarlo también o Windows sirve un modelo distinto.
     receta = {"--model", "--parallel", "--kv-unified", "--slot-save-path"}
     assert receta <= flags_bash, "start-llm.sh dejó de usar la receta validada"
-    faltantes = sorted(flags_bash - flags_ps1)
+    # La plantilla va por el entorno: como argumento, PowerShell 5.1 le saca las comillas.
+    assert "--chat-template-kwargs" not in flags_ps1 and "$env:LLAMA_ARG_CHAT_TEMPLATE_KWARGS" in ps1
+    faltantes = sorted(flags_bash - flags_ps1 - {"--chat-template-kwargs"})
     assert not faltantes, f"start-llm.ps1 no pasa estos flags de start-llm.sh: {faltantes}"
     assert "-ctk" in ps1 and "-ctv" in ps1 and "-fa" in ps1, (
         "la caché q8_0 y flash-attention son parte de la receta"

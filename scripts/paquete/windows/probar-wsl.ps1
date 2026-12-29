@@ -46,7 +46,10 @@ function Ensayar([string[]]$Pasos) {
     # La primera vez la ventana se abre antes de que esté su Python: lo prepara ella.
     $python = "p=~/.local/share/daimon-app/programa; y=`$p/services/host/.venv/bin/python; for i in {1..90}; do test -x `$y && break; sleep 2; done"
     Adentro "$python; `$y -X utf8 $guion `$p $Pasos" 2>&1 | Out-Host
-    if ($LASTEXITCODE) { $script:fallas++ }
+    if ($LASTEXITCODE) { $script:fallas++; Registros }
+}
+function Registros {
+    Adentro "free -m; cd ~/.local/share/daimon-app/programa/.daimon-runtime/run && cp *.log *.json $(En-Linux $prueba)/; tail -n 15 host.log usar-modelo.log" 2>&1 | Out-Host
 }
 
 Paso "el Windows de partida: $Caso"
@@ -87,13 +90,13 @@ Ensayar "abre"
 Start-Sleep 10
 Foto "abierto-$Caso"
 Get-Process msrdc, wslg -ErrorAction Ignore | Select-Object ProcessName, Id, MainWindowTitle | Format-Table | Out-Host
-if ($script:fallas) { Adentro "tail -n 40 ~/.local/share/daimon-app/programa/.daimon-runtime/run/*.log"; exit 1 }
+if ($script:fallas) { exit 1 }
 if ($Nuevo) {
     # Con el Python de Ubuntu: al actualizar, el de la app se reemplaza.
     $guion = (& wsl.exe -d $distro --exec wslpath "$repo\scripts\paquete\ensayo.py").Trim()
     $env:DAIMON_ORIGEN = En-Linux $Nuevo
     Adentro "ENSAYO_PAQUETE='$env:DAIMON_ORIGEN' python3 $guion ~/.local/share/daimon-app/programa boton" 2>&1 | Out-Host
-    if ($LASTEXITCODE) { $script:fallas++ }
+    if ($LASTEXITCODE) { $script:fallas++; Registros }
     Ensayar "abre"
     Start-Sleep 5
     Foto "actualizado-$Caso"

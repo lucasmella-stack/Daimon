@@ -52,6 +52,8 @@ $env:LOCALAPPDATA = "$casa\AppData\Local"
 $env:APPDATA = "$casa\AppData\Roaming"
 $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Temp").FullName
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+# Esta máquina trae cientos de módulos de PowerShell, y cada arranque los recorre todos: una persona no los tiene.
+$env:PSModulePath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
 # Para poder escribir en la ventana desde ensayo.py.
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
 
@@ -64,6 +66,8 @@ function Ensayar([string]$Titulo, [string[]]$Pasos, [string]$Con = $python) {
     if ($LASTEXITCODE) { $script:fallas++ }
 }
 function Get-Vivos { @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$P\*" }) }
+# Lo que guardó la persona. Las bases abiertas tienen además archivos de paso, que se van al cerrarlas.
+function Get-Datos { @((Get-ChildItem "$env:LOCALAPPDATA\daimon-app\datos" -Recurse -File).FullName -notmatch '-(wal|shm|journal)$') }
 function Guardar-Registros([string]$Nombre) {
     $destino = New-Item -ItemType Directory -Force "$prueba\registros-$Nombre"
     Copy-Item "$P\.daimon-runtime\run\*.log" $destino -ErrorAction Ignore
@@ -73,6 +77,11 @@ Paso "instalar, como $env:USERNAME en $casa (administradora: $esAdmin)"
 $salida = Correr $Instalador "/SILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$prueba\instalar.txt`""
 Ver "instalador" ($salida -like "0 *") $salida
 if (-not (Test-Path $python)) { "no está $python"; Get-Content "$prueba\instalar.txt" -Tail 30; exit 1 }
+$reloj = [Diagnostics.Stopwatch]::StartNew()
+while (-not (Get-Process Daimon -ErrorAction Ignore | Where-Object MainWindowHandle) -and $reloj.Elapsed.TotalSeconds -lt 180) { Start-Sleep -Milliseconds 300 }
+Ver "aparece la ventana" ($reloj.Elapsed.TotalSeconds -lt 180) ("a los {0:N0} s de instalado" -f $reloj.Elapsed.TotalSeconds)
+Start-Sleep 2
+Foto "abriendo"
 Ensayar "recien-instalado" "abre"
 Start-Sleep 5
 Foto "recien-instalado"
@@ -88,7 +97,7 @@ Ensayar "en-uso" @()
 Foto "en-uso"
 Guardar-Registros "uso"
 $env_antes = Get-FileHash "$P\services\host\.env"
-$charlas = (Get-ChildItem "$env:LOCALAPPDATA\daimon-app\datos" -Recurse -File).Count
+$datos = Get-Datos
 
 Paso "apagarlo y volver a abrirlo"
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$P\scripts\apagar.ps1" $P | Out-Host
@@ -108,7 +117,8 @@ $ventana_ahora = @(Get-Process Daimon -ErrorAction Ignore).Id
 Ver "una sola ventana, y es otra" ($ventana_ahora.Count -eq 1 -and $ventana_ahora[0] -ne $ventana_antes) "$ventana_antes → $ventana_ahora"
 Foto "actualizado"
 Ver "las claves y los puertos siguen" ((Get-FileHash "$P\services\host\.env").Hash -eq $env_antes.Hash)
-Ver "sus datos siguen" ((Get-ChildItem "$env:LOCALAPPDATA\daimon-app\datos" -Recurse -File).Count -ge $charlas) "$charlas archivos"
+$faltan = @($datos | Where-Object { -not (Test-Path -LiteralPath $_) })
+Ver "sus datos siguen" ($datos -and -not $faltan) "$($datos.Count) archivos; faltan: $($faltan -join ', ')"
 Guardar-Registros "actualizado"
 
 Paso "sacarlo"

@@ -85,7 +85,7 @@ def _windows_rss(pid: int) -> int:
     import psutil  # viene con el Daimon instalado (extra `workbench`)
 
     used = 0
-    with contextlib.suppress(psutil.NoSuchProcess):
+    with contextlib.suppress(psutil.Error):
         root = psutil.Process(pid)
         for member in (root, *root.children(recursive=True)):
             with contextlib.suppress(psutil.Error):  # terminó entre el listado y la lectura

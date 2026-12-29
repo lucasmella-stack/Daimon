@@ -251,11 +251,14 @@ if ($pensar -cnotin @("0", "1", "agente")) {
     Write-Host "ERROR: DAIMON_LLM_THINKING tiene que ser 0, 1 o agente, no «$pensar»."
     exit 1
 }
+# La plantilla va por el entorno y no como argumento: PowerShell 5.1, el que trae Windows, le saca las comillas
+# a lo que les pasa a los programas, y el motor salía con «parse error» en vez de arrancar.
 if ($pensar -ceq "agente") {
-    $argumentos += @("--reasoning-budget", "-1", "--chat-template-kwargs", '{"enable_thinking":false}')
+    $argumentos += @("--reasoning-budget", "-1")
 } elseif ($pensar -ne "1") {
-    $argumentos += @("--reasoning-budget", "0", "--chat-template-kwargs", '{"enable_thinking":false}')
+    $argumentos += @("--reasoning-budget", "0")
 }
+if ($pensar -ne "1") { $env:LLAMA_ARG_CHAT_TEMPLATE_KWARGS = '{"enable_thinking":false}' }
 
 Write-Host "==> llama-server en 127.0.0.1:${port}"
 Write-Host "    binario: $llamaBin"

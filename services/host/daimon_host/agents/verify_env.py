@@ -274,7 +274,7 @@ def _plan(root: Path, venv: Path, *, javascript: bool = True) -> _Plan:
             plan.missing = "uv no está instalado en esta máquina"
             return plan
         programs = venv / ("Scripts" if is_windows() else "bin")
-        python = str(programs / "python")
+        python = str(programs / ("python.exe" if is_windows() else "python"))
         env = {"UV_CACHE_DIR": str(Path.home() / ".cache" / "uv"), "UV_PROJECT_ENVIRONMENT": str(venv)}
         plan.writable += [venv, Path(env["UV_CACHE_DIR"])]
         if (root / "uv.lock").is_file():
@@ -351,7 +351,7 @@ async def _execute(root: Path, plan: _Plan, run: Runner) -> VerifyEnvironment:
                 f"`{' '.join(Path(argv[0]).name if i == 0 else a for i, a in enumerate(argv))}` falló: {' / '.join(tail)}"
             )
     base_path = sanitized_child_environment().get("PATH", os.defpath)
-    env = {**plan.env, "PATH": ":".join([*plan.path_head, base_path])}
+    env = {**plan.env, "PATH": os.pathsep.join([*plan.path_head, base_path])}
     runs = []
     commands: list[str] = []
     if "Python" in plan.kinds:
