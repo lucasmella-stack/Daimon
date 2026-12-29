@@ -61,3 +61,14 @@ def test_dos_ediciones_en_el_mismo_segundo_corren_la_ultima(tmp_path: Path, monk
         command = [sys.executable, "-c", "import m; print(m.value)"]
         ran.append(subprocess.run(command, cwd=tmp_path, capture_output=True, text=True, check=True).stdout.strip())
     assert ran == ["3", "2", "5", "4"]
+
+
+def test_un_archivo_de_otro_duenio_se_guarda_igual(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # En una carpeta compartida se puede escribir un archivo ajeno, pero el sistema no deja cambiarle la fecha.
+    def not_yours(*_: object) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr("daimon_host.text_files.os.utime", not_yours)
+    for value in (1, 2):
+        write_text(tmp_path / "m.py", f"value = {value}\n")
+    assert (tmp_path / "m.py").read_text() == "value = 2\n"

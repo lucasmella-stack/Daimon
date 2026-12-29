@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import suppress
 from pathlib import Path
 
 
@@ -19,4 +20,5 @@ def write_text(path: Path, text: str, *, errors: str = "strict") -> None:
     if path.suffix == ".py" and int((now := path.stat()).st_mtime) <= saved_at:
         # Python mira los segundos y el tamaño para saber si un archivo cambió: con dos ediciones en el mismo segundo
         # corría la versión anterior, y una prueba ya arreglada seguía en rojo.
-        os.utime(path, (now.st_atime, saved_at + 1))
+        with suppress(PermissionError):  # un archivo de otro dueño se deja escribir, pero no cambiarle la fecha
+            os.utime(path, (now.st_atime, saved_at + 1))
