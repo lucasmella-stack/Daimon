@@ -32,7 +32,12 @@ export default tseslint.config(
     files: ["src/**/*.tsx"],
     ignores: ["**/*.test.tsx"],
     plugins: { "jsx-a11y": jsxA11y },
-    rules: { ...jsxA11y.flatConfigs.recommended.rules, "jsx-a11y/no-autofocus": "off" },
+    rules: {
+      ...jsxA11y.flatConfigs.recommended.rules,
+      "jsx-a11y/no-autofocus": "off",
+      // Nuestro `Switch` es un <button> por dentro: una <label> que lo envuelve está bien asociada.
+      "jsx-a11y/label-has-associated-control": ["error", { controlComponents: ["Switch"] }],
+    },
   },
 
   // JS suelto (config de Vite/Playwright en JS, scripts): acá sí sirve

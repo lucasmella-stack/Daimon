@@ -94,7 +94,7 @@ export function SearchField({
       return;
     }
     if (document.activeElement !== inputRef.current) setExpanded(false);
-  }, [collapsible, value]);
+  }, [collapsible, value, inputRef]);
 
   // El ancho abierto es el del contenedor, medido: así el muelle anima en px
   // (nunca mezcla unidades) y la caja llena lo que le den.

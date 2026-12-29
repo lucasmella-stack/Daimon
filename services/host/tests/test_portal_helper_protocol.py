@@ -15,10 +15,17 @@ import pytest
 
 from daimon_host.linux_hands import HELPER, SYSTEM_PYTHON
 
+#: Lo que el ayudante pide apenas arranca: PyGObject, GStreamer y el bus de la sesión.
+NEEDS = """
+import gi
+gi.require_version("Gst", "1.0")
+from gi.repository import Gio, Gst
+Gio.bus_get_sync(Gio.BusType.SESSION, None)
+"""
 needs_system_gi = pytest.mark.skipif(
     shutil.which(SYSTEM_PYTHON) is None
-    or subprocess.run([SYSTEM_PYTHON, "-c", "import gi"], capture_output=True).returncode != 0,
-    reason="el ayudante corre con el Python del sistema y PyGObject",
+    or subprocess.run([SYSTEM_PYTHON, "-c", NEEDS], capture_output=True, timeout=20).returncode != 0,
+    reason="el ayudante pide python3-gi, gir1.2-gstreamer-1.0 y una sesión de escritorio",
 )
 
 

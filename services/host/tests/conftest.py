@@ -9,7 +9,7 @@ from __future__ import annotations
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from stubs import _CloudStub
+from stubs import ENCLOSES, _CloudStub
 
 from daimon_host.backends import StubBackend
 from daimon_host.server import create_app
@@ -56,6 +56,10 @@ def isolated_user_config(tmp_path, monkeypatch):
     # en ~/.cache: apagados, el chat pega el machete entero como siempre. test_docs_cache los prende.
     monkeypatch.setenv("DAIMON_DOCS_EXCERPT", "0")
     monkeypatch.setenv("DAIMON_DOCS_CACHE_DIR", str(tmp_path / "docs-cache"))
+    # Con bubblewrap instalado y sin permiso para encerrar (Ubuntu 24.04 de fábrica) ningún comando corre: las pruebas
+    # que no son del encierro van sin él, como en una máquina que no lo tiene. Las que sí se saltean (`needs_bwrap`).
+    if not ENCLOSES:
+        monkeypatch.setenv("DAIMON_AGENT_SANDBOX", "off")
     # Sin red en los tests: el catálogo de models.dev no se baja.
     monkeypatch.setenv("DAIMON_MODELS_DEV_REFRESH", "0")
     # Ni la lista de modelos del proveedor: sin esto, un modelo que la tabla no

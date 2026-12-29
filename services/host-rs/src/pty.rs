@@ -569,10 +569,7 @@ mod tests {
     fn a_windows_folder_loses_the_prefix_of_its_long_form() {
         let plain = |text: &str| without_prefix(PathBuf::from(text));
         assert_eq!(plain(r"\\?\C:\Users\Ana"), PathBuf::from(r"C:\Users\Ana"));
-        assert_eq!(
-            plain(r"\\?\UNC\casa\fotos"),
-            PathBuf::from(r"\\casa\fotos")
-        );
+        assert_eq!(plain(r"\\?\UNC\casa\fotos"), PathBuf::from(r"\\casa\fotos"));
         let volume = r"\\?\Volume{9b1f}\fotos";
         assert_eq!(plain(volume), PathBuf::from(volume));
         assert_eq!(plain("/home/ana"), PathBuf::from("/home/ana"));

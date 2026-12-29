@@ -1,18 +1,14 @@
 #!/usr/bin/env pwsh
 # Start whisper-server for Daimon local speech-to-text
-# Usage: .\start-whisper.ps1 [-Port 8001] [-Model ggml-base.bin] [-BindHost 0.0.0.0]
+# Usage: .\start-whisper.ps1 [-Port 8001] [-Model ggml-base.bin] [-BindHost 127.0.0.1]
 #
-# BindHost 0.0.0.0 para que el TELEFONO llegue al STT por Tailscale. whisper-server
-# bindea 127.0.0.1 por defecto, y este script (y el `whisper:serve` del package.json
-# raiz) se habian quedado SIN el --host que start-daimon-stack.ps1 si pasa. Resultado:
-# arrancar el STT por aca dejaba el dictado del movil muerto en silencio, mientras que
-# arrancarlo por el stack funcionaba -- misma copia, distinta correccion.
-# En una LAN/tailnet de casa es aceptable: el server crudo no tiene auth.
+# Escucha solo en esta maquina: whisper-server no pide ninguna clave. El telefono no lo
+# necesita abierto, le dicta al host. Con -BindHost se elige otra direccion.
 
 param(
     [int]$Port = 8001,
     [string]$Model = "ggml-base.bin",
-    [string]$BindHost = "0.0.0.0"
+    [string]$BindHost = "127.0.0.1"
 )
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -34,8 +30,8 @@ if (-not (Test-Path $serverExe)) {
 
 Write-Host "[whisper] Starting whisper-server on ${BindHost}:$Port with model $Model" -ForegroundColor Cyan
 Write-Host "[whisper] Endpoint: http://127.0.0.1:$Port/inference" -ForegroundColor Cyan
-if ($BindHost -eq "0.0.0.0") {
-    Write-Host "[whisper] Reachable from the phone over Tailscale." -ForegroundColor DarkGray
+if ($BindHost -ne "127.0.0.1") {
+    Write-Host "[whisper] Abierto en ${BindHost}, sin clave: cualquiera que llegue ahi lo puede usar." -ForegroundColor Yellow
 }
 
 & $serverExe --model $modelPath --host $BindHost --port $Port --language es --no-timestamps

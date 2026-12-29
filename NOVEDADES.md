@@ -2,6 +2,9 @@
 
 ## Próxima
 
+- **Un agente ve el resultado de lo que acaba de corregir.** Si cambiaba un archivo de Python dos veces en el mismo segundo,
+  sus pruebas corrían la versión anterior y seguían en rojo.
+
 En la app del móvil:
 
 - **Con poca señal, un mensaje o «Detener» ya no hacen cola.** Las pantallas preguntaban de nuevo sin esperar la respuesta
@@ -10,6 +13,12 @@ En la app del móvil:
   no había ninguno encendido.
 - Cerebro dice «apagado» o «sin instalar» cuando algo no se usa. Antes decía «caído», en rojo.
 - Si un módulo no se puede prender, dice por qué.
+
+Para quien lo corre desde el código:
+
+- **`pnpm dev:shell` escuchaba en toda la red.** Con eso abierto, alguien en tu mismo wifi podía correr comandos en tu PC.
+  Ahora atiende sólo a tu máquina. La app instalada no lo usa.
+- `scripts/daimon up` y `restart` ya no se quedan colgados cuando los corre un agente o un script.
 
 ## 0.1.1-beta.6
 

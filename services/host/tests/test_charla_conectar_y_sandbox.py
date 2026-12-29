@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import httpx
 import pytest
+from stubs import needs_bwrap
 
 from daimon_host.agents.sandbox import sandbox_prefix, secret_files_in
 from daimon_host.backends import ChatMessage
@@ -136,7 +136,7 @@ def test_secret_files_in_encuentra_claves_y_saltea_dependencias(tmp_path: Path) 
     assert found == {".env", "app/apikey.txt"}
 
 
-@pytest.mark.skipif(sys.platform != "linux" or shutil.which("bwrap") is None, reason="sin bubblewrap")
+@needs_bwrap
 def test_codigo_del_agente_dentro_del_encierro_no_lee_el_env_del_worktree(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("DAIMON_AGENT_SANDBOX", "required")
     work = tmp_path / "work"

@@ -14,12 +14,25 @@
 </p>
 
 <p align="center">
+  <strong>Descargar la beta</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-amd64.deb"><img src="docs/images/bajar-linux.svg" alt="Descargar para Linux" height="44"></a>
+  <a href="https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-windows-x64.exe"><img src="docs/images/bajar-windows.svg" alt="Descargar para Windows" height="44"></a>
+  <a href="https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-windows-wsl.exe"><img src="docs/images/bajar-wsl.svg" alt="Descargar para Windows con WSL" height="44"></a>
+  <a href="https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-android.apk"><img src="docs/images/bajar-android.svg" alt="Descargar para Android" height="44"></a>
+  <a href="https://daimon.soy/#lista"><img src="docs/images/bajar-mac.svg" alt="Mac, pronto: dejá tu correo" height="44"></a>
+</p>
+
+<p align="center">
   <a href="#manifiesto">Manifiesto</a> ·
   <a href="#qué-es-daimon">Qué es</a> ·
   <a href="#instalar">Instalar</a> ·
   <a href="#el-móvil">El móvil</a> ·
   <a href="#arquitectura">Arquitectura</a> ·
   <a href="#filosofía">Filosofía</a> ·
+  <a href="#contribuir">Contribuir</a> ·
   <a href="#licencia">Licencia</a> ·
   <a href="#in-english">English</a>
 </p>
@@ -125,7 +138,7 @@ Al abrirlo, elegí con qué piensa: **Nube**, con tu clave, o **En mi PC**, y ah
 | Disco | 2 GB | de 2 a 15 GB más, según el modelo |
 | Placa | ninguna | NVIDIA de 4 GB o más; sin placa anda, más lento |
 
-Para tocar el código, o en otra distribución, se [compila desde acá](docs/guides/beta.md#compilarlo).
+En otra distribución se [compila desde acá](docs/guides/beta.md#compilarlo).
 
 La [guía de la beta](docs/guides/beta.md) sigue desde acá: los primeros pasos, qué hacer si algo no levanta, actualizar y
 desinstalar. Qué cambió en cada versión: [NOVEDADES.md](NOVEDADES.md).
@@ -185,7 +198,8 @@ corpora         los módulos de conocimiento      voice-packs        las voces
 
 ## Contribuir
 
-Un reporte claro ya ayuda. Para tocar el código, [CONTRIBUTING.md](CONTRIBUTING.md). Un problema de seguridad va
+Hay [tareas para empezar](https://github.com/lucasmella-stack/Daimon/contribute), y [CONTRIBUTING.md](CONTRIBUTING.md) dice
+cómo levantar Daimon para tocarlo y mandar tu cambio. Un reporte claro también ayuda. Un problema de seguridad va
 [en privado](SECURITY.md), no en un issue. Acá [nos tratamos bien](CODE_OF_CONDUCT.md).
 
 ---
@@ -201,7 +215,8 @@ It is a public beta for 64-bit PCs. Download yours and open it:
 [Windows 10 or 11](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-windows-x64.exe) (choose “More info”, then “Run anyway”: it
 isn't signed yet), or [the Linux one inside Windows](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-windows-wsl.exe),
 which adds WSL and Ubuntu if they are missing. A Mac version will come later.
-The interface and the documentation are in Spanish for now. Issues in English are welcome.
+The interface and the documentation are in Spanish for now. Issues and pull requests in English are welcome:
+[CONTRIBUTING.md](CONTRIBUTING.md) has the commands to run it from source.
 
 ---
 

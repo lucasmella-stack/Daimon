@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import pytest
+from stubs import needs_bwrap
 
 from daimon_host.agents import workspace_policy, workspace_tools
 from daimon_host.agents.workspace_policy import validate_command
@@ -922,7 +923,7 @@ def _monorepo(workspace: Path) -> Path:
     return sub
 
 
-@pytest.mark.parametrize("encierro", ["auto", "off"])
+@pytest.mark.parametrize("encierro", [pytest.param("auto", marks=needs_bwrap), "off"])
 def test_run_command_can_run_from_a_subfolder(workspace: Path, monkeypatch: pytest.MonkeyPatch, encierro: str):
     monkeypatch.setenv("DAIMON_AGENT_SANDBOX", encierro)
     sub = _monorepo(workspace)

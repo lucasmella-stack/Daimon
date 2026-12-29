@@ -54,6 +54,12 @@ Copyright (c) Cline Bot Inc. and Cline contributors.
 
 Copyright (c) LobeHub.
 
+## Simple Icons
+
+- **Repo**: https://github.com/simple-icons/simple-icons
+- **Licencia**: CC0-1.0
+- **Uso en Daimon**: los logos de Linux, Android y Apple de los botones de descarga del README (`docs/images/bajar-*.svg`), sin cambios. Las marcas son de sus dueños; se usan sólo para decir para qué sistema es cada descarga.
+
 ## Craft Anything (ArtCraft)
 
 - **Repo**: https://github.com/storytold/craft-anything

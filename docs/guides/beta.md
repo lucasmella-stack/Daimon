@@ -143,11 +143,12 @@ Y borrá lo que no quieras conservar:
 
 ## Compilarlo
 
-Para tocar el código, o si tu distribución no usa `.deb`. El instalador de la fuente revisa que esté todo y dice qué
-falta. En Ubuntu o Debian, lo del sistema es:
+Si tu distribución no usa `.deb`. Para tocar el código hay un camino más corto, en
+[CONTRIBUTING](../../CONTRIBUTING.md#levantar-daimon-para-tocarlo). El instalador de la fuente revisa que esté todo y dice
+qué falta. En Ubuntu o Debian, lo del sistema es:
 
 ```bash
-sudo apt install git curl python3 pkg-config build-essential libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
+sudo apt install git curl python3 bubblewrap pkg-config build-essential libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
 ```
 
 Y aparte: [Node 22 o más nuevo](https://nodejs.org), `pnpm` (`npm install -g pnpm`), [Rust](https://rustup.rs) y

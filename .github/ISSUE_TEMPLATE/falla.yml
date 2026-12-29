@@ -20,4 +20,4 @@ body:
     id: sistema
     attributes:
       label: Versión y sistema
-      placeholder: "Daimon 0.1.1-beta.1, Ubuntu 24.04, NVIDIA de 6 GB"
+      placeholder: "Daimon 0.1.1-beta.6, Windows 11, NVIDIA de 6 GB"

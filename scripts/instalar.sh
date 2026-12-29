@@ -85,6 +85,12 @@ revisar_herramientas() {
       exit 1
     fi
   fi
+  if ! command -v bwrap >/dev/null 2>&1; then
+    echo "  AVISO: sin bubblewrap, los comandos de un agente corren sin encierro. Se pone con: sudo apt install bubblewrap"
+  elif ! bwrap --unshare-pid --unshare-net --ro-bind / / -- true 2>/dev/null; then
+    echo "  AVISO: este sistema no deja encerrar los comandos de un agente, y así no corren. En Ubuntu 24.04 se habilita con:"
+    echo "    sudo apt install apparmor-profiles && sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/ && sudo systemctl reload apparmor"
+  fi
   echo "  todo en su lugar"
 }
 
@@ -230,7 +236,9 @@ arrancar() {
     echo "  Estado: $repo/scripts/daimon status    Registros: $repo/scripts/daimon logs <servicio>"
     return 1
   fi
-  echo "Listo: Daimon está instalado y andando. Abrilo desde el menú de aplicaciones."
+  local donde="desde el menú de aplicaciones"
+  [[ "${DAIMON_INSTALAR_ESCRITORIO:-1}" != "0" ]] || donde="en http://localhost:${DAIMON_SHELL_PORT:-5273}"
+  echo "Listo: Daimon está instalado y andando. Abrilo $donde."
   if [[ "$esenciales" != llm,* ]] && ! grep -qE '^[[:space:]]*DAIMON_CLOUD_API_KEY=.' "$repo/services/host/.env" 2>/dev/null; then
     echo "  Sin modelo local: para que te conteste, conectá uno de la nube en Cerebro → Modelos."
   fi

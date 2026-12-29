@@ -1,6 +1,7 @@
 # @daimon/glasses
 
-Android headless app para el prototipo wearable Daimon Harband. La carpeta conserva el nombre `glasses` por compatibilidad con la estructura previa.
+**Todavía no hay código acá**: son las notas de un prototipo, Daimon Hårband, una app de Android sin pantalla que va en una
+diadema con cámaras.
 
 ## Hardware target
 

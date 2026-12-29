@@ -54,9 +54,8 @@ $whisperExe = Join-Path $repo "tools/whisper/Release/whisper-server.exe"
 $whisperModel = Join-Path $repo "tools/whisper/ggml-base.bin"
 if ((Test-Path $whisperExe) -and (Test-Path $whisperModel)) {
     Write-Host "Starting whisper STT on :8001 ..."
-    # --host 0.0.0.0 so the phone reaches STT over Tailscale (matches the voice
-    # server); on a home LAN/tailnet this is fine — the raw servers are unauthenticated.
-    Start-Process -FilePath $whisperExe -ArgumentList "--model", $whisperModel, "--host", "0.0.0.0", "--port", "8001", "--language", "es", "--no-timestamps" -WorkingDirectory (Split-Path -Parent $whisperExe) -WindowStyle Hidden
+    # Solo esta maquina: whisper-server no pide clave, y el telefono le dicta al host.
+    Start-Process -FilePath $whisperExe -ArgumentList "--model", $whisperModel, "--host", "127.0.0.1", "--port", "8001", "--language", "es", "--no-timestamps" -WorkingDirectory (Split-Path -Parent $whisperExe) -WindowStyle Hidden
 } else {
     Write-Host "  (whisper-server.exe / ggml-base.bin no encontrados; STT omitido)" -ForegroundColor DarkYellow
 }

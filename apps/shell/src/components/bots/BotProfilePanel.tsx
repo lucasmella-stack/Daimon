@@ -45,11 +45,11 @@ export function BotProfilePanel({
   const [computer, setComputer] = useState<ComputerStatus | null>(null);
 
   // Otro bot: la ficha arranca de lo guardado de ése.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     setForm(ficha(bot));
     setDone(false);
     setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bot.id]);
 
   useEffect(() => {
