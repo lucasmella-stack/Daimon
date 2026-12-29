@@ -45,6 +45,17 @@ afterEach(() => {
   stt.opens = true;
 });
 
+describe("useScreenChatDraft: si el micrófono no anda", () => {
+  it("lo dice en la burbuja en vez de quedarse prendido sin escribir nada", async () => {
+    const { result } = renderHook(() => useScreenChatDraft());
+    await act(async () => {
+      await result.current.dictate();
+    });
+    act(() => micOf().say("onError", "Falta el oído."));
+    expect(result.current.answer).toBe("Falta el oído.");
+  });
+});
+
 describe("useScreenChatDraft: mientras Daimon piensa", () => {
   it("al enviar queda esperando la respuesta, y al llegar deja de esperar", async () => {
     const { result } = renderHook(() => useScreenChatDraft());

@@ -105,7 +105,9 @@ export function ModelSelect({
   const triggerLabel = program ? program.label : teamActive ? 'Equipo' : modelLabel(usableModels, triggerId);
   // Uno ya elegido que perdió la sesión se sigue nombrando, pero diciendo por qué no va a correr.
   const programDetail = program?.signedOut ? 'sin sesión: en la Terminal, «claude auth login»' : 'con tu suscripción';
-  const triggerDetail = program ? programDetail : teamActive ? team?.detail ?? team?.reason : cloudStatusText;
+  // En Local, la nube no viene al caso: quien nunca eligió una leía el nombre de un modelo ajeno y «sin key».
+  const cloudDetail = mode === 'cloud' ? cloudStatusText : undefined;
+  const triggerDetail = program ? programDetail : teamActive ? team?.detail ?? team?.reason : cloudDetail;
   const triggerTitle = triggerDetail ? `${triggerLabel} · ${triggerDetail}` : triggerLabel;
 
   const pick = (model: ChatModelOption, close = true) => {
@@ -195,10 +197,10 @@ export function ModelSelect({
         className={`flex min-w-0 ${compact ? 'max-w-32' : 'max-w-80'} items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-(--ed-muted) transition hover:bg-(--ed-bg) hover:text-(--ed-text)`}
       >
         {selected && (
-          <ModelBrandIcon brand={selected.brand} size={14} className="shrink-0 opacity-70" />
+          <ModelBrandIcon brand={selected.brand} size={14} className="shrink-0 dark:opacity-70" />
         )}
-        {teamActive && <IconUsersGroup size={14} className="shrink-0 opacity-70" />}
-        {program && <ModelBrandIcon brand={program.brand} size={14} className="shrink-0 opacity-70" />}
+        {teamActive && <IconUsersGroup size={14} className="shrink-0 dark:opacity-70" />}
+        {program && <ModelBrandIcon brand={program.brand} size={14} className="shrink-0 dark:opacity-70" />}
         <span className="truncate">{triggerLabel}</span>
         <IconChevronDown size={12} className="shrink-0" />
       </button>

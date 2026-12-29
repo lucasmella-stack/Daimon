@@ -4,6 +4,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { BubbleState } from '@daimon/core';
 
 import { fetchJson } from '../app/http';
+import { modelReply, type CompletionWire } from '../app/modelReply';
 import { isQuietTime, privateContextField, systemPromptFor } from '../app/profile';
 import type { ProactiveNotification, ProactiveThoughtType } from '../app/proactive';
 import { clipForSpeech, MAX_SPOKEN_CHARS } from '../app/speech';
@@ -124,10 +125,7 @@ export function useProactiveThoughts({
 
     try {
       setManualState('thinking');
-      const data = await fetchJson<{
-        choices?: Array<{ message?: { content?: string } }>;
-        daimon?: { used_private?: unknown };
-      }>(
+      const data = await fetchJson<CompletionWire & { daimon?: { used_private?: unknown } }>(
         `${chat.baseUrl}/chat/completions`,
         {
           method: 'POST',
@@ -142,7 +140,7 @@ export function useProactiveThoughts({
           }),
         },
       );
-      const text = data.choices?.[0]?.message?.content?.trim();
+      const text = modelReply(data);
       if (!text) return;
       const usedPrivate = data.daimon?.used_private === true;
 

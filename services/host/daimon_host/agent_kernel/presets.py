@@ -24,6 +24,8 @@ GEMINI_ANSWER_AGENT = "antigravity-answer"
 _ANSWERS_FOR: dict[str, str] = {"claude-code": CLAUDE_ANSWER_AGENT, "antigravity": GEMINI_ANSWER_AGENT}
 #: Quienes contestan leyendo en lugar del programa elegido: su plan es lo que la persona aprueba.
 ANSWER_AGENTS = frozenset(_ANSWERS_FOR.values())
+#: Los que piensan en la nube con la suscripción de la persona: no ocupan el modelo de esta computadora.
+SUBSCRIPTION_AGENTS = frozenset({*_ANSWERS_FOR, *ANSWER_AGENTS, "codex", "codex-review"})
 
 #: Un cambio de una línea en el README tardó 18 minutos porque el escritor y el revisor corrían
 #: `pytest` y `pnpm build` (recorrida del 23/11). La documentación no se prueba: se relee.

@@ -33,8 +33,11 @@ export function MessageBubble({
   onEdit,
   onRetry,
   liveStats,
+  writing,
 }: {
   message: ChatMessage;
+  /** Todavía se está escribiendo: lo que está sin cerrar no es que se cortó. */
+  writing?: boolean;
   /** Ritmo del stream en curso: sólo la burbuja que se está escribiendo. */
   liveStats?: LiveStreamStats | null;
   /** This message's position in `history` — feeds `onRate` so the caller can
@@ -208,7 +211,7 @@ export function MessageBubble({
         {isUser ? (
           <span className="whitespace-pre-wrap break-words">{displayContent.trim() || "Abrí el prototipo en el canvas."}</span>
         ) : (
-          <TextWithCuadros content={displayContent.trim() || "Abrí el prototipo en el canvas."} />
+          <TextWithCuadros content={displayContent.trim() || "Abrí el prototipo en el canvas."} writing={writing} />
         )}
 
         {/* Assistant actions stay inside the bubble-less block. */}

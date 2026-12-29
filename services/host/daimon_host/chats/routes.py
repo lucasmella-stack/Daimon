@@ -9,6 +9,7 @@ respuesta se guarda igual y aparece al volver.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import threading
@@ -19,6 +20,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
+from .. import listener
 from ..bots.turn import PHOTO_MARK, InvalidTurn, check_image, with_image
 from ..chat_support import ChatDeltaEvent, ChatPhaseEvent, ChatTurnComplete
 from ..schemas import OAIChatRequest, OAIMessage
@@ -112,11 +114,10 @@ def build_chats_router(
     routing: Callable[[str | None, str | None], dict[str, Any]] = routing_for,
 ) -> APIRouter:
     router = APIRouter()
-    busy: set[str] = set()
+    # Las charlas que están contestando, cada una con su aviso de «detené»: el turno corta ahí y guarda lo
+    # que alcanzó a escribir (el detener del chat, en toda la app).
+    busy: dict[str, listener.Notice] = {}
     busy_lock = threading.Lock()
-    # Las charlas a las que se les pidió detener: el turno corta en el próximo trozo y guarda lo que
-    # alcanzó a escribir (el detener del chat, en toda la app).
-    stopping: set[str] = set()
     running: set[asyncio.Task[None]] = set()
 
     def _require(chat_id: str) -> dict[str, Any]:
@@ -181,22 +182,26 @@ def build_chats_router(
         emit: Callable[[dict[str, Any]], None],
     ) -> None:
         """El turno entero, en un hilo: lo que cede el motor sale como evento y la respuesta se guarda."""
+        stop_asked = busy[chat_id]
+        # Un modelo que piensa no cede nada: quien lo lee mira el aviso en cada línea.
+        listener.gone.set(stop_asked)
         try:
             complete: ChatTurnComplete | None = None
             written: list[str] = []
             private = False
-            for event in run_turn(_request(store, chat_id, system, photo, routing)):
-                if chat_id in stopping:
-                    break
-                if isinstance(event, ChatPhaseEvent):
-                    # Se sabe antes de la primera palabra: si la detienen, lo escrito también es privado.
-                    private = private or bool(event.daimon.get("used_private"))
-                elif isinstance(event, ChatDeltaEvent):
-                    written.append(event.text)
-                    emit({"type": "delta", "text": event.text})
-                elif isinstance(event, ChatTurnComplete):
-                    complete = event
-            if chat_id in stopping:
+            with contextlib.suppress(listener.NobodyListens):
+                for event in run_turn(_request(store, chat_id, system, photo, routing)):
+                    if stop_asked.is_set():
+                        break
+                    if isinstance(event, ChatPhaseEvent):
+                        # Se sabe antes de la primera palabra: si la detienen, lo escrito también es privado.
+                        private = private or bool(event.daimon.get("used_private"))
+                    elif isinstance(event, ChatDeltaEvent):
+                        written.append(event.text)
+                        emit({"type": "delta", "text": event.text})
+                    elif isinstance(event, ChatTurnComplete):
+                        complete = event
+            if stop_asked.is_set():
                 # Detenida: queda lo que alcanzó a escribir, como en el escritorio. Sin nada escrito,
                 # una respuesta vacía no sirve: queda la nota de que se detuvo.
                 partial = "".join(written).strip()
@@ -226,12 +231,12 @@ def build_chats_router(
             _require(chat_id)
             if chat_id in busy:
                 raise HTTPException(status_code=409, detail="Todavía está contestando el mensaje anterior.")
-            busy.add(chat_id)
+            busy[chat_id] = listener.Notice()
         try:
             return store.add_message(chat_id, "user", text)
         except BaseException:
             with busy_lock:
-                busy.discard(chat_id)
+                busy.pop(chat_id, None)
             raise
 
     @router.post("/v1/chats/{chat_id}/messages")
@@ -265,23 +270,23 @@ def build_chats_router(
             asked = next((m for m in reversed(store.messages(chat_id)) if m["role"] == "user"), None)
             if asked is None:
                 raise HTTPException(status_code=409, detail="No hay un pedido para volver a contestar.")
-            busy.add(chat_id)
+            busy[chat_id] = listener.Notice()
         try:
             store.drop_after(chat_id, asked["seq"])
         except BaseException:
             with busy_lock:
-                busy.discard(chat_id)
+                busy.pop(chat_id, None)
             raise
         return asked
 
     @router.post("/v1/chats/{chat_id}/stop")
     def stop(chat_id: str) -> dict[str, bool]:
-        """Detiene la respuesta en curso: corta en el próximo trozo y guarda lo escrito hasta ahí."""
+        """Detiene la respuesta en curso y guarda lo escrito hasta ahí."""
         with busy_lock:
             _require(chat_id)
             if chat_id not in busy:
                 return {"stopping": False}
-            stopping.add(chat_id)
+            busy[chat_id].set()
         return {"stopping": True}
 
     @router.post("/v1/chats/{chat_id}/retry")
@@ -336,8 +341,7 @@ def build_chats_router(
                 await asyncio.to_thread(_run, chat_id, system, photo, routing, emit)
             finally:
                 with busy_lock:
-                    busy.discard(chat_id)
-                    stopping.discard(chat_id)
+                    busy.pop(chat_id, None)
                 queue.put_nowait(None)
 
         task = asyncio.create_task(work())

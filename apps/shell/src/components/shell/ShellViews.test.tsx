@@ -127,7 +127,7 @@ function buildProps(activeView: ShellView) {
     setSettings: vi.fn(),
     editorTheme: "dark",
     chat: { history: [], liveStats: null, model: "", baseUrl: "http://localhost:8082", isThinking: false, error: null, abort: vi.fn(), routing: null, startedAt: null },
-    voice: { isListening: false, transcript: "", voiceError: null, cancelSpeech: vi.fn() },
+    voice: { isListening: false, transcript: "", cancelSpeech: vi.fn() },
     health: { llm: "up", voice: "up" },
     harband: { enabled: false },
     automationsApi: {},

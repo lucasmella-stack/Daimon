@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { LocalModelPart } from "../app/models.js";
 import { fetchJson } from "../app/http.js";
 import { LOCAL_HOST_BASE_URL } from "../voice/endpoints.js";
 import { messageOf } from "../app/errorText";
+import { useLastSeen } from "./useLastSeen";
 
 export type EscalationMode = "local_only" | "cloud_always" | "ask";
 export type SporeTier = "A" | "B" | "C";
@@ -139,8 +140,10 @@ export function useHost(): HostState {
   const [online, setOnline] = useState(false);
   const [health, setHealth] = useState<HostHealth | null>(null);
   const [recommendation, setRecommendation] = useState<HostRecommendation | null>(null);
-  const [policy, setPolicy] = useState<HostPolicy | null>(null);
-  const [cloud, setCloud] = useState<HostCloudStatus | null>(null);
+  // Las dos deciden a qué modelo va un mensaje, también el que se manda antes de que el motor atienda.
+  const [policy, setPolicy] = useLastSeen<HostPolicy | null>("policy", null);
+  const [cloudWire, setCloud] = useLastSeen<HostCloudStatusWire | null>("cloud", null);
+  const cloud = useMemo(() => cloudWire && normalizeCloudStatus(cloudWire), [cloudWire]);
   const [localModels, setLocalModels] = useState<HostLocalModels | null>(null);
 
   const loadLocalModels = useCallback(async (signal?: AbortSignal) => {
@@ -166,13 +169,13 @@ export function useHost(): HostState {
       setHealth(h);
       setRecommendation(r);
       setPolicy(p);
-      setCloud(normalizeCloudStatus(c));
+      setCloud(c);
       setOnline(true);
       await loadLocalModels(signal);
     } catch {
       setOnline(false);
     }
-  }, [loadLocalModels]);
+  }, [loadLocalModels, setCloud, setPolicy]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -195,7 +198,7 @@ export function useHost(): HostState {
     } catch {
       // Host offline — leave current state untouched.
     }
-  }, []);
+  }, [setPolicy]);
 
   const switching = localModels?.switch?.state === "switching";
   useEffect(() => {

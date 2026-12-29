@@ -11,8 +11,8 @@ import { BotChatView, type BotChatVoice } from "./BotChatView";
 // La burbuja real arrastra el render de markdown y los artefactos: acá importa
 // qué mensajes se dibujan y en qué orden, no cómo se pinta cada uno.
 vi.mock("../chat/MessageBubble", () => ({
-  MessageBubble: ({ message }: { message: { role: string; content: string } }) => (
-    <div data-testid="bubble" data-role={message.role}>
+  MessageBubble: ({ message, writing }: { message: { role: string; content: string }; writing?: boolean }) => (
+    <div data-testid="bubble" data-role={message.role} data-writing={writing || undefined}>
       {message.content}
     </div>
   ),
@@ -115,7 +115,7 @@ function api(over: Partial<BotsApi> = {}): BotsApi {
     reloadThread: vi.fn(async () => undefined),
     markRead: vi.fn(async () => undefined),
     catalog: null,
-    refreshCatalog: vi.fn(),
+    refreshModels: vi.fn(),
     settings: null,
     setSettings: vi.fn(async () => undefined),
     updateBot: vi.fn(async () => null),
@@ -171,6 +171,12 @@ describe("BotChatView: quién es y cómo se le habla", () => {
     expect(view.container.querySelector("[data-brand-mark]")).toBeTruthy();
     expect(view.container.querySelector("[data-bot-avatar]")).toBeNull();
     expect(screen.queryByRole("button", { name: "Archivar" })).toBeNull();
+  });
+
+  it("al abrirla relee con qué modelo contesta", () => {
+    const bots = creator();
+    render(<BotChatView bots={bots} />);
+    expect(bots.refreshModels).toHaveBeenCalledTimes(1);
   });
 
   it("Enter manda el texto limpio y vacía la caja", () => {
@@ -499,9 +505,19 @@ describe("BotChatView: la respuesta se escribe de a poco", () => {
     render(<BotChatView bots={api({ messages: [message(1, "user", "¿qué tengo?"), reply], freshReplyId: reply.id })} />);
 
     const bubble = () => screen.getAllByTestId("bubble")[1]!.textContent ?? "";
+    const writing = () => screen.getAllByTestId("bubble").map((each) => each.dataset.writing ?? "");
     expect(bubble().length).toBeLessThan(RESPUESTA.length);
+    // Lo que todavía no se ve no es que se cortó.
+    expect(writing()).toEqual(["", "true"]);
     // Con margen: el segundo por defecto no alcanza con la máquina cargada (9/12, suite entera).
     await waitFor(() => expect(bubble()).toBe(RESPUESTA), { timeout: 5000 });
+    expect(writing()).toEqual(["", ""]);
+  });
+
+  it("la que está llegando se está escribiendo", () => {
+    render(<BotChatView bots={api({ messages: [message(1, "user", "¿qué tengo?")], busy: true, streaming: RESPUESTA })} />);
+
+    expect(screen.getAllByTestId("bubble").map((each) => each.dataset.writing ?? "")).toEqual(["", "true"]);
   });
 
   it("una respuesta vieja se muestra entera de una", () => {

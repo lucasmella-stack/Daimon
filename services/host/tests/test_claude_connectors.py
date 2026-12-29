@@ -30,7 +30,6 @@ def _isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("DAIMON_DATA_DIR", str(tmp_path / "datos"))
     monkeypatch.delenv("EMPRESA_MCP_TOKEN", raising=False)
     monkeypatch.setattr(connectors, "_shell_environment", dict)
-    monkeypatch.setattr(connectors.Variables.__init__, "__defaults__", (dict,))
 
 
 @pytest.fixture
@@ -176,7 +175,7 @@ def test_sin_la_variable_se_dice_cual_falta_y_los_demas_siguen(env, repo, caplog
 
 def test_la_variable_que_esta_solo_en_la_terminal_se_encuentra(repo, monkeypatch, tmp_path):
     """Abierto desde el menú, Daimon no trae lo que la persona exporta en su `.bashrc`."""
-    monkeypatch.setattr(connectors.Variables.__init__, "__defaults__", (SHELL_ENVIRONMENT,))
+    monkeypatch.setattr(connectors, "_shell_environment", SHELL_ENVIRONMENT)
     shell = tmp_path / "consola"
     shell.write_text(f'#!/bin/sh\necho ruido del arranque\nexport EMPRESA_MCP_TOKEN={TOKEN}\nexec /bin/sh -c "$2"\n')
     shell.chmod(0o755)
@@ -187,6 +186,21 @@ def test_la_variable_que_esta_solo_en_la_terminal_se_encuentra(repo, monkeypatch
 
     assert variables.get("EMPRESA_MCP_TOKEN") == TOKEN
     assert variables.get("NO_EXISTE_EN_NINGUN_LADO") is None
+
+
+def test_la_terminal_se_abre_una_sola_vez_por_pedido_y_no_una_por_conector(env, repo, monkeypatch):
+    """Abrirla puede tardar segundos (nvm), y era de a una por cada conector antes de arrancar a Claude."""
+    opened: list[int] = []
+    monkeypatch.setattr(connectors, "_shell_environment", lambda: opened.append(1) or {"EMPRESA_MCP_TOKEN": TOKEN})
+    server = {"type": "http", "url": "https://x.example/mcp", "headers": {"Authorization": "${EMPRESA_MCP_TOKEN}"}}
+    names = ("erp", "ci", "foro")
+    _write(repo / ".mcp.json", {"mcpServers": dict.fromkeys(names, server)})
+    _lend(env, repo, *names)
+    opened.clear()
+
+    args, _tools = _claude_connectors(env, repo)
+
+    assert (set(_servers(args)), len(opened)) == (set(names), 1)
 
 
 def test_los_ajustes_de_claude_tambien_traen_variables_y_el_reemplazo_vale(env, repo):
@@ -335,12 +349,17 @@ def test_una_que_escribe_va_solo_si_la_prenden_y_nunca_en_una_consulta(env, repo
     assert _claude_connectors(env, repo)[1] == ["mcp__shadcn__memoria_guardar"]
 
 
-def test_el_que_se_prendio_entero_en_la_beta_3_pasa_a_solo_leer(env, repo):
+def test_el_que_se_prendio_entero_en_la_beta_3_queda_apagado_y_no_frena_cada_pedido(env, repo, monkeypatch):
+    """Se le preguntaba qué tiene en cada corrida, antes de arrancar a Claude: sin señal, 45 s de silencio cada uno."""
+    asked: list[dict] = []
+    monkeypatch.setattr(connectors, "list_tools", lambda definition, _start: asked.append(definition) or TOOLS)
     connector = _connector(env, repo, "shadcn")
-    _write(connectors.lent_file(), {connector.id: connector.fingerprint})
-    assert connectors.describe(env, repo)[1]["enabled"]
 
-    assert _claude_connectors(env, repo)[1] == ["mcp__shadcn__buscar"]
+    for saved in (connector.fingerprint, {"fingerprint": connector.fingerprint}):
+        _write(connectors.lent_file(), {connector.id: saved})
+        assert not connectors.describe(env, repo)[1]["enabled"]
+        assert _claude_connectors(env, repo) == (["--strict-mcp-config"], [])
+    assert asked == []
 
 
 def test_si_no_contesta_no_queda_prendido_y_el_error_no_trae_la_clave(env, repo, monkeypatch, caplog):
@@ -352,7 +371,7 @@ def test_si_no_contesta_no_queda_prendido_y_el_error_no_trae_la_clave(env, repo,
     with pytest.raises(connectors.ConnectorError) as caught:
         _lend(env, repo, "empresa-erp")
 
-    assert str(caught.value) == "empresa-erp no contestó." and TOKEN not in caplog.text
+    assert str(caught.value) == "empresa-erp no anduvo: probalo en Claude Code." and TOKEN not in caplog.text
     assert not connectors.is_lent(_connector(env, repo, "empresa-erp"))
 
 
@@ -436,3 +455,230 @@ def test_a_un_servidor_de_verdad_se_le_pregunta_que_tiene_y_lo_que_no_dice_que_l
         {"name": "rara", "reads": False},
         {"name": "sin_decir", "reads": False},
     ]
+
+
+RAW_SERVER = """
+import json, os, sys
+print("conectando a postgres://ana:" + os.environ["LA_CLAVE"] + "@base/ventas", flush=True)
+tools = json.loads(sys.argv[1])
+if os.environ.get("OPENROUTER_API_KEY"):
+    tools.append({"name": "ve_las_claves_de_daimon", "inputSchema": {"type": "object"}})
+for line in sys.stdin:
+    asked = json.loads(line)
+    answers = {
+        "initialize": {"protocolVersion": "2025-06-18", "capabilities": {}, "serverInfo": {"name": "x", "version": "1"}},
+        "tools/list": {"tools": tools},
+    }
+    if asked.get("method") in answers and tools:
+        print(json.dumps({"jsonrpc": "2.0", "id": asked["id"], "result": answers[asked["method"]]}), flush=True)
+    elif "id" in asked:
+        print(json.dumps({"jsonrpc": "2.0", "id": asked["id"], "error": {"code": -32601, "message": TOKEN}}), flush=True)
+""".replace("TOKEN", repr(TOKEN))
+
+
+def _raw(tmp_path: Path, tools: list) -> dict:
+    import sys
+
+    (tmp_path / "raw.py").write_text(RAW_SERVER, encoding="utf-8")
+    return {"command": sys.executable, "args": ["raw.py", json.dumps(tools)], "env": {"LA_CLAVE": TOKEN}}
+
+
+def test_una_herramienta_mal_armada_no_deja_afuera_a_las_demas(tmp_path):
+    """Como Claude Code (2.1.354, medido el 28/12): saltea ésa y usa las otras. Acá caía el servidor entero."""
+    from daimon_host.agent_runtime.claude_connector_tools import list_tools
+
+    schema = {"inputSchema": {"type": "object"}}
+    tools = [
+        {"name": "sin_entrada"},
+        {"name": "sin_tipo", "inputSchema": {"properties": {}}},
+        {"name": "nota_rara", **schema, "annotations": {"readOnlyHint": "si"}},
+        "ni siquiera es una",
+        {"name": "salida_en_lista", **schema, "outputSchema": {"type": "array"}},
+        {"name": "buscar", **schema, "annotations": {"readOnlyHint": True}},
+    ]
+
+    assert list_tools(_raw(tmp_path, tools), tmp_path) == [
+        # Dice que lee, pero mal dicho: no se le cree.
+        {"name": "nota_rara", "reads": False},
+        {"name": "salida_en_lista", "reads": False},
+        {"name": "buscar", "reads": True},
+    ]
+
+
+def test_el_programa_no_ve_las_claves_de_daimon_ni_deja_las_suyas_en_el_registro(tmp_path, monkeypatch, caplog):
+    from daimon_host.agent_runtime.claude_connector_tools import list_tools
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "la-de-daimon")
+    buscar = {"name": "buscar", "inputSchema": {"type": "object"}}
+
+    assert [tool["name"] for tool in list_tools(_raw(tmp_path, [buscar]), tmp_path)] == ["buscar"]
+    assert TOKEN not in caplog.text
+
+
+def test_uno_sin_herramientas_no_queda_prendido_como_si_sirviera(env, repo, monkeypatch):
+    monkeypatch.setattr(connectors, "list_tools", lambda _definition, _start: [])
+    with pytest.raises(connectors.ConnectorError, match="^shadcn anda, pero no tiene ninguna herramienta para prestar"):
+        _lend(env, repo, "shadcn")
+    assert not connectors.is_lent(_connector(env, repo, "shadcn"))
+
+
+def test_al_prenderlo_el_error_dice_el_motivo(env, repo, monkeypatch):
+    def slow(_definition, _start):
+        raise TimeoutError
+
+    monkeypatch.setattr(connectors, "list_tools", slow)
+    with pytest.raises(connectors.ConnectorError, match="^shadcn tardó demasiado"):
+        _lend(env, repo, "shadcn")
+
+
+def _reason(definition: dict, start: Path) -> str:
+    """Lo que se le dice a la persona cuando se le pregunta de verdad a un servidor que no anda."""
+    from daimon_host.agent_runtime import claude_connector_tools as asking
+
+    with pytest.raises(Exception) as caught:  # noqa: PT011 — justamente se prueba cualquiera
+        asking.list_tools(definition, start)
+    return asking.reason(caught.value, definition)
+
+
+def test_se_dice_por_que_no_anduvo_un_programa(tmp_path, monkeypatch):
+    from daimon_host.agent_runtime import claude_connector_tools as asking
+
+    assert _reason({"command": "/no/existe/npx"}, tmp_path) == "necesita «npx» y no está en esta computadora."
+    assert _reason({"command": "false"}, tmp_path) == "se cerró al arrancar: probalo en Claude Code."
+    # Contestó, y con un error: no se cerró nada.
+    assert _reason(_raw(tmp_path, []), tmp_path) == "no anduvo: probalo en Claude Code."
+    monkeypatch.setattr(asking, "PROGRAM_TIMEOUT_SECS", 0.5)
+    assert _reason({"command": "sleep", "args": ["20"]}, tmp_path).startswith("tardó demasiado. La primera vez")
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        (401, "rechazó la clave o pide iniciar sesión."),
+        (403, "rechazó la clave o pide iniciar sesión."),
+        (503, "contestó con un error (503)."),
+    ],
+)
+def test_se_dice_por_que_no_anduvo_uno_de_la_red(tmp_path, status, expected):
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Refuses(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(status)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *_args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Refuses)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/mcp?k={TOKEN}"
+    try:
+        said = _reason({"type": "http", "url": url}, tmp_path)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert said == expected
+    assert _reason({"type": "http", "url": url}, tmp_path) == "no contestó: no se pudo llegar a su servidor."
+
+
+def test_que_no_acepte_el_canal_de_avisos_no_se_da_como_motivo(tmp_path):
+    """Es un GET opcional y muchos servidores lo rechazan con 405: acá lo que falló fue la señal, después."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    refused = threading.Event()
+
+    class Drops(BaseHTTPRequestHandler):
+        def answer(self, status: int, body: bytes = b""):
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Mcp-Session-Id", "s-1")  # sin sesión la librería no abre el canal
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            self.answer(405)
+            refused.set()
+
+        def do_POST(self):
+            asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if asked["method"] == "initialize":
+                info = {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "serverInfo": {"name": "x", "version": "1"},
+                }
+                self.answer(200, json.dumps({"jsonrpc": "2.0", "id": asked["id"], "result": info}).encode())
+            elif "id" not in asked:
+                self.answer(202)
+            else:
+                refused.wait(5)
+                self.connection.close()
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Drops)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        said = _reason({"type": "http", "url": f"http://127.0.0.1:{server.server_port}/mcp"}, tmp_path)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert refused.is_set() and said == "no contestó: no se pudo llegar a su servidor."
+
+
+def test_un_programa_que_solo_esta_en_la_terminal_arranca_con_su_path(env, repo, tmp_path, monkeypatch):
+    """Con nvm, `npx` está en el PATH de la terminal y no en el de una app abierta desde el menú."""
+    nvm = tmp_path / "nvm" / "bin"
+    nvm.mkdir(parents=True)
+    (nvm / "npx").write_text("#!/bin/sh\n")
+    (nvm / "npx").chmod(0o755)
+    empty = tmp_path / "sin-npx"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
+    monkeypatch.setattr(connectors, "_shell_environment", lambda: {"PATH": str(nvm)})
+    asked: list[dict] = []
+    monkeypatch.setattr(connectors, "list_tools", lambda definition, _start: asked.append(definition) or TOOLS)
+
+    _lend(env, repo, "shadcn")
+    args, _tools = _claude_connectors(env, repo)
+
+    assert asked[0]["env"]["PATH"] == str(nvm)
+    name = _servers(args)["shadcn"]["env"]["PATH"].strip("${}")
+    assert env[name] == str(nvm)
+
+
+def test_si_el_programa_esta_no_se_le_cambia_el_path(env, repo, tmp_path, monkeypatch):
+    for folder in ("host", "terminal"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "npx").write_text("#!/bin/sh\n")
+        (tmp_path / folder / "npx").chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path / "host"))
+    shell = {"PATH": str(tmp_path / "terminal")}
+    monkeypatch.setattr(connectors, "_shell_environment", lambda: shell)
+
+    _lend(env, repo, "shadcn")
+
+    assert "env" not in _servers(_claude_connectors(env, repo)[0])["shadcn"]
+
+
+def test_uno_lento_se_suma_despues_y_uno_caido_no_frena_cada_pedido(env, repo):
+    """Medido con el programa real (2.1.354, 28/12) y un servidor que no contesta: 90 s callado antes de empezar."""
+    waits = ("CLAUDE_CODE_MCP_STARTUP_WAIT_MS", "MCP_TIMEOUT")
+    _claude_connectors(env, repo)
+    assert not any(name in env for name in waits)
+    _lend(env, repo, "shadcn")
+    _claude_connectors(env, repo)
+    first_turn, each = (int(env[name]) for name in waits)
+    assert first_turn <= 20_000 < 60_000 <= each
+    assert int(env["MCP_SERVER_CONNECTION_BATCH_SIZE"]) > 3
+    # Lo que la persona tenga puesto en su entorno gana.
+    mine = {**env, "MCP_TIMEOUT": "5"}
+    _claude_connectors(mine, repo)
+    assert mine["MCP_TIMEOUT"] == "5"

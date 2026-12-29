@@ -36,7 +36,7 @@ describe('BrandMark', () => {
     const { container } = render(<BrandMark alt="Daimon" className="h-9" />);
     const mark = screen.getByRole('img', { name: 'Daimon' });
     expect(mark.getAttribute('src')).toBe('/retro/logo-ada-256.webp');
-    expect(mark.className).toContain('h-9');
+    expect(mark.parentElement?.className).toContain('h-9');
     // Fija: sin el SVG animado de los ojos, que WebKitGTK repintaba sin parar.
     expect(container.querySelector('svg')).toBeNull();
   });
@@ -51,6 +51,6 @@ describe('BrandMark', () => {
 
   it('marca su imagen para que la sombra no dependa del nombre del archivo', () => {
     render(<BrandMark alt="Daimon" />);
-    expect(screen.getByRole('img', { name: 'Daimon' }).hasAttribute('data-brand-mark')).toBe(true);
+    expect(screen.getByRole('img', { name: 'Daimon' }).parentElement?.hasAttribute('data-brand-mark')).toBe(true);
   });
 });

@@ -173,6 +173,21 @@ describe('KernelSidebarStatus', () => {
     expect(within(line('Conectado', 'Voz')).getByText('Piper')).toBeTruthy();
   });
 
+  it('el oído sin instalar no es una falla: lo dice, con el punto gris, y al instalarlo se entera sola', async () => {
+    senses = { ...senses, whisper: { ...WHISPER, running: null, models: [{ ...WHISPER.models[0], installed: false }] } };
+    const { rerender } = render(<KernelSidebarStatus health={health()} cloud={cloud()} harband={HARBAND} />);
+
+    const stt = line('Conectado', 'Transcripción');
+    expect(await within(stt).findByText('sin instalar')).toBeTruthy();
+    expect(stt.querySelector('[data-status]')?.getAttribute('data-status')).toBe('off');
+
+    senses = { ...senses, whisper: WHISPER };
+    rerender(<KernelSidebarStatus health={health({ stt: 'up' })} cloud={cloud()} harband={HARBAND} />);
+
+    expect(await within(line('Conectado', 'Transcripción')).findByText('Whisper small')).toBeTruthy();
+    expect(line('Conectado', 'Transcripción').querySelector('[data-status]')?.getAttribute('data-status')).toBe('up');
+  });
+
   it('con el dictado y la voz en la nube, nombra el modelo de nube y el logo de su proveedor', async () => {
     senses = {
       ...senses,

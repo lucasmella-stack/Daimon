@@ -72,6 +72,7 @@ import { TERMINAL_REQUEST_EVENT } from "./app/terminalInbox";
 import { OPEN_CONNECTIONS_EVENT } from "./app/openConnections";
 import { useViewRouting } from "./hooks/useViewRouting";
 import { useVoiceOrchestration } from "./hooks/useVoiceOrchestration";
+import { useVoiceErrorNotice } from "./hooks/useVoiceErrorNotice";
 
 export function App() {
   const [editorWorkspace, setEditorWorkspace] = useState(
@@ -137,6 +138,7 @@ export function App() {
     setActiveView,
     liveFrames,
   });
+  useVoiceErrorNotice(voice.voiceError);
   const { manualState, setManualState, presentation } = useShellBubble({
     chat,
     voice,
@@ -452,10 +454,12 @@ export function App() {
             settings.identityOnboarded
               ? undefined
               : {
-                  onFinish: ({ cloud }) => {
+                  onFinish: (thinks) => {
                     setSettings((current) => ({ ...current, identityOnboarded: true }));
+                    // Queda elegido desde ya: al poner la clave contesta la nube, y con «En mi PC» no sale nada.
+                    if (thinks) void host.setMode(thinks === "cloud" ? "cloud_always" : "local_only");
                     // La nube necesita una clave: se pone en Cerebro → Modelos.
-                    if (cloud) {
+                    if (thinks === "cloud") {
                       setBrainTab("models");
                       setActiveView("kernel");
                     }

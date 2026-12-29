@@ -6,6 +6,7 @@ import { messageOf } from "../../app/errorText";
 import { logger } from "../../app/logger";
 import { notify } from "../../app/notify";
 import { FOCUS_RING, GroupLabel } from "../ui/panel";
+import { Spinner } from "../ui/Spinner";
 import { Switch } from "../ui/Switch";
 
 const HELP =
@@ -23,7 +24,8 @@ const detail = ({ missing, target }: ClaudeConnector) => (missing.length > 0 ? `
  */
 export function ClaudeConnectors() {
   const [connectors, setConnectors] = useState<ClaudeConnector[]>([]);
-  const [saving, setSaving] = useState(false);
+  /** Los que están guardando. Prender uno puede bajarlo de internet y ser minutos: los demás siguen andando. */
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
     let live = true;
@@ -37,14 +39,16 @@ export function ClaudeConnectors() {
     };
   }, []);
 
-  const save = async (request: () => Promise<{ connectors: ClaudeConnector[] }>) => {
-    setSaving(true);
+  const save = async (id: string, request: Promise<{ connectors: ClaudeConnector[] }>) => {
+    setBusy((ids) => new Set([...ids, id]));
     try {
-      setConnectors((await request()).connectors);
+      const saved = (await request).connectors.find((connector) => connector.id === id);
+      // Sólo el que se tocó: la lista entera puede traer a otro como estaba antes de tocarlo.
+      if (saved) setConnectors((all) => all.map((connector) => (connector.id === id ? saved : connector)));
     } catch (cause) {
       notify(messageOf(cause, "No se pudo guardar."), "error");
     } finally {
-      setSaving(false);
+      setBusy((ids) => new Set([...ids].filter((item) => item !== id)));
     }
   };
 
@@ -57,9 +61,11 @@ export function ClaudeConnectors() {
           <Connector
             key={connector.id}
             connector={connector}
-            saving={saving}
-            onLend={(enabled) => void save(() => lendClaudeConnector(connector.id, enabled, openFolder()))}
-            onTool={(tool, enabled) => void save(() => setClaudeConnectorTool(connector.id, tool, enabled, openFolder()))}
+            saving={busy.has(connector.id)}
+            onLend={(enabled) => void save(connector.id, lendClaudeConnector(connector.id, enabled, openFolder()))}
+            onTool={(tool, enabled) =>
+              void save(connector.id, setClaudeConnectorTool(connector.id, tool, enabled, openFolder()))
+            }
           />
         ))}
       </ul>
@@ -95,6 +101,7 @@ function Connector({
             </span>
           )}
         </span>
+        {saving && !connector.enabled && <Spinner size={14} label={`Prendiendo ${connector.name}`} />}
         <Switch
           checked={connector.enabled}
           // Lo que le falta se pone afuera de Daimon: prenderlo así no haría nada.

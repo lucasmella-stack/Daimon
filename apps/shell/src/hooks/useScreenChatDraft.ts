@@ -47,15 +47,14 @@ export function useScreenChatDraft(): ScreenChatDraft {
   // y sigue escuchando hasta que tocás de nuevo. Antes era de una sola frase y sin parciales (Lucas,
   // 19/12: funcionaba mal).
   const dictation = useLiveDictation(draft, setDraft);
-  const mic = useScreenDictation(dictation.onText, dictation.live);
-  const { dictating } = mic;
-
-  const markRead = useCallback(() => setUnread(false), []);
-
   const say = useCallback((text: string) => {
     setWaiting(false);
     setAnswer(text);
   }, []);
+  const mic = useScreenDictation(dictation.onText, dictation.live, say);
+  const { dictating } = mic;
+
+  const markRead = useCallback(() => setUnread(false), []);
 
   const reset = useCallback(() => {
     setAnswer(null);

@@ -301,9 +301,7 @@ export function ShellSidebar({
         >
           {/* El margen va en el logo y no en el grupo: el relleno del grupo no
               se encoge y corría el botón de plegar fuera del centro del riel. */}
-          <BrandMark
-            className="ml-1 h-9 w-auto shrink-0 [filter:drop-shadow(0_2px_6px_rgba(0,0,0,0.25))]"
-          />
+          <BrandMark className="ml-1 h-9 w-auto shrink-0" />
           <span
             aria-label="Daimon"
             className="shrink-0 font-display text-xl font-bold tracking-tight text-(--color-brand)"

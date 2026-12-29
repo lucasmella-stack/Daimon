@@ -18,7 +18,7 @@ export function HarbandPanel({ status }: HarbandPanelProps) {
     <section className="rounded-[28px] border border-edge bg-slate-950/45 p-4 text-ink-soft opacity-90 backdrop-blur-xl">
       <div className="flex items-center gap-4">
         <div className="relative flex h-18 w-24 shrink-0 items-center justify-center">
-          <div className="absolute inset-x-3 top-5 h-9 rounded-full bg-cyan-300/8 blur-xl" />
+          <div className="absolute inset-x-3 top-5 h-9 rounded-full bg-cyan-300/8 transform-gpu blur-xl" />
           <HarbandIcon className="relative h-12 w-20 opacity-75" />
         </div>
 

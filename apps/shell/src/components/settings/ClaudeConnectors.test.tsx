@@ -74,3 +74,35 @@ it("al que le falta algo no se lo puede prender", async () => {
   expect(((await screen.findByRole("switch", { name: "context7" })) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText("falta instalar el plugin en Claude Code")).toBeTruthy();
 });
+
+it("mientras se prende se ve que está en eso, y si falla dice por qué", async () => {
+  list.mockResolvedValue({ connectors: [row("shadcn"), row("empresa-ci")] });
+  let fail: (cause: Error) => void = () => undefined;
+  lend.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  render(<ClaudeConnectors />);
+
+  fireEvent.click(await screen.findByRole("switch", { name: "shadcn" }));
+  expect((await screen.findAllByRole("status")).map((item) => item.textContent)).toEqual(["Prendiendo shadcn"]);
+  await act(async () => fail(new Error("shadcn tardó demasiado.")));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByRole("switch", { name: "shadcn" }).getAttribute("aria-checked")).toBe("false");
+});
+
+it("prender uno que tarda no traba a los demás", async () => {
+  list.mockResolvedValue({ connectors: [row("shadcn"), row("empresa-ci")] });
+  let finish: (saved: { connectors: unknown[] }) => void = () => undefined;
+  lend.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  render(<ClaudeConnectors />);
+  const toggle = (name: string) => screen.getByRole("switch", { name }) as HTMLButtonElement;
+
+  fireEvent.click(await screen.findByRole("switch", { name: "shadcn" }));
+  expect([toggle("shadcn").disabled, toggle("empresa-ci").disabled]).toEqual([true, false]);
+  // La respuesta trae la lista entera: la de uno no pisa lo que se tocó mientras tanto en otro.
+  lend.mockResolvedValueOnce({ connectors: [row("shadcn"), row("empresa-ci", true)] });
+  fireEvent.click(toggle("empresa-ci"));
+  await waitFor(() => expect(toggle("empresa-ci").getAttribute("aria-checked")).toBe("true"));
+  expect(toggle("shadcn").disabled).toBe(true);
+  await act(async () => finish({ connectors: [row("shadcn", true), row("empresa-ci")] }));
+  expect(["shadcn", "empresa-ci"].map((name) => toggle(name).getAttribute("aria-checked"))).toEqual(["true", "true"]);
+  expect(toggle("shadcn").disabled).toBe(false);
+});

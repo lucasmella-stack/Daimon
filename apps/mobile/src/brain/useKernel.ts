@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { isModuleEnabled, isPromptModule, type KernelState, type LocalTeam, type NewModuleInput, type NewModuleResult } from "@daimon/core";
 
 import { fetchStatus, kernelClient } from "../bots/client";
+import { createPoller } from "./poller";
 
 /** Lo mismo que el escritorio (`useKernelModules`): el kernel se vuelve a pedir cada 10 s. */
 const REFRESH_MS = 10_000;
@@ -16,41 +17,36 @@ export interface KernelHook {
   create: (input: NewModuleInput) => Promise<NewModuleResult>;
 }
 
+const readKernel = (signal: AbortSignal) =>
+  Promise.all([
+    kernelClient.load(signal),
+    fetchStatus().catch((cause: unknown) => {
+      console.warn("Daimon: no se pudo leer el estado del host:", cause);
+      return null;
+    }),
+  ]);
+
 /** El kernel del Cerebro (§7 quater), el mismo para el Kernel y para Módulos. */
 export function useKernel(): KernelHook {
   const [kernel, setKernel] = useState<KernelState | null>(null);
   const [team, setTeam] = useState<LocalTeam | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const controller = useRef<AbortController | null>(null);
-
-  const load = useCallback(async () => {
-    controller.current?.abort();
-    const current = new AbortController();
-    controller.current = current;
-    try {
-      const [state, status] = await Promise.all([kernelClient.load(current.signal), fetchStatus().catch((cause: unknown) => {
-          console.warn("Daimon: no se pudo leer el estado del host:", cause);
-          return null;
-        })]);
-      if (current.signal.aborted) return;
-      setKernel(state);
-      // Sin estado del host no se dice nada del modelo (como el escritorio sin `/health`).
-      setTeam(status ? status.team : undefined);
-      setError(null);
-    } catch (cause) {
-      if (current.signal.aborted) return;
-      setError(cause instanceof Error ? cause.message : String(cause));
-    }
-  }, []);
+  const [poller] = useState(() =>
+    createPoller(readKernel, REFRESH_MS, {
+      onData: ([state, status]) => {
+        setKernel(state);
+        // Sin estado del host no se dice nada del modelo (como el escritorio sin `/health`).
+        setTeam(status ? status.team : undefined);
+        setError(null);
+      },
+      onError: setError,
+    }),
+  );
 
   useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), REFRESH_MS);
-    return () => {
-      controller.current?.abort();
-      clearInterval(timer);
-    };
-  }, [load]);
+    poller.start();
+    return poller.stop;
+  }, [poller]);
 
   const toggle = useCallback(
     async (id: string) => {
@@ -59,23 +55,28 @@ export function useKernel(): KernelHook {
       const enabled = !isModuleEnabled(target);
       // Se ve al toque; si el host no lo toma, vuelve y se dice por qué.
       setKernel((current) => current && { ...current, modules: current.modules.map((m) => (m.id === id ? { ...m, enabled } : m)) });
+      let failure: string | null = null;
       try {
         await kernelClient.setEnabled(id, enabled);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause));
+        failure = cause instanceof Error ? cause.message : String(cause);
       }
-      await load();
+      poller.discardPending();
+      await poller.now();
+      // Después de releer: una lectura que sale bien borra el error, y éste no llegaba a verse.
+      if (failure) setError(failure);
     },
-    [kernel, load],
+    [kernel, poller],
   );
 
   const create = useCallback(
     async (input: NewModuleInput) => {
       const created = await kernelClient.create(input);
-      await load();
+      poller.discardPending();
+      await poller.now();
       return created;
     },
-    [load],
+    [poller],
   );
 
   return { kernel, team, error, toggle, create };

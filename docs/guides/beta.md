@@ -38,6 +38,10 @@ ni tus charlas. Los atajos Alt+Z, Alt+X y Alt+C no andan ahí. Para volver a abr
 
 Lo que Daimon va a hacer sobre tus archivos te lo pregunta antes. Una aprobación cubre una sola acción.
 
+**Con tu suscripción de Claude, Codex o Gemini**: Daimon usa el programa de cada uno, que se instala aparte. Instalalo,
+entrá con tu cuenta desde la terminal y elegilo en el selector de modelos de **Código**. Los conectores que tengas en
+Claude Code se prenden en **Cerebro → Conexiones**; los que arrancan con `npx` necesitan [Node](https://nodejs.org).
+
 ## El móvil
 
 Bajá [`daimon-android.apk`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-android.apk) e instalalo: Android te va a pedir
@@ -71,6 +75,8 @@ Vale `host`, `hostrs`, `voice`, `whisper`, `llm` y `nucleo`.
 |---|---|
 | La app abre y no contesta | `daimon status`: tienen que estar `host-rs` y `host-python`. Si no, `daimon up` |
 | «No hay ningún modelo encendido» | En **Cerebro → Modelos**, conectá un proveedor o bajá un modelo |
+| Un conector de Claude no aparece en un pedido | Fijate que esté prendido en **Cerebro → Conexiones**. Si no prende, ahí dice por qué |
+| **Proyectos** dice que falta MonkeyGrab | Se instala aparte: el paquete todavía no lo trae |
 | El móvil dice que la PC no está | La PC está suspendida o sin internet. Si cambiaste de red, esperá unos segundos |
 
 Y si no se resuelve, **la llavecita**: contá qué hiciste, qué esperabas y qué pasó. Se publica acá, a la vista de todos,
@@ -78,8 +84,8 @@ con la versión y tu sistema, sin tus charlas ni archivos. Lo que parece una cla
 
 ## Actualizar
 
-Cuando hay una versión nueva aparece **Actualizar Daimon** arriba de tu perfil: un clic la baja, Ubuntu te pide la contraseña
-y la app se reabre. No toca tu configuración ni tus charlas. La `0.1.1-beta.1` no trae el botón: ahí bajá el `.deb` nuevo,
+Cuando hay una versión nueva aparece **Actualizar Daimon** arriba de tu perfil, hasta 40 minutos después de que sale: un
+clic la baja, Ubuntu te pide la contraseña y la app se reabre. No toca tu configuración ni tus charlas. La `0.1.1-beta.1` no trae el botón: ahí bajá el `.deb` nuevo,
 instalalo encima y abrí Daimon. El móvil, igual: instalá el APK nuevo.
 
 ## Desinstalar

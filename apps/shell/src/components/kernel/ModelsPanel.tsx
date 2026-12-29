@@ -44,7 +44,7 @@ export function ModelsPanel({ settings, setSettings, host, health, voice }: Mode
           <>
             <VoiceEngines voice={voice} health={health} />
             <TranscriptionEngines />
-            <VisionEngines localModel={health.llmModel} />
+            <VisionEngines localModel={health.llm === 'up' ? health.llmModel : null} />
           </>
         }
       />

@@ -31,11 +31,18 @@ function git(over: Partial<GitRepoApi> = {}): GitRepoApi {
   };
 }
 
+// 29/12: el nombre estaba escrito a mano y en el repo de cualquiera el panel decía «daimon».
+it('ScmView dice el nombre del repo en el que corre git', () => {
+  render(<ScmView repo="tienda" git={git()} onOpenFile={() => {}} />);
+  expect(screen.getByText('tienda')).toBeTruthy();
+  expect(screen.queryByText('daimon')).toBeNull();
+});
+
 // Lucas, 3/12: el desplegable de ramas ocupaba la ventana y «Crear rama nueva» era una rama más.
 describe('ScmView: el desplegable de ramas', () => {
   it('«Crear rama nueva» va primero, en color y separada; la lista desliza con alto tope', () => {
     const api = git();
-    render(<ScmView git={api} onOpenFile={() => {}} />);
+    render(<ScmView repo="tienda" git={api} onOpenFile={() => {}} />);
     fireEvent.click(screen.getByTitle('Cambiar de rama (git checkout)'));
 
     const menu = screen.getByRole('menu', { name: 'Cambiar de rama' });
@@ -54,7 +61,7 @@ describe('ScmView: el desplegable de ramas', () => {
   // El /optimus del 3/12: partido en dos menús, con el teclado no se llegaba a ninguna rama.
   it('con las flechas se baja de «Crear rama nueva» a las ramas', () => {
     const api = git();
-    render(<ScmView git={api} onOpenFile={() => {}} />);
+    render(<ScmView repo="tienda" git={api} onOpenFile={() => {}} />);
     fireEvent.click(screen.getByTitle('Cambiar de rama (git checkout)'));
     const menu = screen.getByRole('menu', { name: 'Cambiar de rama' });
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
@@ -65,7 +72,7 @@ describe('ScmView: el desplegable de ramas', () => {
   });
 
   it('sin ramas queda sólo «Crear rama nueva», sin una línea suelta', () => {
-    render(<ScmView git={git({ branch: '', branches: [] })} onOpenFile={() => {}} />);
+    render(<ScmView repo="tienda" git={git({ branch: '', branches: [] })} onOpenFile={() => {}} />);
     fireEvent.click(screen.getByTitle('Cambiar de rama (git checkout)'));
     const menu = screen.getByRole('menu', { name: 'Cambiar de rama' });
     expect(within(menu).getAllByRole('menuitem')).toHaveLength(1);
@@ -76,7 +83,7 @@ describe('ScmView: el desplegable de ramas', () => {
 describe('ScmView: más acciones', () => {
   it('«Crear PR» a secas, sin la descripción del navegador', () => {
     const api = git();
-    render(<ScmView git={api} onOpenFile={() => {}} />);
+    render(<ScmView repo="tienda" git={api} onOpenFile={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Más acciones' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Crear PR' }));
     expect(api.openPullRequest).toHaveBeenCalled();
@@ -93,7 +100,7 @@ describe('ScmView: commit, cambios y sincronizar', () => {
 
   it('Ctrl+Enter hace commit con el mensaje y lo vacía si salió bien', async () => {
     const api = git({ changes: dirty });
-    render(<ScmView git={api} onOpenFile={() => {}} />);
+    render(<ScmView repo="tienda" git={api} onOpenFile={() => {}} />);
     const input = screen.getByPlaceholderText(/Ctrl\+Enter para commit en "main"/);
     fireEvent.change(input, { target: { value: 'fix: algo' } });
     fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
@@ -103,7 +110,7 @@ describe('ScmView: commit, cambios y sincronizar', () => {
 
   it('si el commit falla el mensaje queda', async () => {
     const api = git({ changes: dirty, commitAll: vi.fn(async () => false) });
-    render(<ScmView git={api} onOpenFile={() => {}} />);
+    render(<ScmView repo="tienda" git={api} onOpenFile={() => {}} />);
     const input = screen.getByPlaceholderText(/Ctrl\+Enter/);
     fireEvent.change(input, { target: { value: 'fix: algo' } });
     fireEvent.click(screen.getByRole('button', { name: 'Commit' }));
@@ -112,7 +119,7 @@ describe('ScmView: commit, cambios y sincronizar', () => {
   });
 
   it('sin cambios, Commit y generar quedan apagados y dice «Árbol limpio.»', () => {
-    render(<ScmView git={git()} onOpenFile={() => {}} />);
+    render(<ScmView repo="tienda" git={git()} onOpenFile={() => {}} />);
     expect(screen.getByText('Árbol limpio.')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Commit' }) as HTMLButtonElement).disabled).toBe(true);
     expect(
@@ -122,7 +129,7 @@ describe('ScmView: commit, cambios y sincronizar', () => {
 
   it('el modelo redacta el mensaje', async () => {
     const api = git({ changes: dirty, generateMessage: vi.fn(async () => 'feat: redactado') });
-    render(<ScmView git={api} onOpenFile={() => {}} />);
+    render(<ScmView repo="tienda" git={api} onOpenFile={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Generar mensaje de commit con el modelo' }));
     await waitFor(() =>
       expect((screen.getByPlaceholderText(/Ctrl\+Enter/) as HTMLInputElement).value).toBe('feat: redactado'),
@@ -131,7 +138,7 @@ describe('ScmView: commit, cambios y sincronizar', () => {
 
   it('un cambio abre su archivo; uno borrado no se puede abrir', () => {
     const onOpenFile = vi.fn();
-    render(<ScmView git={git({ changes: dirty })} onOpenFile={onOpenFile} />);
+    render(<ScmView repo="tienda" git={git({ changes: dirty })} onOpenFile={onOpenFile} />);
     fireEvent.click(screen.getByTitle('Modificado — src/a.ts'));
     expect(onOpenFile).toHaveBeenCalledWith('src/a.ts');
     expect((screen.getByTitle('Borrado — src/b.ts') as HTMLButtonElement).disabled).toBe(true);
@@ -141,7 +148,7 @@ describe('ScmView: commit, cambios y sincronizar', () => {
     const onOpenFile = vi.fn();
     render(
       <ArgosLine.Provider value="#2fbf8f">
-        <ScmView git={git({ changes: dirty })} onOpenFile={onOpenFile} />
+        <ScmView repo="tienda" git={git({ changes: dirty })} onOpenFile={onOpenFile} />
       </ArgosLine.Provider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Abrir src/a.ts en una ventana' }));
@@ -151,7 +158,7 @@ describe('ScmView: commit, cambios y sincronizar', () => {
 
   it('Sincronizar llama a syncNow y muestra lo que falta bajar y subir', () => {
     const api = git({ sync: { behind: 2, ahead: 3 } as GitRepoApi['sync'] });
-    render(<ScmView git={api} onOpenFile={() => {}} />);
+    render(<ScmView repo="tienda" git={api} onOpenFile={() => {}} />);
     const button = screen.getByRole('button', { name: 'Sincronizar' });
     expect(button.textContent).toBe('23');
     fireEvent.click(button);

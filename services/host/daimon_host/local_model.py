@@ -19,6 +19,10 @@ from typing import Any
 
 from .backends.llama_server import DEFAULT_LLAMA_MODEL, DEFAULT_LLAMA_URL
 
+#: Lo que se le dice a quien pide algo y no tiene con qué contestarle.
+NO_MODEL = "No hay ningún modelo encendido en esta computadora"
+GET_A_MODEL = "En Cerebro → Modelos podés conectar uno de la nube con tu clave, o instalar el local."
+
 _ACTIVE: Any = None
 
 

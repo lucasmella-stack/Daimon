@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { buildCommitPrompt, extractCommitMessage } from './commitMessage';
+import { buildCommitPrompt, extractCommitMessage, requestCommitMessage } from './commitMessage';
 
 describe('buildCommitPrompt', () => {
   it('includes status and diff', () => {
@@ -31,5 +31,25 @@ describe('extractCommitMessage', () => {
 
   it('returns empty for empty replies', () => {
     expect(extractCommitMessage('   ')).toBe('');
+  });
+});
+
+describe('requestCommitMessage', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answers = (content: string, finish_reason: string) =>
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content }, finish_reason }] }))));
+
+  it('trae el mensaje, también si lo escribió el local porque falló la nube', async () => {
+    answers('fix(ui): tapaba el botón', 'stop');
+    expect(await requestCommitMessage('m', 'cambios')).toBe('fix(ui): tapaba el botón');
+    answers('fix(ui): del local', 'cloud_unavailable');
+    expect(await requestCommitMessage('m', 'cambios')).toBe('fix(ui): del local');
+  });
+
+  it('sin un modelo que conteste no propone la explicación del host como mensaje', async () => {
+    answers('No hay ningún modelo encendido en esta computadora', 'admit_unsure');
+    expect(await requestCommitMessage('m', 'cambios')).toBeNull();
+    answers('Quise escalar a un modelo en la nube pero falló', 'cloud_error');
+    expect(await requestCommitMessage('m', 'cambios')).toBeNull();
   });
 });

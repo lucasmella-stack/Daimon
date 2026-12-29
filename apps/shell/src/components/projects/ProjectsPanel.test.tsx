@@ -54,6 +54,29 @@ describe('ProjectsPanel', () => {
     expect(screen.queryByRole('button', { name: /minimizar|expandir/i })).toBeNull();
   });
 
+  it('para qué sirve Proyectos está en el «?», no escrito en la pantalla', async () => {
+    vi.mocked(listProjects).mockResolvedValue({ projects: [] });
+    render(<ProjectsPanel />);
+    await screen.findByLabelText('Nombre del proyecto');
+    expect(screen.queryByText(/Subí documentos y preguntá/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Qué es «Proyectos»' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Subí documentos y preguntá');
+  });
+
+  it('sin MonkeyGrab lo dice en castellano, no con el error de la conexión', async () => {
+    vi.mocked(listProjects).mockResolvedValue({ projects: [{ id: 'p1', name: 'Tienda', description: '', rag_profile: 'monkeygrab', created_at: '', updated_at: '' }] });
+    vi.mocked(listProjectSources).mockResolvedValue({ sources: [] });
+    vi.mocked(getProjectRagStatus).mockResolvedValue({ ready: false, profile: 'monkeygrab', corpus_version: null, latest_job: null,
+      capabilities: { profile: 'monkeygrab', formats: [], retrieval: 'x', citations: true, multimodal: true },
+      health: { ok: false, reason: 'MonkeyGrab service unreachable at http://127.0.0.1:5050: [Errno 111] Connection refused', commit: null, pin_match: null, cuda: {} } });
+    render(<ProjectsPanel />);
+
+    const notice = await screen.findByText(/No se puede buscar en los documentos/);
+    expect(notice.textContent).toBe('No se puede buscar en los documentos. Falta MonkeyGrab, que se instala aparte, o no está andando.');
+    // Con un proyecto abierto el encabezado es de él: el «?» de la sección no va al lado de su nombre.
+    expect(screen.queryByRole('button', { name: /^Qué es/ })).toBeNull();
+  });
+
   it('si la lista no se pudo leer, lo dice y no ofrece crear el primero', async () => {
     vi.mocked(listProjects).mockRejectedValue(new Error('El host no contesta'));
     render(<ProjectsPanel />);

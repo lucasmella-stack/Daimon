@@ -2,15 +2,16 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { listCliAgents } from './cliAgentsApi';
+import { listCliAgents, type CliAgentStatus } from './cliAgentsApi';
 import {
+  activeProgram,
   installedPrograms,
-  loadInstalledPrograms,
   PROGRAM_STORAGE_KEY,
   programWriter,
   readActiveProgram,
   readProgramSelected,
   saveProgramSelected,
+  useInstalledPrograms,
   useProgramSelection,
 } from './programChoice';
 
@@ -115,23 +116,47 @@ it('si no se puede guardar, lo elegido no vuelve atrás', () => {
 });
 
 describe('el programa con el que se manda el pedido', () => {
+  const claude = { id: 'claude-code', binary: 'claude', installed: true, models: [{ id: 'opus', label: 'Opus' }] };
+  /** Abre el selector con lo que conteste el motor; devuelve el programa que muestra. */
+  const open = async (answer: () => Promise<{ clis: CliAgentStatus[] }>) => {
+    vi.mocked(listCliAgents).mockImplementation(answer);
+    const { result, unmount } = renderHook(() => useInstalledPrograms());
+    const shown = () => activeProgram(readProgramSelected(), result.current[0]);
+    const atOnce = shown();
+    await act(async () => {});
+    const later = shown();
+    unmount();
+    return { atOnce, later };
+  };
+  const off = () => Promise.reject(new Error('sin motor'));
+
   // 20/12: el desplegable mostraba un modelo y el pedido salía con un programa guardado que no estaba instalado.
   it('es el elegido sólo si está instalado: si no, contesta el modelo que se ve', async () => {
     saveProgramSelected('claude-code:opus');
-    vi.mocked(listCliAgents).mockResolvedValue({ clis: [{ id: 'claude-code', binary: 'claude', installed: false }] } as never);
-    await loadInstalledPrograms(true);
+    await open(async () => ({ clis: [{ ...claude, installed: false }] }));
     expect(readActiveProgram()).toBeNull();
-    vi.mocked(listCliAgents).mockResolvedValue({
-      clis: [{ id: 'claude-code', binary: 'claude', installed: true, models: [{ id: 'opus', label: 'Opus' }] }],
-    } as never);
-    await loadInstalledPrograms(true);
+    await open(async () => ({ clis: [claude] }));
     expect(readActiveProgram()).toBe('claude-code:opus');
   });
 
-  it('si el host no dice qué hay instalado, no manda ninguno', async () => {
+  it('si el motor nunca dijo qué hay instalado, no manda ninguno', async () => {
     saveProgramSelected('claude-code:opus');
-    vi.mocked(listCliAgents).mockRejectedValue(new Error('sin host'));
-    await loadInstalledPrograms(true);
+    expect(await open(off)).toEqual({ atOnce: null, later: null });
+    expect(readActiveProgram()).toBeNull();
+  });
+
+  // 28/12: la ventana abre antes que el motor, y «no pude preguntar» contaba como «no está instalado».
+  it('si el motor no contesta, sigue el elegido: el que se ve y el que sale', async () => {
+    saveProgramSelected('claude-code:opus');
+    await open(async () => ({ clis: [claude] }));
+    expect(await open(off)).toEqual({ atOnce: 'claude-code:opus', later: 'claude-code:opus' });
+    expect(readActiveProgram()).toBe('claude-code:opus');
+  });
+
+  it('cuando el motor dice que ya no está instalado, lo suelta', async () => {
+    saveProgramSelected('claude-code:opus');
+    await open(async () => ({ clis: [claude] }));
+    expect(await open(async () => ({ clis: [{ ...claude, installed: false }] }))).toEqual({ atOnce: 'claude-code:opus', later: null });
     expect(readActiveProgram()).toBeNull();
   });
 });

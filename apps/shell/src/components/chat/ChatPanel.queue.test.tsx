@@ -76,7 +76,6 @@ const BASE = {
   bubbleAmplitude: 0,
   transcript: "",
   chatError: null,
-  voiceError: null,
   onToggleVoice: vi.fn(),
   onCancelSpeech: vi.fn(),
   onDictate: vi.fn(),

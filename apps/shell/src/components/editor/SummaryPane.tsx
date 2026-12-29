@@ -340,7 +340,7 @@ function Openable({ name, onOpen, children }: { name: string; onOpen?: () => voi
 }
 
 function connectedText(count: number): string {
-  if (count === 0) return 'Ninguno conectado';
+  if (count === 0) return 'Sin nube conectada';
   return count === 1 ? '1 conectado' : `${count} conectados`;
 }
 

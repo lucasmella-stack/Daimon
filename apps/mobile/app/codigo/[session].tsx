@@ -29,6 +29,7 @@ import { PaneToggles, SessionPaneView, type SessionPane } from "../../src/code/S
 import { Markup } from "../../src/components/Markup";
 import { KeyButton, T } from "../../src/components/ui";
 import { colors, editor, font, ICON_STROKE, radius } from "../../src/theme";
+import { repeat } from "../../src/daimon/repeat";
 
 /** Mientras trabaja o espera, cada cuánto se relee la sesión. */
 const POLL_MS = 4000;
@@ -142,8 +143,7 @@ export default function CodeSessionScreen() {
 
   useEffect(() => {
     if (!active) return;
-    const timer = setInterval(() => void load(), POLL_MS);
-    return () => clearInterval(timer);
+    return repeat(load, POLL_MS);
   }, [active, load]);
 
   // Cambiar el nombre (mantener apretado el título): vacío o igual no se manda.
@@ -269,7 +269,7 @@ export default function CodeSessionScreen() {
                 <RunWork work={work} />
                 {answer ? (
                   <View style={styles.reply}>
-                    <Markup text={answer} style={styles.replyText} />
+                    <Markup text={answer} style={styles.replyText} writing={state === "working"} />
                     <AnswerActions text={answer} />
                   </View>
                 ) : null}

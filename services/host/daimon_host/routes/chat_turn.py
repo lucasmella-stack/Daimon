@@ -271,7 +271,7 @@ def _chat_turn(state: AppState, req: OAIChatRequest) -> Iterator[ChatPhaseEvent 
         routing_mode = "local"
     else:
         routing_mode = req.routing_mode
-    policy = _policy_for_request(state.config().policy, routing_mode)
+    policy = _policy_for_request(state.config().policy, routing_mode, cloud_connected=cloud_backend is not None)
     own_model = vision or free
     cloud_model = own_model.model_id if own_model else _selected_cloud_model(state, req)
 

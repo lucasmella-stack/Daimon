@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 /**
  * Un texto cuyas letras pasan de la tinta a la tinta apagada una detrás de otra: el brillo del saludo de
  * MonkeyGrab. Sólo color, sin movimiento; con movimiento reducido queda quieto. Para el
@@ -8,18 +10,21 @@ export function ShimmerText({ text }: { text: string }) {
     <>
       <span className="sr-only">{text}</span>
       <span aria-hidden>
-        {words(text).map(({ word, start }) => (
-          <span key={start} className="whitespace-nowrap">
-            {Array.from(word).map((char, offset) => (
-              <span
-                key={offset}
-                className="shimmer-char"
-                style={{ animationDelay: `${(start + offset) * 0.12}s` }}
-              >
-                {char}
-              </span>
-            ))}
-          </span>
+        {words(text).map(({ word, start }, index) => (
+          <Fragment key={start}>
+            {index > 0 && " "}
+            <span className="whitespace-nowrap">
+              {Array.from(word).map((char, offset) => (
+                <span
+                  key={offset}
+                  className="shimmer-char"
+                  style={{ animationDelay: `${(start + offset) * 0.12}s` }}
+                >
+                  {char}
+                </span>
+              ))}
+            </span>
+          </Fragment>
         ))}
       </span>
     </>
@@ -27,15 +32,10 @@ export function ShimmerText({ text }: { text: string }) {
 }
 
 /**
- * Cada palabra con el espacio que la sigue, y dónde arranca: las letras sueltas son inline-block y sin
- * este agrupado el renglón se corta en el medio de una palabra («documento / s»).
+ * Cada palabra y dónde arranca: las letras sueltas son inline-block y sin este agrupado el renglón se
+ * corta en el medio de una palabra («documento / s»). El espacio va afuera del grupo: adentro,
+ * WebKitGTK no corta entre palabras y el título se sale de la columna.
  */
 function words(text: string): { word: string; start: number }[] {
-  const result: { word: string; start: number }[] = [];
-  let start = 0;
-  for (const word of text.match(/\S+\s*|\s+/g) ?? []) {
-    result.push({ word, start });
-    start += Array.from(word).length;
-  }
-  return result;
+  return Array.from(text.matchAll(/\S+/g), (match) => ({ word: match[0], start: Array.from(text.slice(0, match.index)).length }));
 }

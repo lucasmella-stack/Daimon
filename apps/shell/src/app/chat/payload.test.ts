@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SETTINGS_STORAGE_KEY } from '../identity';
 import {
-  CHAT_BASE_URL,
   DEFAULT_CHAT_MODEL,
   buildDaimonModelPayload,
   chatRequestBody,
@@ -77,15 +76,6 @@ describe('buildDaimonModelPayload', () => {
   it('no manda sensei_mode: el modo Sensei se retiró el 27/9/2026', () => {
     expect(buildDaimonModelPayload({ mode: 'local', model: 'x' })).not.toHaveProperty('sensei_mode');
     expect(buildDaimonModelPayload('x')).not.toHaveProperty('sensei_mode');
-  });
-});
-
-describe('CHAT_BASE_URL', () => {
-  it('apunta a la puerta /v1 del host, no a la raíz de un servicio', () => {
-    // El chat entra por host-rs: pegarle directo a llama-server saltearía la
-    // inyección de esporas (por eso la URL termina en /v1 del host, no :8000).
-    expect(CHAT_BASE_URL).toMatch(/\/v1$/);
-    expect(`${CHAT_BASE_URL}/chat/completions`).toMatch(/\/v1\/chat\/completions$/);
   });
 });
 

@@ -48,6 +48,16 @@ describe('VisionEngines: con qué ve Daimon', () => {
     expect(tile('Nube').textContent).toContain('disponible');
   });
 
+  // Recién instalado con la nube, «en uso · Gemma 4 E4B» en verde nombraba un modelo que no estaba.
+  it('sin modelo local encendido no dice que hay uno en uso', async () => {
+    render(<VisionEngines localModel={null} />);
+    await waitFor(() => expect(tile('Local').textContent).toContain('sin modelo encendido'));
+    expect(tile('Local').textContent).not.toContain('en uso');
+    expect(tile('Local').querySelector('.bg-emerald-500')).toBeNull();
+    fireEvent.click(tile('Local'));
+    expect(screen.queryByText('en uso')).toBeNull();
+  });
+
   it('la nube ofrece los modelos de las conexiones con credencial, y sólo de esas', async () => {
     render(<VisionEngines localModel="qwen3-vl-30b" />);
     await waitFor(() => expect(tile('Nube').textContent).toContain('disponible'));

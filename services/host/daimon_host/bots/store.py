@@ -18,6 +18,7 @@ import os
 import re
 import sqlite3
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -299,8 +300,12 @@ def _bot(row: sqlite3.Row) -> dict[str, Any]:
 class BotStore:
     """Persistencia de los bots. Una instancia por proceso; segura entre hilos."""
 
-    def __init__(self, path: Path | None = None) -> None:
+    def __init__(
+        self, path: Path | None = None, *, default_model: Callable[[], str] = lambda: DEFAULT_MODEL_REF
+    ) -> None:
+        """`default_model`: el modelo general mientras nadie elija uno. Cambia al instalar un modelo: se pregunta cada vez."""
         self.path = path or default_bots_path()
+        self._default_model = default_model
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._initialize()
@@ -374,7 +379,7 @@ class BotStore:
         row = conn.execute("SELECT value FROM bot_setting WHERE key = ?", (key,)).fetchone()
         if row:
             return row["value"]
-        return DEFAULT_MODEL_REF if key == BOTS_MODEL_SETTING else ""
+        return self._default_model() if key == BOTS_MODEL_SETTING else ""
 
     # --- bots ---------------------------------------------------------------
 
@@ -761,6 +766,11 @@ class BotStore:
             return conn.execute("SELECT last_seq FROM bot_read WHERE thread_id = ?", (thread_id,)).fetchone()[0]
 
     # --- ajustes ------------------------------------------------------------
+
+    def general_model(self) -> str:
+        """El modelo del creador, con el que nace un bot."""
+        with self._lock, self._connect() as conn:
+            return self._setting(conn, BOTS_MODEL_SETTING)
 
     def get_setting(self, key: str, default: str) -> str:
         with self._lock, self._connect() as conn:

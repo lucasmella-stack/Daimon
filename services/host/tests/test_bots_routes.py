@@ -15,7 +15,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from daimon_host import server
+from daimon_host import server, usar_modelo
 from daimon_host.backends import StubBackend
 from daimon_host.bots.routes import build_bots_router
 from daimon_host.bots.store import CREATOR_THREAD, BotStore
@@ -406,6 +406,20 @@ def test_el_turno_termina_aunque_nadie_se_quede_escuchando(tmp_path):
 
 
 # --- montaje ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("mode", "has_local", "expected"),
+    [("cloud_always", False, "cloud"), ("cloud_always", True, "local"), ("local_only", False, "local")],
+    ids=["sólo la nube", "también un modelo en la PC", "la Charla en local"],
+)
+def test_quien_instala_solo_con_la_nube_tiene_bots_que_contestan(tmp_path, monkeypatch, mode, has_local, expected):
+    """28/12/2026: sin modelo en la PC, Mr. Bot Boss igual pensaba con el local y no contestaba nunca."""
+    monkeypatch.setattr(usar_modelo, "has_local_model", lambda: has_local, raising=False)
+    client = TestClient(create_app(local_backend=StubBackend(), cloud_backend=None, config_path=tmp_path / "host.json"))
+    assert client.put("/v1/policy", json={"mode": mode}).status_code == 200
+
+    assert client.get("/v1/bots/settings").json() == {"model": expected, "effort": ""}
 
 
 def test_el_host_expone_los_bots_en_el_perfil_de_trabajo(tmp_path):

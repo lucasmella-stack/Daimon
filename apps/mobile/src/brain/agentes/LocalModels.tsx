@@ -21,6 +21,7 @@ import { ModelLogo } from "../../components/ModelLogo";
 import { T } from "../../components/ui";
 import { colors, ICON_STROKE, radius } from "../../theme";
 import { GroupLabel, InfoText } from "./parts";
+import { repeat } from "../../daimon/repeat";
 
 /** El color va en el punto, nunca en el texto (como el escritorio). */
 const FIT_DOT: Record<ModelFit, string> = { entra: "#10b981", "entra justo": "#f59e0b", "no entra": "#94a3b8" };
@@ -74,8 +75,7 @@ export function LocalModels() {
   const downloading = catalog?.models.some((model) => model.download?.status === "running") ?? false;
   useEffect(() => {
     if (!downloading || unreachable) return;
-    const timer = setInterval(() => void refresh(), MODEL_CATALOG_POLL_MS);
-    return () => clearInterval(timer);
+    return repeat(refresh, MODEL_CATALOG_POLL_MS);
   }, [downloading, unreachable, refresh]);
 
   if (!catalog) return null;

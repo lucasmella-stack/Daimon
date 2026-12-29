@@ -82,7 +82,6 @@ interface ChatPanelProps {
   hideVoiceScreen?: boolean;
   transcript: string;
   chatError: string | null;
-  voiceError: string | null;
   /** La conversación en pantalla: cuando cambia, la cola no sigue en la nueva. */
   threadEpoch?: number;
   /** La foto adjunta en el input, si hay, va con el mensaje. */
@@ -187,7 +186,6 @@ export function ChatPanel({
   hideVoiceScreen = false,
   transcript,
   chatError,
-  voiceError,
   onSend,
   threadEpoch = 0,
   onRetry,
@@ -213,7 +211,7 @@ export function ChatPanel({
     if (next) setPhoto(next);
   };
   // Claude Code y Gemini con la suscripción, también en el chat (20/12): la elección se comparte con el Editor.
-  const programs = useInstalledPrograms();
+  const [programs] = useInstalledPrograms();
   const [programSelected, selectProgram] = useProgramSelection();
   const program = activeProgram(programSelected, programs);
   // El navegador lo maneja el modelo elegido, nunca «la nube activa» en su lugar.
@@ -433,7 +431,7 @@ export function ChatPanel({
     // Con otro panel ocupando el costado, las tareas van en el recuadro.
     onExpand: work?.mode === "work" && !openPanel ? () => setTasksPaneWanted(true) : undefined,
   });
-  const hasMessages = voiceMode || history.length > 0 || !!streamingReply || isThinking || !!chatError || !!voiceError || hasWorkContent;
+  const hasMessages = voiceMode || history.length > 0 || !!streamingReply || isThinking || !!chatError || hasWorkContent;
 
   // Lo de Work va en el scroll de la charla, debajo de los mensajes: afuera crecía sin tope y empujaba
   // el cuadro de texto fuera de la vista (Lucas, 8/12, «se fue toda la vista para abajo»).
@@ -576,7 +574,6 @@ export function ChatPanel({
             liveStats={liveStats}
             isThinking={isThinking}
             chatError={chatError}
-            voiceError={voiceError}
             thinkingIndicator={
               <ThinkingIndicator
                 phase={phase}
@@ -680,6 +677,7 @@ export function ChatPanel({
     <div className="contents" data-private={isFromPrivateReply(history, activeArtifact.id) ? "" : undefined}>
       <ArtifactCanvas
         artifact={activeArtifact}
+        writing={Boolean(streamingReply) && streamingReply.includes(activeArtifact.html)}
         onClose={() => {
           setCanvasExpanded(false);
           setActiveArtifact(null);

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, renderHook } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useDaimonSettings } from './useDaimonSettings';
 import { useModelSelection } from './useModelSelection';
 import { readProgramSelected, saveProgramSelected } from '../app/programChoice';
-import type { HostState } from './useHost';
+import { useHost, type HostState } from './useHost';
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
@@ -99,6 +99,65 @@ it('la lista de Nube trae lo que la API del proveedor ofrece hoy, no la tabla vi
   const deepseek = result.current.chatModels.filter((m) => m.provider === 'cloud' && m.requiredKey === 'deepseek');
   expect(deepseek.map((m) => m.id)).toEqual(['deepseek-flash', 'deepseek-v4-pro']);
   fetchSpy.mockRestore();
+});
+
+// 28/12/2026: la ventana abre antes que el motor, y lo que se mandaba en esos segundos salía «local» aunque
+// estuviera elegida la nube (y aunque no hubiera ningún modelo local).
+describe('la ventana abre antes que el motor', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Un motor con una nube conectada; `off()` lo apaga. */
+  function engine() {
+    const answers: Record<string, unknown> = {
+      '/health': localHost('gemma4-e4b').health,
+      '/v1/recommend': {},
+      '/v1/policy': { mode: 'local_only' },
+      '/v1/cloud': { configured: true, backend: 'openai-compat', provider: 'deepseek', base_url: 'https://api.deepseek.com/v1',
+        model: 'deepseek-flash', key_configured: true, max_tokens_param: 'max_tokens' },
+      '/v1/cloud/models': { provider: 'deepseek', models: ['deepseek-flash', 'deepseek-nuevo'], source: 'provider' },
+    };
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const answer = answers[new URL(String(input)).pathname];
+      return answer ? new Response(JSON.stringify(answer)) : new Response('{}', { status: 404 });
+    });
+    return { answers, off: () => spy.mockRejectedValue(new TypeError('Load failed')) };
+  }
+
+  const open = () => renderHook(() => {
+    const host = useHost();
+    const [settings, setSettings] = useDaimonSettings();
+    const { modelMode, selectedCloudModelId, canUseRemoteModels, ...models } = useModelSelection({ settings, setSettings, host });
+    return { host, models, chosen: { modelMode, selectedCloudModelId, canUseRemoteModels } };
+  });
+
+  it('abre con la nube y el modelo que estaban elegidos', async () => {
+    const { answers, off } = engine();
+    answers['/v1/policy'] = { mode: 'cloud_always' };
+    const before = open();
+    await waitFor(() => expect(before.result.current.models.chatModels.some((model) => model.id === 'deepseek-nuevo')).toBe(true));
+    act(() => before.result.current.models.handleSelectCloudModel('deepseek-nuevo'));
+    before.unmount();
+
+    off();
+    const { result } = open();
+    const asLeft = { modelMode: 'cloud', selectedCloudModelId: 'deepseek-nuevo', canUseRemoteModels: true };
+    expect(result.current.chosen).toEqual(asLeft);
+    await act(async () => {});
+    expect(result.current.chosen).toEqual(asLeft);
+  });
+
+  it('el modo que se cambió desde el teléfono vale más que el que guardó la ventana', async () => {
+    const { answers, off } = engine();
+    const before = open();
+    await waitFor(() => expect(before.result.current.chosen).toMatchObject({ canUseRemoteModels: true, modelMode: 'local' }));
+    answers['/v1/policy'] = { mode: 'cloud_always' };
+    act(() => before.result.current.host.refresh());
+    await waitFor(() => expect(before.result.current.chosen.modelMode).toBe('cloud'));
+    before.unmount();
+
+    off();
+    expect(open().result.current.chosen.modelMode).toBe('cloud');
+  });
 });
 
 // ── Selector Local con llama-server y Ollama (nunca los dos en memoria) ──────

@@ -3,8 +3,8 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * El micrófono del sistema rechaza el permiso. Sin Whisper disponible se cae en el
- * camino del navegador (`getUserMedia`), que falla dentro del `try` de
+ * El micrófono del sistema rechaza el permiso. Sin Whisper disponible, en un navegador con
+ * reconocedor propio se cae en ese camino (`getUserMedia`), que falla dentro del `try` de
  * `startListening`: el error se mostraba pero la voz se quedaba en "pensando".
  */
 vi.mock("../voice/whisperProbe", () => ({ probeWhisperServer: vi.fn(async () => false) }));
@@ -27,6 +27,7 @@ beforeEach(() => {
   vi.stubGlobal("MediaStream", class { getTracks = () => []; });
   vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia } });
   vi.stubGlobal("AudioContext", class {});
+  vi.stubGlobal("webkitSpeechRecognition", class { start = vi.fn(); stop = vi.fn(); });
   getUserMedia.mockClear();
   localStorage.clear();
 });

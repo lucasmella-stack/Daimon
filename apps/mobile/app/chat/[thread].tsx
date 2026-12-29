@@ -340,7 +340,7 @@ export default function BotChat() {
 
           {streaming ? (
             <View style={styles.botTurn}>
-              <Markup text={streaming} style={styles.botText} />
+              <Markup text={streaming} style={styles.botText} writing />
             </View>
           ) : (
             thread.busy && (

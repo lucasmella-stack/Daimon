@@ -72,6 +72,8 @@ export function RunTranscript({ objective, tasks, onOpenTerminal, missingKeys, a
     live &&
     !tasks.some((task) => task.status === "running" || task.status === "waiting_approval") &&
     (tasks.length === 0 || tasks.some((task) => NOT_STARTED.has(task.status)));
+  // Con todos los lugares ocupados, el host dice detrás de cuántas espera.
+  const waitingTurn = tasks.find((task) => task.status === "ready" && task.progress)?.progress?.text;
   // Una tarea que todavía no empezó no tiene nada que leer: su nombre y su estado están en el
   // badge de arriba del cuadro. Listadas acá, las que esperaban se leían dos veces
   //.
@@ -191,7 +193,7 @@ export function RunTranscript({ objective, tasks, onOpenTerminal, missingKeys, a
       {preparing && (
         <p className="flex items-center gap-2 text-xs text-(--ed-muted)" aria-live="polite">
           <ThinkingEyes />
-          <span>preparando…</span>
+          <span>{waitingTurn ?? "preparando…"}</span>
         </p>
       )}
     </div>

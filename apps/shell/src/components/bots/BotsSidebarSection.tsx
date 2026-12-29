@@ -47,7 +47,7 @@ export function BotsSidebarSection({
 }: BotsSidebarSectionProps) {
   const [folded, setFolded] = useState<boolean>(() => loadFromStorage<boolean>(COLLAPSED_KEY, false));
   // El creador lleva la cara de Daimon, la que se eligió en Ajustes.
-  const creatorFace = (size: string) => <BrandMark className={`${size} shrink-0 object-contain`} />;
+  const creatorFace = (size: string) => <BrandMark className={`${size} shrink-0`} />;
 
   if (collapsed) {
     const face = (threadId: string, name: string, picture: ReactNode) => (

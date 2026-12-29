@@ -192,7 +192,7 @@ export default function DaimonChatScreen() {
           ))}
           {streaming || arriving.artifacts.length > 0 ? (
             <View style={styles.botTurn}>
-              {streaming ? <Markup text={streaming} style={styles.replyText} /> : null}
+              {streaming ? <Markup text={streaming} style={styles.replyText} writing /> : null}
               {arriving.artifacts.length > 0 && (
                 <T accessibilityLiveRegion="polite" style={styles.status}>
                   Armando el prototipo…

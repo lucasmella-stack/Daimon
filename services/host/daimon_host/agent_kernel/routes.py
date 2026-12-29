@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import time
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
@@ -47,15 +48,21 @@ _EVENT_CURSOR = Query(0, ge=0, le=2**63 - 1)
 UNINTEGRATED_CHANGES = "La sesión tiene cambios sin integrar: integralos, o elegí Eliminar otra vez para descartarlos."
 
 
-def _with_live_work(run: dict[str, Any]) -> None:
+def _with_live_work(run: dict[str, Any], queue_ahead: Callable[[str], int]) -> None:
     """Le suma a cada tarea lo que está haciendo ahora (en memoria, ver `agent_runtime.progress`).
 
     Los pasos de una tarea en marcha van en `steps`; terminada, en `result.steps`. De los dos viaja
-    sólo el renglón: lo que salió se pide por tarea (`task_steps`).
+    sólo el renglón: lo que salió se pide por tarea (`task_steps`). La que espera su turno dice detrás
+    de cuántas está: «preparando…» durante minutos parecía colgado (28/12).
     """
     for task in run.get("tasks") or []:
         task_id = str(task.get("id") or "")
         task["progress"] = progress.get(task_id)
+        if run.get("status") == "running" and task.get("status") == "ready":
+            ahead = queue_ahead(str(task.get("agent_id") or ""))
+            if ahead:
+                text = f"En la cola: hay {ahead} {'tarea' if ahead == 1 else 'tareas'} en marcha"
+                task["progress"] = {"text": text, "since": time.time()}
         live_steps = progress.steps(task_id)
         if live_steps:
             task["steps"] = light_steps(live_steps)
@@ -72,6 +79,7 @@ def build_agent_kernel_router(
     pr_lookup: SessionPrLookup | None = None,
     on_session_deleted: Callable[[dict], Any] | None = None,
     session_has_unintegrated_changes: Callable[[dict], bool] | None = None,
+    queue_ahead: Callable[[str], int] = lambda _agent_id: 0,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/agent-kernel", tags=["agent-kernel"])
 
@@ -104,7 +112,7 @@ def build_agent_kernel_router(
         result["runs"] = store.list_runs(session_id)
         # La app del teléfono sigue la sesión entera: con lo que hace ahora, como la corrida suelta.
         for run in result["runs"]:
-            _with_live_work(run)
+            _with_live_work(run, queue_ahead)
         return result
 
     @router.patch("/sessions/{session_id}")
@@ -155,7 +163,7 @@ def build_agent_kernel_router(
         if store.is_hidden_run(run_id):
             raise HTTPException(status_code=404, detail="run not found")
         snapshot = call(lambda: store.snapshot(run_id))
-        _with_live_work(snapshot)
+        _with_live_work(snapshot, queue_ahead)
         return snapshot
 
     @router.get("/tasks/{task_id}/steps")

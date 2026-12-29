@@ -27,7 +27,7 @@ from ..agent_kernel import (
     TaskResult,
     equipo,
 )
-from ..agent_kernel.presets import ANSWER_AGENTS
+from ..agent_kernel.presets import ANSWER_AGENTS, SUBSCRIPTION_AGENTS
 from ..agents.workspace_tools import StepGate
 from .executor import AgentTaskExecutor
 
@@ -99,6 +99,7 @@ class AgentKernelWorker:
         executor: AgentTaskExecutor,
         *,
         concurrency: int = 2,
+        subscription_concurrency: int = 4,
         lease_seconds: int = 90,
         poll_interval: float = 0.25,
         worker_name: str = "embedded",
@@ -106,6 +107,9 @@ class AgentKernelWorker:
         self.store = store
         self.executor = executor
         self.concurrency = max(1, min(concurrency, 16))
+        #: Aparte del tope de arriba, que cuida al modelo de esta computadora: con dos pedidos a Claude en
+        #: marcha, el tercero esperaba minutos sin necesidad (28/12).
+        self.subscription_concurrency = max(1, min(subscription_concurrency, 16))
         self.lease_seconds = max(5, min(lease_seconds, 3600))
         self.poll_interval = max(0.05, poll_interval)
         self.worker_name = worker_name
@@ -113,6 +117,7 @@ class AgentKernelWorker:
         self._supervisor: asyncio.Task[None] | None = None
         self._inflight: set[asyncio.Task[None]] = set()
         self._inflight_runs: dict[asyncio.Task[None], str] = {}
+        self._inflight_leased: dict[asyncio.Task[None], dict[str, Any]] = {}
         #: Aviso de que una tarea de esa corrida terminó (el flujo de programar suelta la copia intacta).
         self.on_task_settled: Callable[[str], Any] | None = None
 
@@ -131,11 +136,20 @@ class AgentKernelWorker:
             await asyncio.gather(*self._inflight, return_exceptions=True)
         self._inflight.clear()
         self._inflight_runs.clear()
+        self._inflight_leased.clear()
 
     @property
     def busy(self) -> bool:
         """Hay alguna tarea corriendo ahora."""
         return any(not task.done() for task in self._inflight_runs)
+
+    def queue_ahead(self, agent_id: str) -> int:
+        """Cuántas tareas en marcha ocupan todos los lugares de `agent_id`; 0 si hay lugar para él."""
+        subscription = agent_id in SUBSCRIPTION_AGENTS
+        # Se pregunta también desde otros hilos (las rutas): la copia se saca de una vez.
+        inflight = list(self._inflight_leased.values())
+        running = sum((leased["agent_id"] in SUBSCRIPTION_AGENTS) == subscription for leased in inflight)
+        return running if running >= (self.subscription_concurrency if subscription else self.concurrency) else 0
 
     def is_run_inflight(self, run_id: str) -> bool:
         return any(assigned == run_id and not task.done() for task, assigned in self._inflight_runs.items())
@@ -150,6 +164,7 @@ class AgentKernelWorker:
         for task in tasks:
             self._inflight.discard(task)
             self._inflight_runs.pop(task, None)
+            self._inflight_leased.pop(task, None)
         return snapshot
 
     async def run_forever(self) -> None:
@@ -186,6 +201,8 @@ class AgentKernelWorker:
         if done:
             self._inflight.difference_update(done)
             settled = {self._inflight_runs.pop(task, None) for task in done}
+            for task in done:
+                self._inflight_leased.pop(task, None)
             await asyncio.gather(*done, return_exceptions=True)
             if self.on_task_settled is not None:
                 for run_id in settled - {None}:
@@ -195,9 +212,10 @@ class AgentKernelWorker:
                         logging.getLogger(__name__).exception("on_task_settled falló para %s", run_id)
             progressed = True
 
-        while run_ids and len(self._inflight) < self.concurrency:
+        while run_ids and len(self._inflight) < self.concurrency + self.subscription_concurrency:
             leased = None
             worker_id = f"{self.worker_name}-{uuid.uuid4().hex[:12]}"
+            alive = {inflight["id"] for inflight in self._inflight_leased.values()}
             for run_id in run_ids:
                 try:
                     leased = await asyncio.to_thread(
@@ -207,6 +225,8 @@ class AgentKernelWorker:
                             worker_id=worker_id,
                             lease_seconds=self.lease_seconds,
                         ),
+                        lambda agent_id: not self.queue_ahead(agent_id),
+                        alive,
                     )
                 except ValueError:
                     leased = None
@@ -220,6 +240,7 @@ class AgentKernelWorker:
             )
             self._inflight.add(task)
             self._inflight_runs[task] = leased["run_id"]
+            self._inflight_leased[task] = leased
             progressed = True
         return progressed
 

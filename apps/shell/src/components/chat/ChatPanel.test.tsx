@@ -99,7 +99,6 @@ const BASE_PROPS = {
   bubbleAmplitude: 0,
   transcript: "",
   chatError: null,
-  voiceError: null,
   onSend: vi.fn(async () => ""),
   onClear: vi.fn(),
   onToggleVoice: vi.fn(),

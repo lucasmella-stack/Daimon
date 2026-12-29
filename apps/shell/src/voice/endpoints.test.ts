@@ -12,6 +12,7 @@ async function load(backendHost: string) {
 
 describe('las direcciones en la app instalada', () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     localStorage.clear();
   });
@@ -20,6 +21,14 @@ describe('las direcciones en la app instalada', () => {
     const urls = await load('');
     expect(urls.LOCAL_HOST_BASE_URL).toBe('http://127.0.0.1:18180');
     expect(urls.LOCAL_LLM_BASE_URL).toBe('http://127.0.0.1:18000/v1');
+  });
+
+  it('el chat entra por el motor, no por el modelo local', async () => {
+    // Lo fija `scripts/paquete/compilar.sh`. 28/12/2026: el chat iba ahí, directo a llama-server. Con la nube o Claude
+    // elegidos no contestaba nadie, y con un modelo local contestaba sin pasar por Daimon.
+    vi.stubEnv('VITE_LLM_BASE_URL', 'http://127.0.0.1:18000/v1');
+    await load('');
+    expect((await import('../app/chat/payload')).CHAT_BASE_URL).toBe('http://127.0.0.1:18180/v1');
   });
 
   it('con otra PC elegida, va a esa', async () => {

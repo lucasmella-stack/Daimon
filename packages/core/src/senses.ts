@@ -118,6 +118,11 @@ export function phoneSttValue(state: PhoneSttState): string {
   return state.follows_pc ? PHONE_FOLLOWS_PC : senseValue(state.route);
 }
 
+/** Ningún modelo bajado ni corriendo: falta instalarlo, que no es una falla. */
+export function whisperMissing(state: WhisperState): boolean {
+  return !state.running && !state.running_file && !state.models.some((model) => model.installed);
+}
+
 /** Lo que se lee debajo de "Oído": qué anda de verdad y qué se está haciendo. */
 export function whisperSummary(state: WhisperState | null, failed: boolean): string {
   if (!state) return failed ? "Whisper · el host no informa el modelo" : "Whisper · comprobando";
@@ -129,6 +134,7 @@ export function whisperSummary(state: WhisperState | null, failed: boolean): str
   if (broken) return `No se pudo bajar ${broken.label}: ${broken.download!.error}`;
   if (state.restart_error) return `No se pudo reiniciar el oído: ${state.restart_error}`;
   if (state.running) return `Whisper · ${label(state.running)} · andando`;
+  if (whisperMissing(state)) return "Whisper · sin instalar";
   // Anda, con un modelo que la tabla no conoce (un override del lanzador): no es "caído".
   return state.running_file ? `Whisper · ${state.running_file} · andando` : "Whisper · caído";
 }

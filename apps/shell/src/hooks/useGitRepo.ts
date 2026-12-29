@@ -239,7 +239,7 @@ export function useGitRepo({ appendOutput: appendOutputProp, onTreeChanged: onTr
         buildCommitPrompt(status.stdout, diff.stdout),
       );
       if (!message) {
-        appendOutput('Sugerencia de commit: el modelo no respondió (¿stack caído?).');
+        appendOutput('Sugerencia de commit: no contestó ningún modelo. Fijate cuál está prendido en Cerebro → Modelos.');
         return null;
       }
       appendOutput(`Mensaje de commit sugerido por ${model}.`);

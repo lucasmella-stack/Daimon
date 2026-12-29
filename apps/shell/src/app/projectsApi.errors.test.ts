@@ -15,6 +15,11 @@ describe('ragErrorText', () => {
     expect(text).toMatch(/RERANKER_DEVICE=cpu/);
   });
 
+  it('sin MonkeyGrab dice qué falta, no la dirección que no contestó', () => {
+    expect(ragErrorText('MonkeyGrab service unreachable at http://127.0.0.1:5050: [Errno 111] Connection refused'))
+      .toBe('Falta MonkeyGrab, que se instala aparte, o no está andando.');
+  });
+
   it('deja tal cual lo que no conoce', () => {
     expect(ragErrorText('algo raro')).toBe('algo raro');
   });

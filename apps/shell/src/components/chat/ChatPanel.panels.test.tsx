@@ -77,7 +77,7 @@ vi.mock("../../app/programChoice", async (importOriginal) => {
   const real = await importOriginal<typeof import("../../app/programChoice")>();
   return {
     ...real,
-    useInstalledPrograms: () => [{ id: "claude-code", label: "Claude Code" }],
+    useInstalledPrograms: () => [[{ id: "claude-code", label: "Claude Code" }], vi.fn()],
     useProgramSelection: () => [programState.selected, vi.fn()],
     activeProgram: (selected: string | null) => selected,
   };
@@ -109,7 +109,7 @@ const PROPS = {
   history: [], streamingReply: "", model: "", models: [], onSelectModel: vi.fn(), modelMode: "local" as const,
   onModeChange: vi.fn(), endpoint: "localhost:8082", voiceMode: false, isThinking: false,
   isSpeaking: false, phase: "idle" as const, phaseLabel: "", turnStartedAt: null,
-  bubbleState: "idle" as const, bubbleAmplitude: 0, transcript: "", chatError: null, voiceError: null,
+  bubbleState: "idle" as const, bubbleAmplitude: 0, transcript: "", chatError: null,
   onSend, onClear: vi.fn(), onToggleVoice: vi.fn(), onCancelSpeech: vi.fn(),
   onDictate: vi.fn(), isDictating: false,
 };

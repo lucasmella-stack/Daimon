@@ -34,6 +34,14 @@ describe('el resumen de una respuesta', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it('con el modelo local apagado, la explicación del host no entra a la ficha', async () => {
+    // 28/12: instalado sólo con la nube, el resumen era «No hay ningún modelo encendido en esta computadora…».
+    const fetchImpl = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
+      new Response(JSON.stringify({ choices: [{ message: { content: 'No hay ningún modelo encendido' }, finish_reason: 'admit_unsure' }] })),
+    );
+    expect(await summarizeAnswer('¿?', LONG, { localModel: 'qwen', fetchImpl })).toBe(LONG.slice(0, 400));
+  });
+
   it('una respuesta corta no se resume', async () => {
     const fetchImpl = reply('no');
     expect(await summarizeAnswer('¿?', 'Músico.', { localModel: 'qwen', fetchImpl })).toBe('Músico.');

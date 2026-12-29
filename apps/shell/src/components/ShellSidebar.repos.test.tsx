@@ -103,8 +103,8 @@ describe('ShellSidebar plegada (riel de íconos)', () => {
     const { container } = render(<ShellSidebar {...props({ activeView: 'chat', forceExpanded: false })} />);
     const toggle = screen.getByRole('button', { name: 'Expandir panel' });
     expect(toggle.querySelector('img')).toBeNull();
-    const brand = container.querySelector('img[src="/retro/logo-daimon-256.webp"]')!.parentElement!;
-    expect(brand.getAttribute('aria-hidden')).toBe('true');
+    const brand = container.querySelector('img[src="/retro/logo-daimon-256.webp"]')!.closest('[aria-hidden="true"]')!;
+    expect(brand).not.toBeNull();
     expect(brand.className).toContain('opacity-0');
   });
 

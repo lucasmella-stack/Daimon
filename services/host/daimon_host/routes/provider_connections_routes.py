@@ -130,6 +130,9 @@ def build_provider_connections_router(
         def openrouter_callback(code: str | None = None, state: str | None = None) -> HTMLResponse:
             message = connect.finish(code, state)
             done = message.startswith("Listo")
+            # Sin otra nube en uso queda ésta: si no, sus modelos no salen en ningún selector.
+            if done and store.active_cloud_config() is None:
+                store.activate(next(item["id"] for item in store.list() if item["provider"] == "openrouter"))
             # Si la conexión renovada es la nube activa, el chat tiene que usar la key nueva.
             active = store.active_cloud_config() if done else None
             if active is not None and active.provider == "openrouter" and on_activate is not None:

@@ -11,14 +11,16 @@ import type { DictationLive } from "./useVoiceTypes";
  * Antes se le pedía a la ventana principal, que con Daimon afuera está oculta, y WebKitGTK deja
  * colgado el `getUserMedia` de una ventana oculta: el botón latía unos segundos y se apagaba sin
  * escribir nada, salvo si el micrófono ya estaba abierto. La pantallita es la que está a la vista, así que el permiso y la captura van acá.
+ *
+ * `onProblem` dice por qué no se escribe nada: sin eso el botón latía y la persona le hablaba a nadie.
  */
-export function useScreenDictation(onText: (text: string) => void, live: DictationLive) {
+export function useScreenDictation(onText: (text: string) => void, live: DictationLive, onProblem: (message: string) => void) {
   const [dictating, setDictating] = useState(false);
   const sttRef = useRef<WhisperSTT | null>(null);
   /** El arranque en curso: cortar o cerrar mientras se prepara lo anula, o el micrófono se abría solo después. */
   const starting = useRef<symbol | null>(null);
-  const handlers = useRef({ onText, live });
-  handlers.current = { onText, live };
+  const handlers = useRef({ onText, live, onProblem });
+  handlers.current = { onText, live, onProblem };
 
   const stop = useCallback(async () => {
     const stt = sttRef.current;
@@ -58,7 +60,10 @@ export function useScreenDictation(onText: (text: string) => void, live: Dictati
         },
         // En la nube cada pedido se paga: ahí la frase entra entera al terminar.
         onPartial: sttIsCloud() ? undefined : (text) => handlers.current.live.onPartial(text),
-        onError: (error) => logger.warn("Dictado de la pantallita:", error),
+        onError: (error) => {
+          logger.warn("Dictado de la pantallita:", error);
+          handlers.current.onProblem(error);
+        },
       },
       sttBaseUrl(),
       sttHeaders(),

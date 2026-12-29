@@ -32,9 +32,11 @@ import contextlib
 import logging
 import os
 from collections.abc import Callable, Iterable, Iterator
+from functools import partial
 from typing import Any
 
-from .. import traje_velocidad
+from .. import reading_speed, traje_velocidad
+from ..listener import hanging_up, still_there
 from .base import BackendResult, ChatMessage
 
 logger = logging.getLogger(__name__)
@@ -240,6 +242,7 @@ class OpenAICompatBackend:
         text = "".join(parts)
         t = timings or {}
         traje_velocidad.registrar(served or model_id, timings)
+        reading_speed.note(model_id, timings)
         return BackendResult(
             content=text,
             confidence=None,
@@ -262,8 +265,11 @@ class OpenAICompatBackend:
 
         try:
             with self._open_stream(httpx, payload) as response:
+                if response.is_error:
+                    response.read()  # el motivo del rechazo; afuera de acá ya no se puede leer
                 response.raise_for_status()
                 for line in response.iter_lines():
+                    still_there()
                     if not line.startswith("data:"):
                         continue
                     data = line[5:].strip()
@@ -274,6 +280,7 @@ class OpenAICompatBackend:
                     except _json.JSONDecodeError:
                         continue
         except httpx.HTTPError as exc:
+            still_there()  # si la cortó el que se fue, no falló el modelo
             raise CloudBackendError(f"cloud request failed: {exc}") from exc
 
     def generate_for_model(
@@ -336,6 +343,7 @@ class OpenAICompatBackend:
 
         timings = data.get("timings") if isinstance(data.get("timings"), dict) else None
         traje_velocidad.registrar(resolved_model, timings)
+        reading_speed.note(model_id, timings)
         return BackendResult(
             content=content,
             confidence=None,
@@ -355,33 +363,32 @@ class OpenAICompatBackend:
     @contextlib.contextmanager
     def _open_stream(self, httpx_module, payload: dict):
         """El pedido por partes; si rechaza la temperatura, una vez más sin ella."""
-        with httpx_module.stream(
-            "POST", self._url(), headers=self._headers(), json=payload, timeout=self.timeout
-        ) as response:
-            if "temperature" not in payload or response.status_code != 400:
+        with httpx_module.Client(timeout=self.timeout) as client, hanging_up() as trace:
+            ask = partial(client.stream, "POST", self._url(), headers=self._headers(), extensions={"trace": trace})
+            with ask(json=payload) as response:
+                if "temperature" not in payload or response.status_code != 400:
+                    yield response
+                    return
+                response.read()
+                if not rejects_temperature(response.status_code, response.text):
+                    yield response
+                    return
+            with ask(json=self._without_temperature(payload)) as response:
                 yield response
-                return
-            response.read()
-            if not rejects_temperature(response.status_code, response.text):
-                yield response
-                return
-        with httpx_module.stream(
-            "POST", self._url(), headers=self._headers(), json=self._without_temperature(payload), timeout=self.timeout
-        ) as response:
-            yield response
 
     def _http_post(self, payload: dict) -> dict:
         import httpx
 
         try:
-            response = httpx.post(self._url(), headers=self._headers(), json=payload, timeout=self.timeout)
-            if "temperature" in payload and rejects_temperature(response.status_code, response.text):
-                response = httpx.post(
-                    self._url(), headers=self._headers(), json=self._without_temperature(payload), timeout=self.timeout
-                )
+            with httpx.Client(timeout=self.timeout) as client, hanging_up() as trace:
+                ask = partial(client.post, self._url(), headers=self._headers(), extensions={"trace": trace})
+                response = ask(json=payload)
+                if "temperature" in payload and rejects_temperature(response.status_code, response.text):
+                    response = ask(json=self._without_temperature(payload))
             response.raise_for_status()
             return response.json()
         except httpx.HTTPError as exc:
+            still_there()
             # Never include headers/key in the error.
             raise CloudBackendError(f"cloud request failed: {exc}") from exc
 

@@ -60,14 +60,14 @@ function cloudProviderLogo(provider: string): ProviderInfo | null {
   return brandProvider(provider.toLowerCase() as ModelBrand) ?? providerById(provider) ?? null;
 }
 
-/** El logo de un modelo en una línea: chico y apagado, para que no le gane al nombre. */
+/** El logo de un modelo en una línea: chico y, sobre oscuro, apagado para que no le gane al nombre. */
 function BrandIcon({ brand }: { brand: ModelBrand }) {
-  return <ModelBrandIcon brand={brand} size={13} className="shrink-0 opacity-80" />;
+  return <ModelBrandIcon brand={brand} size={13} className="shrink-0 dark:opacity-80" />;
 }
 
 function Logo({ provider }: { provider: ProviderInfo | null }) {
   return provider ? (
-    <span className="inline-flex shrink-0 opacity-80">
+    <span className="inline-flex shrink-0 dark:opacity-80">
       <ProviderLogo provider={provider} size={13} />
     </span>
   ) : null;
@@ -121,11 +121,11 @@ function HealthLines() {
 function SpeechLine({ label, status, model, icon }: { label: string; status: HealthState['voice']; model: SpeechModel | null; icon: ReactNode }) {
   return (
     <Line
-      lead={<><StatusDot status={status} />{icon}</>}
+      lead={<><StatusDot status={model?.missing ? 'off' : status} />{icon}</>}
       label={label}
       icon={<Logo provider={model?.logo ?? null} />}
       value={model?.label ?? SERVICE_LABEL[status]}
-      title={`${model ? `${model.title} · ` : ''}${SERVICE_LABEL[status]}`}
+      title={`${model ? `${model.title} · ` : ''}${model?.missing ? model.label : SERVICE_LABEL[status]}`}
     />
   );
 }
@@ -172,7 +172,7 @@ export function KernelSidebarStatus({
   voiceProfile?: VoiceProfile | null;
 }) {
   const cloudInfo = cloudLine(cloud);
-  const speech = useSpeechModels(voiceProfile);
+  const speech = useSpeechModels(voiceProfile, health.stt);
   const localBrand = health.llm === 'up' && health.llmModel ? servedLocalModel(health.llmModel).brand : null;
   const cloudLogo = cloud?.configured && cloud.provider ? cloudProviderLogo(cloud.provider) : null;
   const harbandInfo = HARBAND_LINE[harband.state];

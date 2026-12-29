@@ -78,6 +78,14 @@ describe('ModelsPanel', () => {
     expect(screen.getByText('chat ask false')).toBeTruthy();
   });
 
+  // El host nombra el modelo elegido aunque no esté bajado: a la visión le llega sólo uno encendido.
+  it('la visión recibe el modelo local sólo si está encendido', () => {
+    const { rerender } = render(<ModelsPanel {...props()} />);
+    expect(screen.getByTestId('vision').textContent).toBe('daimon-charla');
+    rerender(<ModelsPanel {...props({ health: { llm: 'down', llmModel: 'gemma4-e4b' } as unknown as ModelsPanelProps['health'] })} />);
+    expect(screen.getByTestId('vision').textContent).toBe('');
+  });
+
   it('con el host sin contestar, el puesto Chat no muestra una política vieja', () => {
     const host = { refresh: vi.fn(), online: false, policy: { mode: 'ask' }, setMode: vi.fn() } as unknown as ModelsPanelProps['host'];
     render(<ModelsPanel {...props({ host })} />);

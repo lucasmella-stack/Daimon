@@ -28,6 +28,13 @@ describe("whisperSummary: qué dice el oído", () => {
     expect(whisperSummary(state({ restart_error: "no arrancó" }), false)).toBe("No se pudo reiniciar el oído: no arrancó");
   });
 
+  it("sin ningún modelo bajado dice que falta instalarlo, no que se cayó", () => {
+    const nothing = [model("small", "Small", false), model("medium", "Medium", false)];
+    expect(whisperSummary(state({ running: null, models: nothing }), false)).toBe("Whisper · sin instalar");
+    // Uno puesto a mano que la tabla no conoce, andando: no falta nada.
+    expect(whisperSummary(state({ running: null, running_file: "propio.bin", models: nothing }), false)).toBe("Whisper · propio.bin · andando");
+  });
+
   it("sin respuesta del host no inventa un modelo", () => {
     expect(whisperSummary(null, true)).toBe("Whisper · el host no informa el modelo");
     expect(whisperSummary(null, false)).toBe("Whisper · comprobando");

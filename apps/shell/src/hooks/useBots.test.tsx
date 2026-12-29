@@ -114,6 +114,8 @@ class FakeHost {
   down = false;
   /** Sólo falla la relectura de una charla (un corte breve), no la lista. */
   failReads = false;
+  /** Lo que tarda en llegar la relectura de una charla, con lo que había al pedirla. */
+  readDelay = 0;
   models = {
     local: { ref: "local", model: "qwen", provider: null, variants: [] },
     cloud: [{ ref: "connection:pc_1/deepseek-flash", model: "deepseek-flash", provider: "deepseek", variants: ["low", "high"] }],
@@ -164,6 +166,7 @@ class FakeHost {
     if (thread && method === "GET") {
       if (this.failReads) throw new TypeError("Failed to fetch");
       const found = this.threads.get(thread[1] ?? "");
+      if (this.readDelay) await new Promise((resolve) => setTimeout(resolve, this.readDelay));
       return found ? json(found) : json({ detail: "no existe" }, 404);
     }
     const retry = /^\/v1\/bots\/([^/]+)\/retry$/.exec(path);
@@ -455,6 +458,28 @@ describe("useBots: un turno", () => {
       });
 
       await waitFor(() => expect(result.current.busy).toBe(false));
+      expect(result.current.messages.map((m) => m.content)).toEqual(["desde el teléfono", "Listo."]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Cada relectura tardaba más que los 2 s del sondeo y se descartaban todas: el bot quedaba «contestando».
+  it("con el host lento, el turno ajeno igual se ve terminar", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const host = new FakeHost();
+      host.thread("bot_1", [message(1, "user", "desde el teléfono")], true);
+      const { result } = await mount(host, "bot_1");
+      expect(result.current.busy).toBe(true);
+
+      host.readDelay = 2500;
+      host.thread("bot_1", [message(1, "user", "desde el teléfono"), message(2, "assistant", "Listo.")]);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(9000);
+      });
+
+      expect(result.current.busy).toBe(false);
       expect(result.current.messages.map((m) => m.content)).toEqual(["desde el teléfono", "Listo."]);
     } finally {
       vi.useRealTimers();
@@ -1130,6 +1155,50 @@ describe("useBots: cuando el host falla a mitad", () => {
 
     expect(result.current.messages).toEqual([user, reply]);
   });
+
+  it("ni aunque la carga lenta llegue a mitad del turno, con el bot todavía contestando", async () => {
+    const host = new FakeHost();
+    const { result } = await mount(host);
+    let releaseRead: (response: Response) => void = () => undefined;
+    const realFetch = host.fetch.getMockImplementation()!;
+    let slowUsed = false;
+    host.fetch.mockImplementation(async (input, init) => {
+      const path = new URL(String(input), "http://host.test").pathname;
+      if (path === "/v1/bots/bot_1/messages" && (init?.method ?? "GET") === "GET" && !slowUsed) {
+        slowUsed = true;
+        return new Promise<Response>((resolve) => (releaseRead = resolve));
+      }
+      return realFetch(input, init);
+    });
+    const user = message(1, "user", "hola");
+    const reply = message(2, "assistant", "Hola, soy Ecobot.");
+    let turn: ReadableStreamDefaultController<Uint8Array> | null = null;
+    const emit = (event: unknown) => turn?.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
+    host.turns.push(() => new Response(new ReadableStream<Uint8Array>({ start: (controller) => void (turn = controller) })));
+
+    act(() => result.current.selectThread("bot_1"));
+    await waitFor(() => expect(slowUsed).toBe(true));
+    let sent: Promise<unknown> = Promise.resolve();
+    act(() => {
+      sent = result.current.send("hola");
+    });
+    await waitFor(() => expect(turn).not.toBeNull());
+    emit({ type: "user", message: user });
+    await waitFor(() => expect(result.current.messages).toEqual([user]));
+    await act(async () => {
+      releaseRead(new Response(JSON.stringify({ messages: [], busy: false })));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(result.current.messages).toEqual([user]);
+
+    host.thread("bot_1", [user, reply]);
+    emit({ type: "done", message: reply });
+    turn!.close();
+    await act(async () => {
+      await sent;
+    });
+    await waitFor(() => expect(result.current.messages).toEqual([user, reply]));
+  });
 });
 
 describe("useBots: modelo de cada bot y ajuste general (escritorio)", () => {
@@ -1179,6 +1248,26 @@ describe("useBots: modelo de cada bot y ajuste general (escritorio)", () => {
 
     expect(result.current.settings).toEqual({ model: "connection:pc_1/deepseek-flash", effort: "low" });
     expect(host.calls.find((c) => c.method === "PUT")?.body).toEqual({ model: "connection:pc_1/deepseek-flash", effort: "low" });
+  });
+
+  it("si cambió en Cerebro o al conectar una nube, releerlo lo trae; una lectura vieja no pisa lo recién elegido", async () => {
+    const host = new FakeHost();
+    vi.stubGlobal("fetch", host.fetch);
+    const { result } = renderHook(() => useBots());
+    await waitFor(() => expect(result.current.settings?.model).toBe("local"));
+
+    host.settings = { model: "cloud", effort: "" };
+    act(() => result.current.refreshModels());
+    await waitFor(() => expect(result.current.settings?.model).toBe("cloud"));
+
+    // La lectura sale, la persona elige otro, y recién entonces llega lo de antes.
+    let release = (_: Response) => {};
+    host.fetch.mockImplementationOnce(host.fetch.getMockImplementation()!); // el catálogo
+    host.fetch.mockImplementationOnce(() => new Promise<Response>((resolve) => (release = resolve)));
+    act(() => result.current.refreshModels());
+    await act(async () => result.current.setSettings({ model: "local", effort: "" }));
+    await act(async () => release(new Response(JSON.stringify({ model: "cloud", effort: "" }))));
+    expect(result.current.settings?.model).toBe("local");
   });
 });
 

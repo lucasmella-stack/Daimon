@@ -75,7 +75,7 @@ function props(onSend = vi.fn(async (_text: string, _photo?: PhotoAttachment) =>
     history: [], streamingReply: "", model: "", models: [], onSelectModel: vi.fn(), modelMode: "local" as const,
     onModeChange: vi.fn(), endpoint: "localhost:8082", voiceMode: false, isThinking: false,
     isSpeaking: false, phase: "idle" as const, phaseLabel: "", turnStartedAt: null,
-    bubbleState: "idle" as const, bubbleAmplitude: 0, transcript: "", chatError: null, voiceError: null,
+    bubbleState: "idle" as const, bubbleAmplitude: 0, transcript: "", chatError: null,
     onSend, onClear: vi.fn(), onToggleVoice: vi.fn(), onCancelSpeech: vi.fn(),
     onDictate: vi.fn(), isDictating: false,
   };

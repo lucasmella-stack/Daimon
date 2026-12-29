@@ -400,7 +400,7 @@ describe('PersonalSettingsSheet · primer arranque (etapa 4)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
     expect(onFinish).toHaveBeenCalledTimes(1);
     // Nube es lo que se ve elegido de entrada: aceptarlo así también lleva a poner la clave.
-    expect(onFinish).toHaveBeenLastCalledWith({ cloud: true });
+    expect(onFinish).toHaveBeenLastCalledWith('cloud');
   });
 
   it('se puede saltar desde cualquier paso', () => {
@@ -413,17 +413,20 @@ describe('PersonalSettingsSheet · primer arranque (etapa 4)', () => {
     expect(onFinish).toHaveBeenCalledTimes(1);
   });
 
-  it('elegir Nube lo dice al terminar, para llevar a poner la clave; sin elegir, no', () => {
+  it('al terminar dice con qué eligió pensar; si saltó sin elegir, nada', () => {
     const onFinish = vi.fn();
     const { unmount } = open({ guided: { onFinish } });
     fireEvent.click(screen.getByRole('button', { name: 'Saltar por ahora' }));
-    expect(onFinish).toHaveBeenLastCalledWith({ cloud: false });
+    expect(onFinish).toHaveBeenLastCalledWith(null);
     unmount();
 
     open({ guided: { onFinish } });
     fireEvent.click(screen.getByRole('radio', { name: 'Nube' }));
     fireEvent.click(screen.getByRole('button', { name: 'Saltar por ahora' }));
-    expect(onFinish).toHaveBeenLastCalledWith({ cloud: true });
+    expect(onFinish).toHaveBeenLastCalledWith('cloud');
+    fireEvent.click(screen.getByRole('radio', { name: 'En mi PC' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Saltar por ahora' }));
+    expect(onFinish).toHaveBeenLastCalledWith('pc');
   });
 
   it('con qué piensa se elige en Tu compañero sólo en el primer arranque', () => {

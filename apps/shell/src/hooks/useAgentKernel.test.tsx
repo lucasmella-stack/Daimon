@@ -1176,22 +1176,172 @@ describe("useAgentKernel · respuestas del host fuera de orden", () => {
         await vi.advanceTimersByTimeAsync(0);
       });
       // La consulta de los 2 s sale lenta y con la corrida todavía en marcha…
-      demora = 3000;
+      demora = 13_000;
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2000);
       });
-      // …y la de los 4 s, rápida, ya la ve terminada.
+      // …y la de los 12 s, rápida, ya la ve terminada.
       demora = 0;
       status = "completed";
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(2100);
+        await vi.advanceTimersByTimeAsync(10_100);
       });
       expect(result.current.activeRun?.status).toBe("completed");
       // Llega la lenta, con el estado viejo: no vuelve a «en marcha».
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(1500);
+        await vi.advanceTimersByTimeAsync(4000);
       });
       expect(result.current.activeRun?.status).toBe("completed");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /** Un host que tarda `demora` ms en cada respuesta y contesta con lo que había al preguntarle. */
+  const hostLento = (demora: (url: string) => number, foto: () => { sessions: unknown[]; status: string }) => {
+    const vuelo = { ahora: 0, maximo: 0 };
+    vi.mocked(fetchJson).mockImplementation(async (url) => {
+      const { sessions, status } = foto();
+      vuelo.ahora += 1;
+      vuelo.maximo = Math.max(vuelo.maximo, vuelo.ahora);
+      await new Promise((resolve) => setTimeout(resolve, demora(url)));
+      vuelo.ahora -= 1;
+      if (url.endsWith("/sessions")) return { sessions };
+      if (url.endsWith("/run-summaries")) return { runs: [{ ...run, status }] };
+      if (url.endsWith(`/runs/${run.id}`)) {
+        return { ...run, status, tasks: [{ ...run.tasks[0]!, title: `Tarea ${status}` }], approvals: [], artifacts: [] };
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+    return vuelo;
+  };
+
+  // 28/12/2026: con la PC cargada cada respuesta tardaba más que los 2 s del sondeo, siempre había otra
+  // consulta en camino y se descartaban todas. La tarea terminaba y la ventana seguía «trabajando».
+  it("con el host lento la corrida igual se ve avanzar y terminar", async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem("daimon.agent-kernel.active-session", session.id);
+      let status = "running";
+      hostLento(() => 2500, () => ({ sessions: [{ ...session }], status }));
+      const { result } = renderHook(() => useAgentKernel());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      expect(result.current.runTasks.map((task) => task.title)).toEqual(["Tarea running"]);
+      status = "completed";
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      expect(result.current.activeRun?.status).toBe("completed");
+      expect(result.current.busy).toBe(false);
+      expect(result.current.runTasks.map((task) => task.title)).toEqual(["Tarea completed"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // El navegador abre seis conexiones por host: si las ocupa el sondeo, «Frenar» hace cola atrás.
+  it("a un host lento se le pregunta a su ritmo: las consultas no se amontonan", async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem("daimon.agent-kernel.active-session", session.id);
+      const vuelo = hostLento(() => 5500, () => ({ sessions: [{ ...session }], status: "running" }));
+      renderHook(() => useAgentKernel());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(vuelo.maximo).toBeLessThanOrEqual(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("una foto vieja de la corrida que llega tarde no pisa la de la corrida terminada", async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem("daimon.agent-kernel.active-session", session.id);
+      let status = "running";
+      let demoraFoto = 0;
+      hostLento((url) => (url.endsWith(`/runs/${run.id}`) ? demoraFoto : 0), () => ({ sessions: [{ ...session }], status }));
+      const { result } = renderHook(() => useAgentKernel());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      // La foto de los 2 s sale lenta, todavía en marcha; la de los 4 s, rápida, ya la ve terminada.
+      demoraFoto = 5000;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2100);
+      });
+      demoraFoto = 0;
+      status = "completed";
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(result.current.runTasks.map((task) => task.title)).toEqual(["Tarea completed"]);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4000);
+      });
+      expect(result.current.runTasks.map((task) => task.title)).toEqual(["Tarea completed"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("pasado el apuro del host, se lo vuelve a consultar cada 2 s", async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem("daimon.agent-kernel.active-session", session.id);
+      let demora = 6000;
+      hostLento(() => demora, () => ({ sessions: [{ ...session }], status: "running" }));
+      renderHook(() => useAgentKernel());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      demora = 0;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      const listas = () => vi.mocked(fetchJson).mock.calls.filter(([url]) => String(url).endsWith("/run-summaries")).length;
+      const antes = listas();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(listas() - antes).toBe(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("una consulta que salió antes de abrir otra sesión no vuelve a la anterior", async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem("daimon.agent-kernel.active-session", session.id);
+      const nueva = { ...session, id: "ses_nueva", title: "Nueva" };
+      let demora = 0;
+      let sessions = [{ ...session }];
+      hostLento(() => demora, () => ({ sessions, status: "running" }));
+      const { result } = renderHook(() => useAgentKernel());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      // La de los 2 s sale lenta y sin la sesión nueva; al abrirla sale otra, más lenta todavía.
+      demora = 3000;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2100);
+      });
+      sessions = [{ ...session }, nueva];
+      demora = 4000;
+      await act(async () => {
+        result.current.selectSession(nueva.id);
+        await vi.advanceTimersByTimeAsync(3500);
+      });
+      expect(result.current.activeSessionId).toBe(nueva.id);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(12_000);
+      });
+      expect(result.current.activeSessionId).toBe(nueva.id);
+      expect(result.current.sessions.map((s) => s.id)).toEqual([session.id, nueva.id]);
     } finally {
       vi.useRealTimers();
     }

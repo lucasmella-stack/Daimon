@@ -29,6 +29,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 describe('useProviderConnections', () => {
@@ -56,7 +57,21 @@ describe('useProviderConnections', () => {
     await waitFor(() => expect(result.current).toEqual([connection]));
   });
 
-  it('ante un fallo se queda en [] y loguea la causa, sin reintentar', async () => {
+  // 28/12: sin conexiones, el pedido sale con la activa y su modelo por defecto en vez del elegido.
+  it('si el motor no contesta valen las últimas que se supieron', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ connections: [connection] }))));
+    const before = renderHook(() => useProviderConnections());
+    await waitFor(() => expect(before.result.current).toEqual([connection]));
+    before.unmount();
+
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Load failed'); }));
+    const { result } = renderHook(() => useProviderConnections());
+    expect(result.current).toEqual([connection]);
+    await waitFor(() => expect(warn).toHaveBeenCalled());
+    expect(result.current).toEqual([connection]);
+  });
+
+  it('ante un fallo sin haber sabido nunca se queda en [] y loguea la causa, sin reintentar', async () => {
     const fetchMock = vi.fn(
       async () =>
         new Response(JSON.stringify({ detail: 'host no disponible' }), {

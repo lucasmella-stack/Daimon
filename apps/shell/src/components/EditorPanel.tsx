@@ -6,9 +6,7 @@ import { cloneCommand, withoutCredentials } from "../app/git";
 import { notify, promptText } from "../app/notify";
 import { teamChoiceFor, type AgentModelChoice } from "../app/agentModels";
 import { teamOption, useTeamSelection } from "../app/teamChoice";
-import { listCliAgents } from "../app/cliAgentsApi";
-import { logger } from "../app/logger";
-import { installedPrograms, useProgramSelection, type ProgramOption } from "../app/programChoice";
+import { activeProgram, useInstalledPrograms, useProgramSelection } from "../app/programChoice";
 import {
   parseAgentInputCommand,
   type AgentAttachment,
@@ -304,24 +302,13 @@ export function EditorPanel({
   // El Equipo elegido en el selector: mientras lo esté, las corridas del
   // editor piden `team`; elegir un modelo concreto lo suelta.
   const [teamSelected, selectTeam] = useTeamSelection();
-  // Claude Code como opción del selector, si está instalado en esta máquina. Se relee al abrir
-  // el desplegable: se puede instalar con la app abierta.
   // Las tareas de la corrida en una columna al costado, como en Work.
   const [tasksPaneOpen, setTasksPaneOpen] = useState(false);
   const [programSelected, selectProgram] = useProgramSelection();
-  const [programs, setPrograms] = useState<ProgramOption[]>([]);
-  const refreshPrograms = useCallback(() => {
-    listCliAgents()
-      .then(({ clis }) => setPrograms(installedPrograms(clis)))
-      // Un host viejo o caído no ofrece programas; el resto del selector sigue igual.
-      .catch((error: unknown) => {
-        logger.warn("editor: no se pudo saber qué programas hay instalados", error);
-        setPrograms([]);
-      });
-  }, []);
-  useEffect(refreshPrograms, [refreshPrograms]);
-  // Guardado pero ya desinstalado: no viaja.
-  const activeProgram = programs.some((item) => item.id === programSelected) ? programSelected : null;
+  // Claude Code como opción del selector, si está instalado en esta máquina. Se relee al abrir
+  // el desplegable: se puede instalar con la app abierta.
+  const [programs, refreshPrograms] = useInstalledPrograms();
+  const program = activeProgram(programSelected, programs);
   const team = useMemo(
     () => teamOption(modelTags.tags, providerConnections, modelTags.error),
     [modelTags.tags, modelTags.error, providerConnections],
@@ -354,7 +341,7 @@ export function EditorPanel({
 
   const needsFolder = workspace === "" && isInstalledApp();
   const claudeConnectors = useClaudeConnectorCount(
-    activeProgram?.startsWith("claude-code") && !needsFolder && !isLocalWorkspaceId(workspace) ? workspace : null,
+    program?.startsWith("claude-code") && !needsFolder && !isLocalWorkspaceId(workspace) ? workspace : null,
   );
 
   // Una carpeta abierta desde el navegador no tiene ruta en el host: esa terminal abre en la raíz.
@@ -611,7 +598,7 @@ export function EditorPanel({
           cloudModelId: selectedCloudModelId,
           connections: providerConnections,
           team: teamSelected,
-          program: activeProgram,
+          program,
         }),
       );
       // Sin cartel verde en el cuadro: el aviso de la corrida, justo arriba, ya dice que arrancó y
@@ -974,7 +961,7 @@ export function EditorPanel({
           teamSelected={teamSelected}
           onSelectTeam={selectTeam}
           programs={programs}
-          selectedProgram={activeProgram}
+          selectedProgram={program}
           onSelectProgram={selectProgram}
           onOpenModelSelect={() => {
             modelTags.refresh();
@@ -1141,6 +1128,7 @@ export function EditorPanel({
               onCloneRepo: () => void cloneRepo(),
             }}
             git={{
+              repo: needsFolder ? "Sin carpeta" : folderLabel,
               appendOutput: (line) => terminal.notify(line),
               model: modelId,
               onTreeChanged: () => void filesApi.refresh(),

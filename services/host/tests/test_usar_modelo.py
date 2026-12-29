@@ -10,7 +10,18 @@ import pytest
 
 from daimon_host import usar_modelo
 from daimon_host.model_catalog import catalog_model
-from daimon_host.usar_modelo import Layout, UseError, active_model, apply, plan, read_env, revert, set_env_value, switch
+from daimon_host.usar_modelo import (
+    Layout,
+    UseError,
+    active_model,
+    apply,
+    has_local_model,
+    plan,
+    read_env,
+    revert,
+    set_env_value,
+    switch,
+)
 
 
 def _install(layout: Layout, model_id: str, folder: str = "catalogo") -> None:
@@ -53,6 +64,23 @@ def test_el_modelo_en_uso_sale_de_los_dos_interruptores(layout: Layout) -> None:
     layout.plain_config.write_text("DAIMON_LLM_GGUF=/m/qwen3-1.7b-q8.gguf\n", encoding="utf-8")
     layout.selection_file.write_text("DAIMON_LLM_PROVIDER=ollama\n", encoding="utf-8")
     assert active_model(layout) is None
+
+
+def test_sabe_si_esta_pc_tiene_un_modelo_propio(layout: Layout) -> None:
+    assert has_local_model(layout)  # Daimon-O
+    set_env_value(layout.env_file, "DAIMON_LOCAL_NUCLEO", "0")
+    assert not has_local_model(layout)  # recién instalada: nada configurado ni en el disco
+
+    # Uno puesto a mano también cuenta, aunque no sea del catálogo; el archivo tiene que estar.
+    mine = layout.models / "mi modelo.gguf"
+    layout.plain_config.write_text(f"DAIMON_LLM_GGUF='{mine}'\n", encoding="utf-8")
+    assert not has_local_model(layout)
+    mine.write_bytes(b"x")
+    assert has_local_model(layout)
+
+    layout.plain_config.unlink()
+    layout.selection_file.write_text("DAIMON_LLM_PROVIDER=ollama\n", encoding="utf-8")
+    assert has_local_model(layout)
 
 
 def test_un_modelo_de_un_motor_recibe_su_perfil_con_lo_bajado_y_el_motor_instalado(layout: Layout) -> None:

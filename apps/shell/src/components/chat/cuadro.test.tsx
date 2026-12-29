@@ -70,6 +70,15 @@ describe("splitCuadros", () => {
 });
 
 describe("el cuadro en la burbuja del chat", () => {
+  it.each([
+    { writing: true, dice: "Dibujando el cuadro…", caso: "mientras lo escribe" },
+    { writing: undefined, dice: "El cuadro quedó sin terminar.", caso: "si la respuesta se cortó ahí" },
+  ])("un cuadro a medias dice «$dice» $caso", ({ writing, dice }) => {
+    const content = `Mirá:\n\n${block(EMBALSE).slice(0, 60)}`;
+    render(<MessageBubble message={{ role: "assistant", content }} index={1} writing={writing} />);
+    expect(screen.getByText(/cuadro/).textContent).toBe(dice);
+  });
+
   it("dibuja los pasos y las definiciones, sin el bloque crudo", () => {
     const content = `Te lo muestro.\n\n${block(EMBALSE)}`;
     render(<MessageBubble message={{ role: "assistant", content }} index={0} />);

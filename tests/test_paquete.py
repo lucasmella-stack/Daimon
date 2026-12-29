@@ -47,6 +47,19 @@ class App:
     def version(self, value: str) -> None:
         (self.app / "VERSION").write_text(value, encoding="utf-8")
 
+    def slow_engine(self) -> None:
+        """Al prender, el motor tarda un segundo en atender."""
+        script = self.app / "programa/scripts/daimon"
+        script.write_text(
+            script.read_text(encoding="utf-8")
+            + f'''if [ "$1" = up ]; then
+  . services/host/.env; sleep 1; echo "motor listo" >> "{self.calls}"
+  exec timeout 5 python3 -m http.server --bind 127.0.0.1 "$DAIMON_HOST_PYTHON_PORT" > /dev/null 2>&1
+fi
+''',
+            encoding="utf-8",
+        )
+
     def run(self, *args: str, ok: bool = True) -> str:
         env = {"PATH": os.environ["PATH"], "HOME": str(self.home.parent), "DAIMON_APP_DIR": str(self.app)}
         done = subprocess.run(
@@ -75,6 +88,7 @@ def app(tmp_path: Path) -> App:
 
 
 def test_la_primera_vez_deja_todo_listo_en_la_carpeta_de_la_persona_y_abre(app: App) -> None:
+    started = time.monotonic()
     app.run()
     values = app.values()
     assert sorted(app.log(2)) == ["up", f"ventana host={values['DAIMON_HOST_PORT']} voz={values['DAIMON_VOICE_PORT']}"]
@@ -88,6 +102,8 @@ def test_la_primera_vez_deja_todo_listo_en_la_carpeta_de_la_persona_y_abre(app: 
     assert app.env_file.stat().st_mode & 0o077 == 0
     assert app.home.stat().st_mode & 0o077 == 0
     assert (app.home / "carpeta.txt").read_text().strip() == str(app.repo), "por la carpeta el desinstalador reconoce los motores"
+    app.run()  # la misma versión, otro día
+    assert time.monotonic() - started < 10, "sólo la que recién se actualizó espera al motor"
 
 
 def test_actualizar_apaga_lo_viejo_cambia_el_programa_y_respeta_lo_de_la_persona(app: App) -> None:
@@ -190,7 +206,11 @@ def test_el_informe_de_wsl_no_lleva_el_nombre_ni_la_carpeta(tmp_path: Path) -> N
 
 @pytest.mark.parametrize("arguments", [["reabrir"], []], ids=["con el botón", "instalada a mano"])
 def test_la_version_nueva_cierra_la_ventana_vieja_y_abre_la_suya(app: App, arguments: list[str]) -> None:
-    """El programa que corre ya se reemplazó en el disco y Linux lo da por borrado."""
+    """El programa que corre ya se reemplazó en el disco y Linux lo da por borrado.
+
+    La suya espera al motor: recién actualizada no recuerda qué modelo estaba elegido y el primer pedido
+    salía con otro.
+    """
     app.run()
     app.log(2)
     window = app.app / "bin/daimon-desktop"
@@ -206,10 +226,12 @@ def test_la_version_nueva_cierra_la_ventana_vieja_y_abre_la_suya(app: App, argum
         window.write_text(script, encoding="utf-8")
         window.chmod(0o755)
         app.version("2")
+        app.slow_engine()
         assert old.poll() is None
         app.run(*arguments)
         assert old.wait(timeout=5) != 0 and other.poll() is None
-        assert sum(line.startswith("ventana") for line in app.log(5)) == 2
+        *_, engine, opened = app.log(6)
+        assert engine == "motor listo" and opened.startswith("ventana")
         assert (app.repo / "VERSION").read_text(encoding="utf-8") == "2"
     finally:
         old.kill()

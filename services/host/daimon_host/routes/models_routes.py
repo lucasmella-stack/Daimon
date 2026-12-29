@@ -17,11 +17,12 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, Body, HTTPException
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse
 
 from ..backends.local_switch import LocalSwitchError
 from ..backends.ollama import is_ollama_id
 from ..escalation import _cloud_model_override
+from ..live_response import LiveResponse
 
 log = logging.getLogger(__name__)
 
@@ -184,7 +185,7 @@ def build_models_router(state: Any, *, client_factory: ClientFactory | None = No
 
 def _relay_stream(
     make_client: ClientFactory, url: str, headers: dict[str, str], payload: dict[str, Any]
-) -> StreamingResponse:
+) -> LiveResponse:
     """Open the upstream stream first so a failing status becomes a 502, not a broken 200.
 
     Two things can go wrong before the generator takes ownership of the
@@ -225,4 +226,4 @@ def _relay_stream(
             stream.__exit__(None, None, None)
             client.close()
 
-    return StreamingResponse(relay(), media_type="text/event-stream")
+    return LiveResponse(relay(), media_type="text/event-stream")

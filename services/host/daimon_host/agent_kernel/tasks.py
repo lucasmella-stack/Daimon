@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Callable, Collection
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -175,13 +176,15 @@ class _TasksLeasesMixin(_SessionsRunsMixin):
             self._event(conn, run_id, run_id, "run.paused")
             return self.snapshot(run_id, conn=conn)
 
-    def _recover_expired(self, conn: sqlite3.Connection, run_id: str) -> None:
+    def _recover_expired(self, conn: sqlite3.Connection, run_id: str, alive: Collection[str]) -> None:
         expired = conn.execute(
             "SELECT id FROM agent_task WHERE run_id=? AND status IN ('leased','running') "
             "AND lease_expires_at IS NOT NULL AND lease_expires_at < ?",
             (run_id, _now()),
         ).fetchall()
         for row in expired:
+            if row[0] in alive:
+                continue
             conn.execute(
                 "UPDATE agent_task SET status='ready',lease_owner=NULL,lease_expires_at=NULL,"
                 "updated_at=?,version=version+1 WHERE id=?",
@@ -189,7 +192,18 @@ class _TasksLeasesMixin(_SessionsRunsMixin):
             )
             self._event(conn, run_id, row[0], "task.ready", {"reason": "lease_expired"})
 
-    def lease_next(self, run_id: str, request: LeaseRequest) -> dict[str, Any] | None:
+    def lease_next(
+        self,
+        run_id: str,
+        request: LeaseRequest,
+        has_room: Callable[[str], bool] = lambda _agent_id: True,
+        alive: Collection[str] = (),
+    ) -> dict[str, Any] | None:
+        """Toma la próxima tarea lista de la corrida, de las que `has_room` deja entrar (por agente).
+
+        `alive` son las que quien pide sigue corriendo: con el plazo vencido no se dan por perdidas.
+        Al volver de una suspensión el reloj salta y vencen todas de golpe.
+        """
         with self._lock, self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             run = conn.execute("SELECT status,surface FROM agent_run WHERE id=?", (run_id,)).fetchone()
@@ -199,7 +213,7 @@ class _TasksLeasesMixin(_SessionsRunsMixin):
                 raise ValueError("esta corrida no se ejecuta: el correo se aprueba o se descarta")
             if run[0] != "running":
                 raise ValueError("run must be running before a worker can lease tasks")
-            self._recover_expired(conn, run_id)
+            self._recover_expired(conn, run_id, alive)
             rows = conn.execute(
                 "SELECT * FROM agent_task WHERE run_id=? AND status='ready' ORDER BY created_at",
                 (run_id,),
@@ -211,7 +225,12 @@ class _TasksLeasesMixin(_SessionsRunsMixin):
             ).fetchall():
                 active_scopes.update(json.loads(active[0]))
             selected = next(
-                (row for row in rows if not active_scopes.intersection(json.loads(row["write_scopes_json"]))),
+                (
+                    row
+                    for row in rows
+                    if has_room(row["agent_id"])
+                    and not active_scopes.intersection(json.loads(row["write_scopes_json"]))
+                ),
                 None,
             )
             if selected is None:

@@ -129,6 +129,10 @@ export function BotChatView({ bots, voice }: { bots: BotsApi; voice?: BotChatVoi
     setPcOpen(false);
   }, [bots.activeThread]);
 
+  // El selector dice con qué se va a contestar: se relee al abrir la charla, que pudo cambiar en Cerebro.
+  const { refreshModels } = bots;
+  useEffect(refreshModels, [refreshModels]);
+
   // El bot pidió que tomes su computadora (una clave, un pago…): se abre al costado.
   useEffect(() => {
     if (bots.computerRequest) setPcOpen(true);
@@ -251,7 +255,7 @@ export function BotChatView({ bots, voice }: { bots: BotsApi; voice?: BotChatVoi
       <header className="@container/charla flex shrink-0 items-center gap-3 border-b border-edge px-4 py-3">
         {isCreator || !bot ? (
           <>
-            {isCreator && <BrandMark className="h-9 w-9 shrink-0 object-contain" />}
+            {isCreator && <BrandMark className="h-9 w-9 shrink-0" />}
             <h1 className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{name}</h1>
           </>
         ) : (
@@ -320,7 +324,7 @@ export function BotChatView({ bots, voice }: { bots: BotsApi; voice?: BotChatVoi
         {empty && (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             {isCreator ? (
-              <BrandMark className="h-[72px] w-[72px] object-contain" />
+              <BrandMark className="h-[72px] w-[72px]" />
             ) : (
               bot && <BotAvatar eyeStyle={bot.eye_style} shellColor={bot.shell_color} size={72} />
             )}
@@ -344,6 +348,7 @@ export function BotChatView({ bots, voice }: { bots: BotsApi; voice?: BotChatVoi
             <TurnMessage
               key={entry.message.id}
               message={entry.message === freshReply ? { ...freshReply, content: revealed } : entry.message}
+              writing={entry.message === freshReply && revealed.length < freshReply.content.length}
               index={index}
               onRetry={entry.message === lastTurn && bots.canRetry ? () => void bots.retry() : undefined}
             />
@@ -351,7 +356,7 @@ export function BotChatView({ bots, voice }: { bots: BotsApi; voice?: BotChatVoi
         )}
 
         {bots.streaming ? (
-          <MessageBubble message={{ role: "assistant", content: revealed }} index={-1} />
+          <MessageBubble message={{ role: "assistant", content: revealed }} index={-1} writing />
         ) : (
           bots.busy && (
             <p role="status" className="animate-pulse px-1 text-xs text-ink-faint">
@@ -462,7 +467,7 @@ export function BotChatView({ bots, voice }: { bots: BotsApi; voice?: BotChatVoi
                       <BotModelPicker
                         value={isCreator ? bots.settings : bot && { model: bot.model, effort: bot.effort }}
                         catalog={bots.catalog}
-                        onOpen={bots.refreshCatalog}
+                        onOpen={bots.refreshModels}
                         label={`Modelo de ${name}`}
                         onChange={(next) => {
                           if (isCreator) void bots.setSettings(next);
@@ -536,7 +541,17 @@ export function BotChatView({ bots, voice }: { bots: BotsApi; voice?: BotChatVoi
   );
 }
 
-function TurnMessage({ message, index, onRetry }: { message: BotMessage; index: number; onRetry?: () => void }) {
+function TurnMessage({
+  message,
+  index,
+  writing,
+  onRetry,
+}: {
+  message: BotMessage;
+  index: number;
+  writing: boolean;
+  onRetry?: () => void;
+}) {
   if (message.role === "event") {
     return <p className="text-center text-2xs text-ink-faint">{message.content}</p>;
   }
@@ -546,7 +561,7 @@ function TurnMessage({ message, index, onRetry }: { message: BotMessage; index: 
   const time = botMessageTime(message.created_at);
   return (
     <div>
-      <MessageBubble message={{ role: message.role, content: message.content }} index={index} />
+      <MessageBubble message={{ role: message.role, content: message.content }} index={index} writing={writing} />
       {time && (
         // La hora, debajo y del lado de quien habló.
         <p className={`mt-1 px-1 text-2xs text-ink-faint ${message.role === "user" ? "text-right" : ""}`}>{time}</p>

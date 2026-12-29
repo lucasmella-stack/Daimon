@@ -4,6 +4,7 @@ import type { Bot, BotChanges, BotDraft, BotModelCatalog, BotsListing, BotsSetti
 
 import { botsClient } from "./client";
 import { useBotNotices } from "./useBotNotices";
+import { repeat } from "../daimon/repeat";
 
 /** Cada cuánto se vuelve a mirar la lista: lo que pasó en el escritorio aparece solo. */
 const LIST_POLL_MS = 20_000;
@@ -104,12 +105,12 @@ export function BotsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
     refreshCatalog();
-    const timer = setInterval(() => void refresh(), LIST_POLL_MS);
+    const stop = repeat(refresh, LIST_POLL_MS);
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") void refresh();
     });
     return () => {
-      clearInterval(timer);
+      stop();
       subscription.remove();
     };
   }, [refresh, refreshCatalog]);

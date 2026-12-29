@@ -140,6 +140,17 @@ _CLAUDE_ANSWER_TOOLS = "Read,Glob,Grep,WebSearch,WebFetch,ToolSearch"
 _CLAUDE_ANSWER_ALLOWED = f"WebFetch,WebSearch,{_MISMEM_READ}"
 
 
+#: Cuánto espera Claude Code a los conectores, en milisegundos. Medido con el programa real (2.1.354, 28/12):
+#: por defecto no arranca hasta que contesten todos o pasen 30 s, en cada pedido, y al que tarda más lo deja
+#: afuera. Así arranca a los 20 s como mucho y el lento se suma solo cuando termina; los programas, de a diez
+#: y no de a tres (cinco de 8 s cada uno: 9 s en vez de 18).
+_CONNECTOR_WAITS = {
+    "CLAUDE_CODE_MCP_STARTUP_WAIT_MS": "20000",
+    "MCP_TIMEOUT": "60000",
+    "MCP_SERVER_CONNECTION_BATCH_SIZE": "10",
+}
+
+
 def _claude_connectors(
     env: dict[str, str], folder: Path | None = None, *, read_only: bool = False
 ) -> tuple[list[str], list[str]]:
@@ -177,6 +188,8 @@ def _claude_connectors(
         logger.warning("claude: no se pudieron guardar los conectores (%s); arranca sin ellos", type(exc).__name__)
         return strict, []
     env.update(lent.secrets)
+    # Lo que la persona tenga puesto en su entorno gana.
+    env.update({name: value for name, value in _CONNECTOR_WAITS.items() if name not in env})
     return [*strict, "--mcp-config", str(target)], lent.tools
 
 
@@ -315,6 +328,8 @@ class _CodingCliMixin(_ExecutorBase):
                 "--output-format",
                 "stream-json",
                 "--verbose",
+                # Con cada pedacito que escribe, para distinguir «está pensando» de «no contesta».
+                "--include-partial-messages",
                 *model_args,
                 *session,
                 *connectors,
@@ -331,7 +346,15 @@ class _CodingCliMixin(_ExecutorBase):
                 on_report=partial(progress.report, task_id) if task_id else None,
                 on_step=partial(progress.record, task_id) if task_id else None,
             )
-            code, _stderr = await self.cli_line_runner(args, workspace, env, self._cli_timeout(context), stream.feed)
+            if lent_tools:
+                stream.connecting()
+            watch = asyncio.create_task(stream.watch())
+            try:
+                code, _stderr = await self.cli_line_runner(
+                    args, workspace, env, self._cli_timeout(context), stream.feed
+                )
+            finally:
+                watch.cancel()
             return code, stream
 
         code, stream = await attempt(session_args)
