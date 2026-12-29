@@ -2,13 +2,14 @@
 
     ensayo.py <carpeta del programa> [paso ...]
 
-La app tiene que estar abierta. Le habla por las mismas puertas que la ventana: la voz dice una frase y el
+`boton` se pide aparte: actualiza la app a ENSAYO_PAQUETE. La app tiene que estar abierta. Le habla por las mismas puertas que la ventana: la voz dice una frase y el
 oído la escribe, chatea con una nube de mentira que vive acá, programa en un repo, le pone un horario a un
 bot, y baja y usa un modelo local. Deja lo que probó en la carpeta de la persona: es para una compu descartable.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -337,6 +338,89 @@ def modelo(app: App) -> str:
     return f"listo en {ready:.0f} s; contestó en {time.monotonic() - started:.1f} s: «{said.strip()[:90]}»"
 
 
+class GitHub(BaseHTTPRequestHandler):
+    """La página de versiones de Daimon, con una sola: la 99.0.0, que trae `package`."""
+
+    package: Path
+
+    def log_message(self, *_args) -> None:
+        pass
+
+    def do_HEAD(self) -> None:
+        self.send_response(302)
+        self.send_header("Location", "/releases/tag/v99.0.0")
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        name = self.path.rpartition("/")[2]
+        assert name in ("SHA256SUMS", self.package.name), self.path
+        self.send_response(200)
+        if name == "SHA256SUMS":
+            with self.package.open("rb") as file:
+                digest = hashlib.file_digest(file, "sha256").hexdigest()
+            self.end_headers()
+            self.wfile.write(f"{digest}  {self.package.name}\n".encode())
+            return
+        self.send_header("Content-Length", str(self.package.stat().st_size))
+        self.end_headers()
+        with self.package.open("rb") as file:
+            shutil.copyfileobj(file, self.wfile, 1024 * 1024)
+
+
+def launcher(app: App, action: str) -> None:
+    command = ["daimon", action]
+    if WINDOWS:
+        script = str(app.program / "scripts/daimon.ps1")
+        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass"]
+        command += ["-File", script, action]
+    quiet = subprocess.DEVNULL
+    subprocess.run(
+        command, stdin=quiet, stdout=quiet, stderr=quiet, timeout=240, check=True
+    )
+
+
+def boton(app: App) -> str:
+    """El botón de actualizar, de la versión 0.0.1 a la de ENSAYO_PAQUETE, con un GitHub de mentira.
+
+    Se corre con un Python que no sea el de la app: al actualizar, ése se reemplaza.
+    """
+    GitHub.package = Path(os.environ["ENSAYO_PAQUETE"])
+    github = ThreadingHTTPServer(("127.0.0.1", 0), GitHub)
+    threading.Thread(target=github.serve_forever, daemon=True).start()
+    # La app mira siempre el GitHub de Daimon: a esta copia, que se va a reemplazar, se le cambia la dirección.
+    source = app.program / "services/host/daimon_host/app_update.py"
+    text, real = (
+        source.read_text(encoding="utf-8"),
+        "https://github.com/lucasmella-stack/Daimon",
+    )
+    assert text.count(f'"{real}"') == 1, "app_update.py ya no dice la dirección así"
+    text = text.replace(real, f"http://127.0.0.1:{github.server_port}")
+    source.write_text(
+        text.replace("RETRY_SECS = 60.0", "RETRY_SECS = 1.0"), encoding="utf-8"
+    )
+    for compiled in source.parent.glob("__pycache__/app_update.*"):
+        compiled.unlink()
+    if WINDOWS:  # en Linux la versión es la del paquete: ahí se instala antes uno viejo
+        (app.program / "VERSION").write_text("0.0.1 ensayo\n", encoding="utf-8")
+    launcher(app, "down")
+    launcher(app, "up")
+
+    def report() -> dict:
+        app.update = app.ask("GET", "/v1/app-update", timeout=5)
+        return app.update
+
+    until(lambda: report()["available"], 90, "el aviso de la versión nueva")
+    assert app.update["current"] == "0.0.1", app.update
+    started = time.monotonic()
+    app.ask("POST", "/v1/app-update")
+    try:
+        until(lambda: report()["current"] != "0.0.1", 300, "la versión nueva")
+    except AssertionError as error:
+        raise AssertionError(f"{error}; {app.update}") from None
+    assert real in source.read_text(encoding="utf-8"), "el programa no se reemplazó"
+    return f"quedó {app.update['current']} en {time.monotonic() - started:.0f} s"
+
+
 def ventana(app: App) -> str:
     """Lo mismo que `nube`, pero escrito en la ventana de verdad. WebView2 se deja manejar; WebKitGTK, no."""
     from playwright.sync_api import sync_playwright
@@ -372,13 +456,14 @@ STEPS = {
     step.__name__: step
     for step in (abre, servicios, voz, oido, nube, codigo, horario, modelo)
 }
+APART = {"boton": boton}
 if WINDOWS:
     STEPS["ventana"] = ventana
 
 
 def main() -> int:
     app = App(Path(sys.argv[1]))
-    chosen = [STEPS[name] for name in sys.argv[2:]] or list(STEPS.values())
+    chosen = [(STEPS | APART)[name] for name in sys.argv[2:]] or list(STEPS.values())
     failed = 0
     for step in chosen:
         started = time.monotonic()

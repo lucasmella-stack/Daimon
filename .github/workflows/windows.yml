@@ -114,9 +114,38 @@ jobs:
           path: prueba
           retention-days: 7
 
+  # El paquete de Ubuntu, que es lo que va adentro de WSL, y uno igual pero más viejo para probar el botón.
+  deb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Armar el paquete
+        run: |
+          DAIMON_PAQUETE_MEMORIA=14g scripts/paquete/armar-deb.sh nuevo
+          mv nuevo/*.deb nuevo/daimon-amd64.deb
+      - name: Uno anterior
+        run: |
+          mkdir anterior && dpkg-deb -R nuevo/daimon-amd64.deb suelto
+          sed -i 's/^Version: .*/Version: 0.0.1/' suelto/DEBIAN/control
+          echo '0.0.1 ensayo' > suelto/usr/lib/daimon/VERSION
+          dpkg-deb --root-owner-group -Zzstd -z1 -b suelto anterior/daimon-amd64.deb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deb
+          path: |
+            nuevo
+            anterior
+          retention-days: 7
+
   # Daimon para Linux adentro de Windows: sin WSL, con WSL pero sin ningún Linux, y con un Ubuntu ya en uso.
   wsl:
-    needs: instalador
+    needs: [instalador, deb]
     runs-on: windows-2025
     timeout-minutes: 50
     strategy:
@@ -131,8 +160,12 @@ jobs:
         with:
           name: instalador
           path: salida
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: deb
+          path: deb
       - name: Usarlo
-        run: ./scripts/paquete/windows/probar-wsl.ps1 salida/daimon-windows-wsl.exe ${{ matrix.caso }}
+        run: ./scripts/paquete/windows/probar-wsl.ps1 salida/daimon-windows-wsl.exe ${{ matrix.caso }} deb/nuevo/daimon-amd64.deb deb/anterior/daimon-amd64.deb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -2,10 +2,13 @@
 #   nueva     un Windows sin WSL
 #   pelada    con WSL y sin ningún Linux adentro
 #   conocida  con un Ubuntu que la persona ya usa: su cuenta y su configuración tienen que quedar como estaban
-# Lo instala, lo usa (ensayo.py, adentro de Ubuntu), lo pone de nuevo con la app abierta y lo saca.
+# Lo instala, lo usa (ensayo.py, adentro de Ubuntu), lo pone de nuevo con la app abierta y lo saca. Usa el Daimon
+# publicado; con un .deb nuevo y otro anterior, instala el anterior y pasa al nuevo con el botón de actualizar.
 param(
     [Parameter(Mandatory)][string]$Instalador,
-    [Parameter(Mandatory)][ValidateSet("nueva", "pelada", "conocida")][string]$Caso
+    [Parameter(Mandatory)][ValidateSet("nueva", "pelada", "conocida")][string]$Caso,
+    [string]$Nuevo,
+    [string]$Anterior
 )
 
 $ErrorActionPreference = "Stop"
@@ -14,6 +17,12 @@ $ErrorActionPreference = "Stop"
 $Instalador = (Resolve-Path $Instalador).Path
 $env:WSL_UTF8 = "1"
 $env:DAIMON_SIN_PREGUNTAS = "1"
+# Desde Linux, D:\a\x.deb es /mnt/d/a/x.deb.
+function En-Linux([string]$Ruta) {
+    $entera = (Resolve-Path $Ruta).Path
+    "/mnt/$($entera.Substring(0, 1).ToLower())$($entera.Substring(2).Replace('\', '/'))"
+}
+if ($Anterior) { $env:DAIMON_ORIGEN = En-Linux $Anterior }
 $P = "$env:LOCALAPPDATA\daimon-wsl"
 $accesos = "Desktop", "Programs" | ForEach-Object { Join-Path ([Environment]::GetFolderPath($_)) "Daimon (WSL).lnk" }
 
@@ -79,6 +88,17 @@ Start-Sleep 10
 Foto "abierto-$Caso"
 Get-Process msrdc, wslg -ErrorAction Ignore | Select-Object ProcessName, Id, MainWindowTitle | Format-Table | Out-Host
 if ($script:fallas) { Adentro "tail -n 40 ~/.local/share/daimon-app/programa/.daimon-runtime/run/*.log"; exit 1 }
+if ($Nuevo) {
+    # Con el Python de Ubuntu: al actualizar, el de la app se reemplaza.
+    $guion = (& wsl.exe -d $distro --exec wslpath "$repo\scripts\paquete\ensayo.py").Trim()
+    $env:DAIMON_ORIGEN = En-Linux $Nuevo
+    Adentro "ENSAYO_PAQUETE='$env:DAIMON_ORIGEN' python3 $guion ~/.local/share/daimon-app/programa boton" 2>&1 | Out-Host
+    if ($LASTEXITCODE) { $script:fallas++ }
+    Ensayar "abre"
+    Start-Sleep 5
+    Foto "actualizado-$Caso"
+    Adentro "daimon --version"
+}
 if ($Caso -eq "pelada") { Ensayar @() } else { Ensayar "servicios", "voz", "nube", "codigo" }
 
 Paso "ponerlo de nuevo, con la app abierta"

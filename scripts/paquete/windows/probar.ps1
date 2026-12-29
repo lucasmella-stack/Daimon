@@ -58,9 +58,9 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
 $P = "$env:LOCALAPPDATA\daimon-app\programa"
 $python = "$P\services\host\.venv\Scripts\python.exe"
 
-function Ensayar([string]$Titulo, [string[]]$Pasos) {
+function Ensayar([string]$Titulo, [string[]]$Pasos, [string]$Con = $python) {
     $env:ENSAYO_CAPTURA = "$prueba\ventana-$Titulo.png"
-    & $python -X utf8 "$repo\scripts\paquete\ensayo.py" $P @Pasos 2>&1 | Out-Host
+    & $Con -X utf8 "$repo\scripts\paquete\ensayo.py" $P @Pasos 2>&1 | Out-Host
     if ($LASTEXITCODE) { $script:fallas++ }
 }
 function Get-Vivos { @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$P\*" }) }
@@ -96,10 +96,17 @@ Ver "no queda nada prendido" (-not (Get-Vivos)) ((Get-Vivos).Name -join ", ")
 Start-Process "$P\Daimon.exe"
 Ensayar "reabierto" "abre", "servicios", "voz"
 
-Paso "actualizarlo con la app abierta"
-$salida = Correr $Instalador "/SILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$prueba\actualizar.txt`""
-Ver "instalador" ($salida -like "0 *") $salida
+Paso "actualizarlo con su botón"
+# Con otro Python: el de la app se reemplaza, y antes el instalador corta a quien lo esté usando.
+$aparte = "$env:TEMP\python-aparte"
+robocopy (Split-Path $python) $aparte /E /XD site-packages /NFL /NDL /NJH /NJS /NP | Out-Null
+$env:ENSAYO_PAQUETE = $Instalador
+$ventana_antes = (Get-Process Daimon).Id
+Ensayar "boton" "boton" "$aparte\python.exe"
 Ensayar "actualizado" "abre", "servicios", "voz"
+$ventana_ahora = @(Get-Process Daimon -ErrorAction Ignore).Id
+Ver "una sola ventana, y es otra" ($ventana_ahora.Count -eq 1 -and $ventana_ahora[0] -ne $ventana_antes) "$ventana_antes → $ventana_ahora"
+Foto "actualizado"
 Ver "las claves y los puertos siguen" ((Get-FileHash "$P\services\host\.env").Hash -eq $env_antes.Hash)
 Ver "sus datos siguen" ((Get-ChildItem "$env:LOCALAPPDATA\daimon-app\datos" -Recurse -File).Count -ge $charlas) "$charlas archivos"
 Guardar-Registros "actualizado"
