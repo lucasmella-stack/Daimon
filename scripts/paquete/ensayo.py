@@ -24,12 +24,20 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
 
 WINDOWS = os.name == "nt"
 #: La página de la ventana: es quien pide, y el host sólo le contesta a ella.
 ORIGIN = "http://tauri.localhost" if WINDOWS else "tauri://localhost"
 PHRASE = "Hola, soy Daimon y vivo en tu computadora."
 MODEL = "qwen3-1.7b"
+#: Lo que el agente escribe y corre: dice si leyó el archivo y si llega al motor de Daimon, que el encierro no deja.
+LOOK = """import pathlib, socket
+with socket.socket() as door:
+    door.settimeout(3)
+    loose = door.connect_ex(("127.0.0.1", {port})) == 0
+print(pathlib.Path("saludo.txt").read_text().strip(), "suelto" if loose else "encerrado")
+"""
 
 
 class App:
@@ -94,7 +102,11 @@ def until(condition, seconds: float, what: str):
 
 
 class Cloud(BaseHTTPRequestHandler):
-    """Un proveedor con el formato de OpenAI: saluda, y si le dan herramientas escribe un archivo y corre un comando."""
+    """Un proveedor con el formato de OpenAI: saluda, y si le dan herramientas escribe dos archivos y corre uno."""
+
+    script = ""
+    #: Lo que contestó cada herramienta en la conversación más larga: después viene la de quien revisa.
+    results: ClassVar[list[str]] = []
 
     def log_message(self, *_args) -> None:
         pass
@@ -115,11 +127,19 @@ class Cloud(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        done = sum(message.get("role") == "tool" for message in asked["messages"])
+        results = [
+            json.dumps(message["content"], ensure_ascii=False)
+            for message in asked["messages"]
+            if message.get("role") == "tool"
+        ]
+        done = len(results)
         tools = {tool["function"]["name"] for tool in asked.get("tools") or []}
+        Cloud.results = max(Cloud.results, results, key=len)
+        python = "python" if WINDOWS else "python3"
         steps = [
             ("file_write", {"path": "saludo.txt", "content": "hola\n"}),
-            ("run_command", {"command": "git status --short"}),
+            ("file_write", {"path": "mirar.py", "content": self.script}),
+            ("run_command", {"command": f"{python} mirar.py"}),
         ]
         message: dict = {
             "role": "assistant",
@@ -280,6 +300,7 @@ def codigo(app: App) -> str:
     ]
     for order in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "inicio"]):
         subprocess.run([*git, *order], check=True)
+    Cloud.script, Cloud.results = LOOK.format(port=app.port["HOST"]), []
     started = time.monotonic()
     created = app.ask("POST", "/v1/agent-kernel/coding-runs", {
         "objective": "agregá un saludo", "workspace": str(folder), "run_mode": "auto", "short": True, "model_ref": "cloud",
@@ -301,7 +322,12 @@ def codigo(app: App) -> str:
     assert state["status"] == "completed", f"{state['status']}: {failed}"
     diff = app.ask("GET", f"/v1/agent-kernel/coding-runs/{run}/diff")
     assert "saludo.txt" in json.dumps(diff), json.dumps(diff)[:600]
-    return f"escribió y corrió un comando en {time.monotonic() - started:.1f} s"
+    took, said = time.monotonic() - started, Cloud.results[-1]
+    assert "hola " in said, f"el comando no corrió: {said[:600]}"
+    # En Windows todavía no hay con qué encerrar lo que corre un agente (docs/guides/beta.md).
+    assert WINDOWS or "encerrado" in said, said[:600]
+    how = "encerrado" if "encerrado" in said else "sin encierro"
+    return f"escribió y corrió un comando, {how}, en {took:.1f} s"
 
 
 def horario(app: App) -> str:

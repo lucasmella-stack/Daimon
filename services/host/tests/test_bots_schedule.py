@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 import types
 from datetime import UTC, datetime, timedelta
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pytest
 
@@ -250,3 +250,14 @@ def test_en_windows_la_hora_es_la_de_la_pc_y_no_utc(monkeypatch):
 
     monkeypatch.setenv("DAIMON_TZ", "Europe/Madrid")
     assert schedule.local_tz_name() == "Europe/Madrid"
+
+
+def test_en_windows_una_zona_que_nadie_conoce_no_frena_al_bot(monkeypatch):
+    def unknown() -> str:
+        raise ZoneInfoNotFoundError("Mid-Atlantic Standard Time")
+
+    for name in ("DAIMON_TZ", "TZ"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(schedule, "is_windows", lambda: True)
+    monkeypatch.setitem(sys.modules, "tzlocal", types.SimpleNamespace(get_localzone_name=unknown))
+    assert schedule.local_tz_name() == "UTC"

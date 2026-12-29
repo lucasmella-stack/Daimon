@@ -105,6 +105,11 @@ Paso "usarlo"
 Ensayar "en-uso" @()
 Foto "en-uso"
 Guardar-Registros "uso"
+# Con uno solo hacia la red, Windows le muestra a la persona el cartel del firewall.
+$suyos = @((Get-Vivos).ProcessId)
+$afuera = @(netstat.exe -ano | Where-Object { $_ -match "^\s*TCP\s+(\S+)\s+\S+\s+LISTENING\s+(\d+)" -and [int]$matches[2] -in $suyos } |
+        ForEach-Object { ($_.Trim() -split "\s+")[1] })
+Ver "nada escucha fuera de esta PC" ($afuera -and -not ($afuera -notmatch "^(127\.|\[::1\])")) ($afuera -join ", ")
 $env_antes = Get-FileHash "$P\services\host\.env"
 $datos = Get-Datos
 

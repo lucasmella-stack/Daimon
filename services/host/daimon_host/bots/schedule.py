@@ -105,9 +105,7 @@ def local_tz_name() -> str:
         if name:
             return name.lstrip(":")
     if is_windows():
-        from tzlocal import get_localzone_name  # Windows las llama de otra forma: «Romance Standard Time».
-
-        return get_localzone_name()
+        return _windows_tz_name()
     try:
         target = str(Path("/etc/localtime").resolve())
     except OSError:
@@ -118,6 +116,16 @@ def local_tz_name() -> str:
     # Sin zona conocida los horarios quedan en UTC: que se sepa, no que se adivine.
     logging.getLogger(__name__).warning("zona horaria de la PC desconocida (%s): los bots usan UTC", target)
     return "UTC"
+
+
+def _windows_tz_name() -> str:
+    from tzlocal import get_localzone_name  # Windows las llama de otra forma: «Romance Standard Time».
+
+    try:
+        return get_localzone_name()
+    except (LookupError, OSError) as error:
+        logging.getLogger(__name__).warning("zona horaria de la PC desconocida (%s): los bots usan UTC", error)
+        return "UTC"
 
 
 class InvalidSchedule(ValueError):
