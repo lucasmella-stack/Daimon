@@ -207,6 +207,28 @@ describe("ModelSelect: lo que no hace falta", () => {
   });
 });
 
+describe("ModelSelect: el cartelito del botón", () => {
+  // Alguien recién llegado, con el modelo de su PC, leía «cloud · mimo-v2.5-pro · sin key»: una nube que
+  // nunca eligió.
+  it.each([
+    ["local", "Claude Opus"],
+    ["cloud", "Claude Opus · cloud · mimo-v2.5-pro · sin key"],
+  ] as const)("en %s", (mode, title) => {
+    render(
+      <ModelSelect
+        models={[{ ...MODELS[1]!, provider: mode, locked: false }]}
+        selectedId="claude-opus"
+        onSelect={() => {}}
+        mode={mode}
+        onModeChange={() => {}}
+        remoteReady
+        cloudStatusText="cloud · mimo-v2.5-pro · sin key"
+      />,
+    );
+    expect(screen.getByRole("button", { name: /claude opus/i }).title.toLowerCase()).toBe(title.toLowerCase());
+  });
+});
+
 describe("ModelSelect: el mismo tamaño en Local y en Nube", () => {
   const LOCALES: ChatModelOption[] = [
     { id: "gemma", label: "Gemma 4 E4B + Daimon", provider: "local", brand: "qwen", locked: false, description: "local" },

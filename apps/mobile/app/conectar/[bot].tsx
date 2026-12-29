@@ -15,6 +15,7 @@ import { Retry } from "../../src/components/Retry";
 import { SearchField } from "../../src/components/SearchField";
 import { T } from "../../src/components/ui";
 import { colors, ICON_STROKE, radius } from "../../src/theme";
+import { repeat } from "../../src/daimon/repeat";
 
 /** Mientras se inicia sesión en el navegador, cada cuánto se mira si ya quedó. */
 const POLL_MS = 3000;
@@ -103,10 +104,10 @@ export default function BotConnect() {
         console.warn("Daimon: no se pudo mirar si ya quedó conectado:", cause);
       }
     };
-    const timer = setInterval(() => void look(), POLL_MS);
+    const stop = repeat(look, POLL_MS);
     return () => {
       alive = false;
-      clearInterval(timer);
+      stop();
     };
     // `enable` lee el bot de este render; cada cambio del bot vuelve a armar la espera.
   }, [waiting, bot]);

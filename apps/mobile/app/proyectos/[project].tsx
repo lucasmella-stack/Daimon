@@ -27,6 +27,7 @@ import { KIND_LABEL, studyPlaceholder } from "../../src/projects/study";
 import { StudyMenu, StudyResultView } from "../../src/projects/StudyView";
 import { useStudy } from "../../src/projects/useStudy";
 import { colors, ICON_STROKE, radius } from "../../src/theme";
+import { repeat } from "../../src/daimon/repeat";
 
 /** Mientras indexa, cada cuánto se relee el estado. */
 const POLL_MS = 3000;
@@ -104,8 +105,7 @@ export default function ProjectScreen() {
   const indexing = job === "queued" || job === "running";
   useEffect(() => {
     if (!indexing) return;
-    const timer = setInterval(() => void load(), POLL_MS);
-    return () => clearInterval(timer);
+    return repeat(load, POLL_MS);
   }, [indexing, load]);
 
   // Como en la PC: el documento se sube y el proyecto se vuelve a indexar solo.
@@ -331,7 +331,7 @@ export default function ProjectScreen() {
                   {exchange.question}
                 </T>
               </View>
-              {exchange.answer ? <Markup text={exchange.answer} style={styles.answer} /> : null}
+              {exchange.answer ? <Markup text={exchange.answer} style={styles.answer} writing={!exchange.done} /> : null}
               {!exchange.done && !exchange.answer && <ThinkingIndicator eyeColor={eyeColorOf(eyes)} />}
               {exchange.error && <T style={styles.error}>{exchange.error}</T>}
               {exchange.sources.length > 0 && (

@@ -5,17 +5,21 @@ import { LOCAL_TARGET } from "./modelTags";
 import { listProviderConnections, type ProviderConnection } from "./providerConnectionsApi";
 import { API_PROVIDERS, type ProviderInfo } from "./providers/catalog";
 import { getSense, getWhisper, type SenseRoute, type WhisperState } from "./sensesApi";
+import { whisperMissing } from "./whisperSummary";
+import type { HealthStatus } from "../hooks/useHealth";
 import { CLOUD_VOICE_PROFILE_ID, voiceEngineOf, type VoiceProfile } from "../voice/index.js";
 
 /** El logo de whisper.cpp: el de OpenAI en monocromo, como su cajita en Cerebro → Modelos. */
 export const WHISPER_LOGO: ProviderInfo = { id: "whisper", name: "Whisper", logo: "openai.svg", mono: true };
-export const COQUI_LOGO: ProviderInfo = { id: "coqui", name: "Coqui", logo: "coqui.svg" };
+export const COQUI_LOGO: ProviderInfo = { id: "coqui", name: "Coqui", logo: "coqui.svg", logoOnLight: "coqui-light.svg" };
 
 /** El modelo que usa un servicio de audio: cómo se llama, su logo (si tiene) y el detalle entero. */
 export interface SpeechModel {
   label: string;
   title: string;
   logo: ProviderInfo | null;
+  /** Falta instalarlo: que no ande no es una falla. */
+  missing?: boolean;
 }
 
 /** La conexión de nube elegida para un sentido; `null` si va en local o la conexión ya no sirve. */
@@ -50,16 +54,18 @@ export function transcriptionModelOf(
   const cloud = cloudOf(route, connections);
   if (cloud) return { label: cloud.model, title: `${cloud.provider} · ${cloud.model}`, logo: cloud.info };
   if (!whisper) return null;
+  if (whisperMissing(whisper)) return { label: "sin instalar", title: "whisper.cpp", logo: WHISPER_LOGO, missing: true };
   const id = whisper.running ?? whisper.chosen;
   const label = whisper.models.find((model) => model.id === id)?.label ?? id;
   return { label: `Whisper ${label}`, title: `whisper.cpp · ${label}`, logo: WHISPER_LOGO };
 }
 
 /**
- * Los modelos de voz y de transcripción para la barra del Cerebro: se preguntan una vez al montarla.
+ * Los modelos de voz y de transcripción para la barra del Cerebro: se preguntan al montarla y cuando
+ * el oído prende o se apaga (recién instalado, la barra seguía diciendo que faltaba).
  * Si el host no contesta, la línea queda sin modelo y el switch sigue diciendo si el servicio anda.
  */
-export function useSpeechModels(profile: VoiceProfile | null): { voice: SpeechModel | null; transcription: SpeechModel | null } {
+export function useSpeechModels(profile: VoiceProfile | null, hearing: HealthStatus): { voice: SpeechModel | null; transcription: SpeechModel | null } {
   const [whisper, setWhisper] = useState<WhisperState | null>(null);
   const [stt, setStt] = useState<SenseRoute | null>(null);
   const [tts, setTts] = useState<SenseRoute | null>(null);
@@ -79,7 +85,7 @@ export function useSpeechModels(profile: VoiceProfile | null): { voice: SpeechMo
     return () => {
       alive = false;
     };
-  }, []);
+  }, [hearing]);
 
   return {
     voice: profile ? voiceModelOf(profile, tts, connections) : null,

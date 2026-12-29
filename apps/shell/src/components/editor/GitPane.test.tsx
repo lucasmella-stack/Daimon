@@ -24,7 +24,7 @@ function Parent() {
   const [, setN] = useState(0);
   bump = () => setN((n) => n + 1);
   return (
-    <GitPane appendOutput={(line) => void line} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} />
+    <GitPane repo="tienda" appendOutput={(line) => void line} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} />
   );
 }
 
@@ -45,7 +45,7 @@ describe('GitPane', () => {
   it('corre git en la carpeta de la sesión, no en la raíz de Daimon', async () => {
     const tienda = '/home/ana/Documentos/tienda';
     const { rerender } = render(
-      <GitPane appendOutput={() => {}} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd={tienda} />,
+      <GitPane repo="tienda" appendOutput={() => {}} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd={tienda} />,
     );
     await act(async () => {});
     expect(runHostCommand.mock.calls.length).toBeGreaterThan(0);
@@ -53,13 +53,13 @@ describe('GitPane', () => {
 
     // Otra sesión, otra carpeta: vuelve a leer el repo de ahí.
     runHostCommand.mockClear();
-    rerender(<GitPane appendOutput={() => {}} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd="repos/otro" />);
+    rerender(<GitPane repo="tienda" appendOutput={() => {}} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd="repos/otro" />);
     await act(async () => {});
     const status = runHostCommand.mock.calls.filter(([c]) => String(c).startsWith('git status'));
     expect(status).toEqual([['git status --porcelain=v1', 'repos/otro']]);
   });
   it('una carpeta abierta desde el navegador no corre git en la raíz: avisa', async () => {
-    render(<GitPane appendOutput={() => {}} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd={null} />);
+    render(<GitPane repo="tienda" appendOutput={() => {}} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd={null} />);
     await act(async () => {});
     expect(runHostCommand).not.toHaveBeenCalled();
     expect(screen.getByText(/abierta desde el navegador/i)).toBeTruthy();
@@ -73,12 +73,12 @@ describe('GitPane', () => {
     );
     const lines: string[] = [];
     const { rerender } = render(
-      <GitPane appendOutput={(l) => lines.push(l)} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd="notas" />,
+      <GitPane repo="tienda" appendOutput={(l) => lines.push(l)} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd="notas" />,
     );
     await act(async () => {});
     expect(lines.filter((l) => l.includes('not a git repository'))).toHaveLength(1);
     // Otra carpeta que tampoco es repo, con el mismo error: también se dice.
-    rerender(<GitPane appendOutput={(l) => lines.push(l)} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd="otras" />);
+    rerender(<GitPane repo="tienda" appendOutput={(l) => lines.push(l)} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd="otras" />);
     await act(async () => {});
     expect(lines.filter((l) => l.includes('not a git repository'))).toHaveLength(2);
     runHostCommand.mockImplementation(async () => ({ exitCode: 0, stdout: '', stderr: '' }));
@@ -93,10 +93,10 @@ describe('GitPane', () => {
       return { exitCode: 0, stdout: '', stderr: '' };
     });
     const { rerender } = render(
-      <GitPane appendOutput={() => {}} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd="vieja" />,
+      <GitPane repo="tienda" appendOutput={() => {}} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd="vieja" />,
     );
     await act(async () => {});
-    rerender(<GitPane appendOutput={() => {}} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd="nueva" />);
+    rerender(<GitPane repo="tienda" appendOutput={() => {}} model="m" onTreeChanged={() => {}} onOpenFile={() => {}} cwd="nueva" />);
     await act(async () => {});
     expect(screen.getAllByText('nueva-rama').length).toBeGreaterThan(0);
     await act(async () => releaseOld());

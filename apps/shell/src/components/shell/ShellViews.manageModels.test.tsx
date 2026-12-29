@@ -92,7 +92,7 @@ function buildProps(activeView: ShellView, handleSelectView: () => void): ShellV
       routing: null,
       startedAt: null,
     },
-    voice: { isListening: false, transcript: "", voiceError: null, cancelSpeech: vi.fn() },
+    voice: { isListening: false, transcript: "", cancelSpeech: vi.fn() },
     health: { llm: "up", voice: "up" },
     harband: { enabled: false },
     automationsApi: {},

@@ -18,6 +18,8 @@ export interface ProviderInfo {
   name: string;
   /** Archivo en `/providers/`; sin logo (el personalizado) se dibuja un enchufe. */
   logo?: string;
+  /** El archivo para los temas claros, si el logo es blanco (Kimi) o muy claro (NVIDIA). */
+  logoOnLight?: string;
   /** El logo es de un solo tono (así es la marca): se pinta con el color del texto. */
   mono?: boolean;
 }
@@ -36,10 +38,10 @@ export const API_PROVIDERS: readonly ProviderInfo[] = [
   { id: "together", name: "Together AI", logo: "together.svg" },
   { id: "fireworks", name: "Fireworks", logo: "fireworks.svg" },
   { id: "cerebras", name: "Cerebras", logo: "cerebras.svg" },
-  { id: "moonshot", name: "Moonshot Kimi", logo: "moonshot.svg" },
+  { id: "moonshot", name: "Moonshot Kimi", logo: "moonshot.svg", logoOnLight: "moonshot-light.svg" },
   // La suscripción de Kimi para programar: su propia puerta, con la clave de la consola de Kimi Code.
-  { id: "kimi-code", name: "Kimi Code (suscripción)", logo: "moonshot.svg" },
-  { id: "nvidia", name: "NVIDIA NIM", logo: "nvidia.svg" },
+  { id: "kimi-code", name: "Kimi Code (suscripción)", logo: "moonshot.svg", logoOnLight: "moonshot-light.svg" },
+  { id: "nvidia", name: "NVIDIA NIM", logo: "nvidia.svg", logoOnLight: "nvidia-light.svg" },
   { id: "siliconflow", name: "SiliconFlow", logo: "siliconflow.svg" },
   { id: "huggingface", name: "Hugging Face", logo: "huggingface.svg" },
   { id: "deepinfra", name: "DeepInfra", logo: "deepinfra.svg" },

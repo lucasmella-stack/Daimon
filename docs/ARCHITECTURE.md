@@ -17,7 +17,7 @@ Los paquetes:
 
 - **`apps/shell`** — la aplicación web (React + Vite + Tailwind). La UI de todo:
   chat, editor, memoria, proyectos, ajustes.
-- **`apps/desktop`** — el envoltorio nativo Tauri 2 (0.1.1-beta.4). Empaqueta el
+- **`apps/desktop`** — el envoltorio nativo Tauri 2 (0.1.1-beta.5). Empaqueta el
   `dist` del shell y agrega las teclas globales (Alt+Z/X/C, las únicas: van por el
   portal `GlobalShortcuts`; F2 y los atajos de adentro de la app —Alt+A, Alt+H— se
   retiraron el 15/10/2026. El Rust avisa cuáles aprobó el sistema con
@@ -347,8 +347,10 @@ Por prefijo, con el conteo del perfil `full`:
   lo ve el modelo de la Vista, no el del Observador;
   `daimon_host/observer.py`), `/v1/capabilities`,
   `/v1/local/bootstrap`, `/v1/recommend`, `/v1/models*` (5: la lista, el catálogo evaluado contra el equipo — `model_catalog.py`: qué modelo entra en la placa, cuál entra justo por el procesador y cuál no, con el motivo — y la descarga de cada modelo, `POST /v1/models/{id}/download` con `/pause` y `/cancel` — `model_download.py`: baja del repo de su autor fijado a un commit, reanuda con `Range` y sólo acepta el archivo si tamaño y sha256 coinciden con los del catálogo; `scripts/daimon-o` arma Daimon-O suelto con ese mismo catálogo, sin el host: baja, instala el motor y escribe `nucleo.env` y `local-model.codigo.env` (sin una placa NVIDIA que alcance ofrece hacerlo sólo con el procesador, `instalar --sin-placa`) — `daimon_o.py` —, y levanta delante de los dos motores una sola puerta en `:8010` con un solo modelo, `daimon-o`, que elige por una regla fija entre charla y código y pasa las imágenes por la visión — `daimon_o_puerta.py`, [la guía](./guides/instalar-daimon-o.md)), `/v1/policy` (2),
-  `/v1/chat/completions`, `/v1/chat/ab`, `/v1/chat/remember` (el 👍 del chat:
-  guarda el intercambio en misMEM), `/v1/route/intent`, `/v1/devices/*` (3),
+  `/v1/chat/completions` (si el que escucha se va, el pedido al modelo se corta en el acto, también
+  mientras piensa: todo lo que se lee de otro lado y se entrega en vivo sale por `LiveResponse`,
+  `live_response.py`, y no por `StreamingResponse`, que lo deja escribiendo para nadie),
+  `/v1/chat/ab`, `/v1/chat/remember` (el 👍 del chat: guarda el intercambio en misMEM), `/v1/route/intent`, `/v1/devices/*` (3),
   `/v1/agent-context/attachments` y `/v1/push/test`.
 
 ### Host de Rust
@@ -441,8 +443,11 @@ Los módulos sólo los usa el chat: el agente de Work no los lee.
    En un turno local (sin nube posible, con conocimiento prendido y que no
    contesta el auxiliar) el **kernel** va al frente de ese system, siempre igual,
    para que `llama-server` reuse el prefijo: medido el 23/10/2026 con Gemma 4
-   E4B, 47 de 48 preguntas sobre Daimon contra 32 sin él. `DAIMON_KERNEL_RESIDENT=0`
-   lo apaga.
+   E4B, 47 de 48 preguntas sobre Daimon contra 32 sin él. Un motor que lee despacio va sin él
+   (`reading_speed.py`): sólo con procesador, la primera respuesta tardaba 2 min 15 contra 14 s
+   (Gemma 4 E4B, 28/12/2026). Decide la velocidad de las últimas lecturas largas, guardada en
+   `run/lectura.json`; sin ninguna, si hay una NVIDIA de 4 GB o más. `DAIMON_KERNEL_RESIDENT=0`
+   lo apaga y `=1` lo manda siempre.
    Las herramientas deterministas son la calculadora, el reloj y `elegir_modelos` (ver «Modelos
    del selector»). El reloj
    pone la fecha y la hora de la casa delante cuando el mensaje
@@ -548,7 +553,9 @@ Los módulos sólo los usa el chat: el agente de Work no los lee.
    conversacionales, sin imágenes ni tools. La respuesta conserva el
    identificador del modelo que realmente la produjo.
 5. **Decide local o nube.** `policy.decide()` es la política formal, con modos
-   `local_only` (default), `cloud_always` y `ask`. El modo `hybrid` (local
+   `local_only` (default), `cloud_always` y `ask`. Si nadie eligió todavía (no hay
+   `host.json`) y la PC no tiene un modelo, conectar una nube deja `cloud_always`:
+   es la única que puede contestar (`server._cloud_if_nobody_chose`). El modo `hybrid` (local
    primero, escalar solo a la nube) se retiró el 26/9/2026: el Equipo
    (Arquitecto y Peón) cubre lo mismo, y un `hybrid` guardado o enviado se lee
    como `local_only` (`policy.parse_mode`, y `normalize_mode` en host-rs). Un turno está
@@ -937,7 +944,23 @@ conceptos de UI, para que un store Postgres pueda reemplazarlo.
 las mismas leases que usaría un worker remoto, las mantiene vivas con
 heartbeats, ejecuta una capacidad y confirma artefactos y resultados por el
 store. Si el host se cae quedan leases recuperables, no un loop en memoria
-perdido. Las acciones privilegiadas (`code`, `browser`, `computer` y los
+perdido. Con el plazo vencido, lo que este mismo worker sigue corriendo no se da por perdido
+(`lease_next(alive=…)`): al volver de una suspensión el reloj salta y vencen todas de golpe.
+Los agentes de suscripción (Claude, Gemini, Codex) piensan afuera y tienen su propio cupo, de
+cuatro; los del modelo de esta computadora siguen siendo dos (`worker.queue_ahead`). La que espera
+lo dice en su `progress`.
+
+La ventana instalada abre a la vez que el motor. Lo que le pide antes de que atienda espera (`app/hostStart.ts`, sobre
+`fetch`): la puerta (host-rs) contesta 502 en el acto, casi todo se pide una sola vez al abrir y no se leía más. Lo que
+decide a qué modelo va un mensaje (programas instalados, conexiones, nube y modo) arranca con lo último que contestó el
+motor (`hooks/useLastSeen.ts`): el selector muestra lo elegido desde el primer cuadro y un pedido mandado en esos
+segundos sale con eso. No poder preguntar no cuenta como «no está».
+
+La ventana pregunta por cada corrida cada 2 s. Una respuesta vieja se descarta sólo si ya entró una
+más nueva (`replyOrder`, en `@daimon/core`), y con una sin contestar no sale otra: antes, con la
+computadora cargada, cada respuesta llegaba «vieja» y la tarea terminada seguía «trabajando».
+
+Las acciones privilegiadas (`code`, `browser`, `computer` y los
 escritores `native-coder`, `claude-code`, `codex`, `opencode-qwen` y el
 `peon` del Equipo) piden
 aprobación; `native-reviewer`, al no escribir, no la necesita.

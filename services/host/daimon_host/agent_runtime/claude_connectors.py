@@ -25,17 +25,19 @@ import logging
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from ..paths import data_dir
-from .claude_connector_tools import list_tools
+from .claude_connector_tools import list_tools, reason
 
 logger = logging.getLogger(__name__)
 
@@ -203,11 +205,13 @@ class ConnectorError(RuntimeError):
 
 
 def _entry(connector: ClaudeConnector) -> dict[str, Any] | None:
-    """Lo guardado de ese conector, si sigue siendo la misma definición. Sin `tools`, viene de la beta.3."""
-    saved = _read(lent_file()).get(connector.id)
-    if isinstance(saved, str):
-        saved = {"fingerprint": saved}
-    return saved if isinstance(saved, dict) and saved.get("fingerprint") == connector.fingerprint else None
+    """Lo guardado de ese conector, si sigue siendo la misma definición.
+
+    Los de la beta.3 no traen `tools` y cuentan como apagados: preguntárselas en la corrida la dejaba
+    muda antes de empezar, en cada pedido, mientras uno no contestara.
+    """
+    saved = _dict(_read(lent_file()).get(connector.id))
+    return saved if "tools" in saved and saved.get("fingerprint") == connector.fingerprint else None
 
 
 def is_lent(connector: ClaudeConnector) -> bool:
@@ -232,15 +236,20 @@ def turn_on(env: dict[str, str], connector: ClaudeConnector) -> None:
         ConnectorError: le falta una variable o no contestó.
     """
     missing: set[str] = set()
-    definition = resolve(connector.definition, Variables(env, connector.root), missing)
+    variables = Variables(env, connector.root)
+    definition = resolve(connector.definition, variables, missing)
     if missing:
         raise ConnectorError(f"A {connector.name} le falta {', '.join(sorted(missing))}.")
     try:
+        definition = reachable(definition, variables)
         tools = list_tools(definition, connector.root or _home(env))
     except Exception as exc:  # noqa: BLE001 — red, permiso o programa: para la persona es lo mismo
-        # Sólo el tipo: el texto del error puede traer la dirección con la clave.
-        logger.warning("claude: %s no contestó (%s)", connector.name, type(exc).__name__)
-        raise ConnectorError(f"{connector.name} no contestó.") from None
+        # `reason` sale del tipo: el texto del error puede traer la dirección con la clave.
+        said = f"{connector.name} {reason(exc, definition)}"
+        logger.warning("claude: %s", said)
+        raise ConnectorError(said) from None
+    if not tools:
+        raise ConnectorError(f"{connector.name} anda, pero no tiene ninguna herramienta para prestar.")
     entry = {
         "fingerprint": connector.fingerprint,
         "tools": tools,
@@ -292,22 +301,36 @@ class Variables:
     """De dónde sale `${NOMBRE}`: los ajustes de Claude, el host y, si falta, la terminal de la persona."""
 
     def __init__(
-        self, env: dict[str, str], root: Path | None, shell: Callable[[], dict[str, str]] = _shell_environment
+        self, env: dict[str, str], root: Path | None, shell: Callable[[], dict[str, str]] | None = None
     ) -> None:
         self._known: dict[str, str] = dict(os.environ)
         for settings in _settings(env, root):
             self._known |= {key: str(value) for key, value in _dict(settings.get("env")).items()}
         if root is not None:
             self._known["CLAUDE_PROJECT_DIR"] = str(root)
-        self._shell = shell
+        self._shell = shell or _shell_environment
         self._shell_values: dict[str, str] | None = None
 
     def get(self, name: str) -> str | None:
-        if name in self._known:
-            return self._known[name]
+        return self._known[name] if name in self._known else self.from_shell(name)
+
+    def from_shell(self, name: str) -> str | None:
+        """El valor en la terminal de la persona, aunque el host tenga otro."""
         if self._shell_values is None:
             self._shell_values = self._shell()
         return self._shell_values.get(name)
+
+
+def reachable(definition: dict[str, Any], variables: Variables) -> dict[str, Any]:
+    """Con el PATH de la terminal si el programa sólo está ahí: con nvm, `npx` no existe para lo que abre el menú."""
+    command = str(definition.get("command") or "")
+    own = _dict(definition.get("env"))
+    if not command or "/" in command or "PATH" in own or shutil.which(command):
+        return definition
+    path = variables.from_shell("PATH")
+    if not path or shutil.which(command, path=path) is None:
+        return definition
+    return {**definition, "env": {**own, "PATH": path}}
 
 
 def resolve(value: Any, variables: Variables, missing: set[str]) -> Any:
@@ -394,31 +417,31 @@ def lent_servers(env: dict[str, str], folder: Path | None, *, read_only: bool = 
     secrets = Secrets()
     sealed: list[tuple[str, dict[str, Any], Path | None]] = []
     tools: list[str] = []
+    # Una vez para todos: abrir la terminal de la persona puede tardar segundos.
+    terminal = cache(_shell_environment)
     for connector in discover(env, folder):
         entry = _entry(connector)
         if entry is None:
             continue
-        variables = Variables(env, connector.root)
+        variables = Variables(env, connector.root, terminal)
         missing: set[str] = set()
         resolve(connector.definition, variables, missing)
         if missing:
             logger.warning("claude: %s queda afuera, falta %s", connector.name, ", ".join(sorted(missing)))
             continue
-        if "tools" not in entry:
-            # Prendido en la beta.3, que lo habilitaba entero: se le pregunta ahora qué tiene.
-            try:
-                turn_on(env, connector)
-            except ConnectorError as exc:
-                logger.warning("claude: %s queda afuera", exc)
-                continue
-            entry = _entry(connector) or {}
-        reads = {tool["name"] for tool in entry.get("tools", []) if tool["reads"]}
-        allowed = [name for name in entry.get("on", []) if not read_only or name in reads]
+        reads = {tool["name"] for tool in entry["tools"] if tool["reads"]}
+        allowed = [name for name in entry["on"] if not read_only or name in reads]
         if not allowed:
             continue
         tools += [f"mcp__{connector.server}__{_NOT_IN_TOOL_NAME.sub('_', name)}" for name in allowed]
-        sealed.append((connector.server, secrets.seal(connector.definition, variables), connector.root or _home(env)))
-    own_variables = Variables(env, None)
+        sealed.append(
+            (
+                connector.server,
+                secrets.seal(reachable(connector.definition, variables), variables),
+                connector.root or _home(env),
+            )
+        )
+    own_variables = Variables(env, None, terminal)
     for name, definition in always_on(env).items():
         sealed.append((name, secrets.seal(definition, own_variables), None))
     # Al final: recién acá se sabe qué claves hay que esconderle a cada programa.

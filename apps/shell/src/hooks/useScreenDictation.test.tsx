@@ -25,7 +25,7 @@ vi.mock("../voice/WhisperSTT", () => ({
 }));
 
 const live = { onPartial: vi.fn(), onSettled: vi.fn() };
-const mount = () => renderHook(() => useScreenDictation(() => {}, live as never));
+const mount = () => renderHook(() => useScreenDictation(() => {}, live as never, () => {}));
 const ready = () => act(async () => mic.ready());
 
 beforeEach(() => {

@@ -11,9 +11,14 @@ import { colors, ICON_STROKE } from "../theme";
 /**
  * El logo de cada proveedor, los mismos archivos que usa el escritorio (`apps/shell/public/providers`,
  * catálogo en `apps/shell/src/app/providers/catalog.ts`). Metro necesita cada `require` escrito
- * entero. `mono`: logos de un solo tono por marca, que se pintan con el color del texto.
+ * entero. `mono`: logos de un solo tono por marca, que se pintan con el color del texto. `onLight`:
+ * el archivo para los temas claros, si el logo es blanco o muy claro.
  */
-const LOGOS: Record<string, { source: number; mono?: boolean }> = {
+const KIMI = {
+  source: require("../../../shell/public/providers/moonshot.svg"),
+  onLight: require("../../../shell/public/providers/moonshot-light.svg"),
+};
+const LOGOS: Record<string, { source: number; onLight?: number; mono?: boolean }> = {
   deepseek: { source: require("../../../shell/public/providers/deepseek.svg") },
   zhipu: { source: require("../../../shell/public/providers/zhipu.svg") },
   xiaomi: { source: require("../../../shell/public/providers/xiaomi.svg"), mono: true },
@@ -30,8 +35,12 @@ const LOGOS: Record<string, { source: number; mono?: boolean }> = {
   together: { source: require("../../../shell/public/providers/together.svg") },
   fireworks: { source: require("../../../shell/public/providers/fireworks.svg") },
   cerebras: { source: require("../../../shell/public/providers/cerebras.svg") },
-  moonshot: { source: require("../../../shell/public/providers/moonshot.svg") },
-  nvidia: { source: require("../../../shell/public/providers/nvidia.svg") },
+  moonshot: KIMI,
+  "kimi-code": KIMI,
+  nvidia: {
+    source: require("../../../shell/public/providers/nvidia.svg"),
+    onLight: require("../../../shell/public/providers/nvidia-light.svg"),
+  },
   siliconflow: { source: require("../../../shell/public/providers/siliconflow.svg") },
   huggingface: { source: require("../../../shell/public/providers/huggingface.svg") },
   deepinfra: { source: require("../../../shell/public/providers/deepinfra.svg") },
@@ -65,7 +74,7 @@ export function ModelLogo({ provider, size = 15 }: { provider: string | null; si
   if (!logo) return <IconCloud size={size} color={colors.inkMuted} strokeWidth={ICON_STROKE} />;
   return (
     <Image
-      source={logo.source}
+      source={(colors.light && logo.onLight) || logo.source}
       style={{ width: size, height: size }}
       contentFit="contain"
       tintColor={logo.mono ? colors.ink : undefined}

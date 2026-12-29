@@ -10,8 +10,8 @@ export function HarbandSoonView({ status, onBack }: HarbandSoonViewProps) {
   return (
     <section className="flex min-h-full flex-col items-center justify-center px-6 py-10 text-center">
       <div className="relative flex h-40 w-64 items-center justify-center">
-        <div className="absolute inset-x-10 top-14 h-14 rounded-full bg-cyan-300/12 blur-3xl" />
-        <div className="absolute inset-x-12 bottom-7 h-10 rounded-full bg-violet-400/10 blur-2xl" />
+        <div className="absolute inset-x-10 top-14 h-14 rounded-full bg-cyan-300/12 transform-gpu blur-3xl" />
+        <div className="absolute inset-x-12 bottom-7 h-10 rounded-full bg-violet-400/10 transform-gpu blur-2xl" />
         <HarbandIcon className="relative h-24 w-48 opacity-95" tone="hero" />
       </div>
 

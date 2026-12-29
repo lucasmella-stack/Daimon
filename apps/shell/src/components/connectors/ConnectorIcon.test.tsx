@@ -72,4 +72,25 @@ describe('ConnectorIcon', () => {
     expect(svg).not.toBeNull();
     expect(svg!.getAttribute('fill')).toBe('currentColor');
   });
+
+  it('en los temas claros los logos pálidos se oscurecen hasta distinguirse del blanco', () => {
+    const channel = (value: number) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    const contrast = (color: string) => {
+      const [r, g, b] = [1, 3, 5].map((at) => channel(parseInt(color.slice(at, at + 2), 16) / 255));
+      return 1.05 / (0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05);
+    };
+    for (const c of CONNECTORS) {
+      const { container, unmount } = render(<ConnectorIcon id={c.id} />);
+      const svg = container.querySelector('svg')!;
+      const color = svg.getAttribute('fill')?.startsWith('#') ? svg.getAttribute('fill')! : svg.getAttribute('stroke');
+      if (color?.startsWith('#')) {
+        const onLight = svg.style.getPropertyValue('--brand-on-light');
+        expect(contrast(onLight), c.id).toBeGreaterThan(3.3);
+        // Los que ya se veían quedan con su color oficial.
+        if (contrast(color) > 3.4) expect(onLight, c.id).toBe(color);
+        expect(svg.classList.contains('brand-logo'), c.id).toBe(true);
+      }
+      unmount();
+    }
+  });
 });

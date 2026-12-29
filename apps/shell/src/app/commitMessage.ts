@@ -1,5 +1,6 @@
 import { CHAT_BASE_URL } from '../hooks/useChat';
 import { jsonHostHeaders } from './http';
+import { modelReply, type CompletionWire } from './modelReply';
 
 const MAX_DIFF_CHARS = 6000;
 
@@ -57,8 +58,7 @@ export async function requestCommitMessage(model: string, prompt: string): Promi
     }),
   });
   if (!res.ok) return null;
-  const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  const content = data.choices?.[0]?.message?.content;
+  const content = modelReply((await res.json()) as CompletionWire);
   if (!content) return null;
   const message = extractCommitMessage(content);
   return message || null;

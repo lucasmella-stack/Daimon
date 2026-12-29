@@ -339,5 +339,6 @@ export function ragErrorText(message: string): string {
     // El reranker o MinerU no cupieron en la GPU junto al modelo de chat.
     return "La GPU se quedó sin memoria durante la búsqueda. Vuelve a intentarlo; si se repite, baja RERANKER_BATCH_SIZE o pasa el reranker a CPU (RERANKER_DEVICE=cpu).";
   }
+  if (message.startsWith("MonkeyGrab service unreachable")) return "Falta MonkeyGrab, que se instala aparte, o no está andando.";
   return RAG_ERROR_TEXTS[message] ?? message;
 }

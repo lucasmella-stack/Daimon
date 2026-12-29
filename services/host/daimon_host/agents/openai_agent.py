@@ -17,9 +17,12 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 import httpx
 
+from ..auth_middleware import is_loopback
+from ..local_model import GET_A_MODEL, NO_MODEL
 from .context_budget import TRIMMED, estimate_tokens, fit, overflow_window
 from .endpoints import AgentEndpoint
 from .loop_guard import TEXT_CALL_HINT, LoopGuard, writes_tool_calls_as_text
@@ -753,6 +756,16 @@ async def _post(
             logger.info("el modelo todavía se está cargando: se espera %.0f s y se reintenta", LOADING_POLL_S)
             await asyncio.sleep(LOADING_POLL_S)
             waited += LOADING_POLL_S
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            raise RuntimeError(_nobody_there(endpoint.base_url)) from exc
+
+
+def _nobody_there(base_url: str) -> str:
+    """Qué hacer cuando no hay con quién hablar: en esta PC falta un modelo; afuera, la red."""
+    host = urlsplit(base_url).hostname
+    if is_loopback(host):
+        return f"{NO_MODEL}. {GET_A_MODEL}"
+    return f"No me pude conectar con {host}. Fijate que haya internet y probá de nuevo."
 
 
 async def _post_once(
@@ -906,6 +919,8 @@ async def _post_stream(
             logger.info("el servidor cortó la conexión sin responder: se reintenta el pedido una vez")
             return await _post_stream(client, url, headers, payload, on_delta, on_reasoning, retry=False)
         raise RuntimeError(f"el proveedor cortó la respuesta: {exc}") from exc
+    except (httpx.ConnectError, httpx.ConnectTimeout):
+        raise  # no llegó a empezar: lo explica `_post`
     except httpx.HTTPError as exc:
         raise RuntimeError(f"el proveedor cortó la respuesta: {exc}") from exc
     if not finished:

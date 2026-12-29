@@ -29,6 +29,7 @@ const capturedProps = vi.hoisted(() => ({
   diffRunIds: [] as (string | null)[],
   diff: undefined as { checksum: string } | undefined,
   summary: undefined as { onOpenDiff: () => void; branch: string | null; workspaceLabel?: string } | undefined,
+  git: undefined as { repo: string } | undefined,
 }));
 
 // La app de escritorio y su selector nativo de carpetas, a mano en cada test.
@@ -74,8 +75,10 @@ vi.mock("./editor/PaneStackView", () => ({
     onClosePane: (pane: string) => void;
     summary: { onOpenDiff: () => void; branch: string | null };
     folder: { onOpenLocalFolder: () => void; onOpenFile: (path: string) => void };
+    git: { repo: string };
     openFilePath: string | null;
   }) => {
+    capturedProps.git = props.git;
     capturedProps.folder = props.folder;
     capturedProps.openFilePath = props.openFilePath;
     capturedProps.openPanes = props.openPanes;
@@ -491,6 +494,7 @@ describe("EditorPanel · abrir una carpeta local", () => {
       expect(capturedProps.openPanes).toContain("folder");
       expect(externalRoots.at(-1)).toBe("/home/ana/Documentos/tienda");
       expect(capturedProps.summary?.workspaceLabel).toBe("tienda");
+      expect(capturedProps.git?.repo).toBe("tienda");
       expect(capturedProps.summary?.branch).toBeNull();
     } finally {
       Object.assign(desktop, { tauri: false, picked: null });
@@ -812,9 +816,20 @@ describe("EditorPanel · la app instalada, sin carpeta elegida", () => {
     expect(screen.getByText("Abrir carpeta…")).toBeTruthy();
   });
 
+  it("el panel Git no nombra un repo hasta que hay carpeta", async () => {
+    desktop.picked = "/home/ana/tienda";
+    const { send } = open();
+    fireEvent.click(screen.getByRole("button", { name: "Git" }));
+    expect(capturedProps.git?.repo).toBe("Sin carpeta");
+    await send();
+    expect(capturedProps.git?.repo).toBe("tienda");
+  });
+
   it("en el repositorio de Daimon sigue como siempre", async () => {
     delete window.__DAIMON_PORTS__;
     const { onStartTeam, send } = open();
+    fireEvent.click(screen.getByRole("button", { name: "Git" }));
+    expect(capturedProps.git?.repo).toBe("daimon");
     await send();
     expect(desktop.pickCalls).toBe(0);
     expect((onStartTeam.mock.calls as unknown[][])[0]![1]).toBe("");

@@ -31,7 +31,6 @@ describe("MessageList: onRate recibe el índice del mensaje calificado, no siemp
         streamingReply=""
         isThinking={false}
         chatError={null}
-        voiceError={null}
         thinkingIndicator={null}
         onOpenArtifact={() => {}}
         onRate={onRate}
@@ -55,7 +54,6 @@ describe("MessageList: onRate recibe el índice del mensaje calificado, no siemp
         streamingReply=""
         isThinking={false}
         chatError={null}
-        voiceError={null}
         thinkingIndicator={null}
         onOpenArtifact={() => {}}
         onRate={onRate}
@@ -82,7 +80,6 @@ describe("MessageList: onRate recibe el índice del mensaje calificado, no siemp
         streamingReply=""
         isThinking={false}
         chatError={null}
-        voiceError={null}
         thinkingIndicator={null}
         onOpenArtifact={() => {}}
         onRate={vi.fn(async () => ({ ok: true }) as const)}
@@ -100,7 +97,6 @@ describe("MessageList: onRate recibe el índice del mensaje calificado, no siemp
         streamingReply="Criás alp"
         isThinking={true}
         chatError={null}
-        voiceError={null}
         thinkingIndicator={null}
         onOpenArtifact={() => {}}
       />,
@@ -110,4 +106,24 @@ describe("MessageList: onRate recibe el índice del mensaje calificado, no siemp
     expect(marked).toHaveLength(1);
     expect(marked[0]!.textContent).toContain("Criás alp");
   });
+});
+
+it("un cuadro a medias: el que se está escribiendo se dibuja, el de una respuesta que se paró quedó sin terminar", () => {
+  const half = '```cuadro\n{"titulo": "Un embalse", "tipo": "pas';
+  const list = (history: ChatMessage[], streamingReply: string) => (
+    <MessageList
+      history={history}
+      streamingReply={streamingReply}
+      isThinking={Boolean(streamingReply)}
+      chatError={null}
+      thinkingIndicator={null}
+      onOpenArtifact={() => {}}
+    />
+  );
+  const { rerender } = render(list([{ role: "user", content: "explicame" }], half));
+  expect(screen.getByText("Dibujando el cuadro…")).toBeTruthy();
+
+  rerender(list([{ role: "user", content: "explicame" }, { role: "assistant", content: half }], ""));
+  expect(screen.queryByText("Dibujando el cuadro…")).toBeNull();
+  expect(screen.getByText("El cuadro quedó sin terminar.")).toBeTruthy();
 });

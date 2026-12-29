@@ -31,7 +31,9 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
       <div className="flex h-dvh w-full flex-col items-center justify-center gap-4 bg-surface p-8 text-center">
         {/* Una imagen pelada: si lo que se rompió es la mascota o su skin, el
             respaldo no puede volver a montarlos. */}
-        <img src="/retro/logodaimon-256.webp" alt="" className="h-16 w-16 opacity-60" />
+        <span data-brand-mark="" className="h-16 w-16 opacity-60">
+          <img src="/retro/logodaimon-256.webp" alt="" />
+        </span>
         <h1 className="text-lg font-semibold text-ink">Algo se rompió en esta vista</h1>
         <pre className="max-w-xl overflow-auto whitespace-pre-wrap rounded-lg border border-edge bg-field p-3 text-left font-mono text-xs text-rose-300">
           {this.state.error.message}

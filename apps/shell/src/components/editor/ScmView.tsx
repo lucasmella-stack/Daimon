@@ -25,12 +25,14 @@ import { Spinner } from '../ui/Spinner';
 import { OpenInWindow } from './OpenInWindow';
 
 interface ScmViewProps {
+  /** El nombre de la carpeta en la que corre git, el mismo que dice Entorno. */
+  repo: string;
   git: GitRepoApi;
   onOpenFile: (path: string) => void;
 }
 
 /** Control de código calcado de VS Code: repo + cambios + grafo, todo local. */
-export function ScmView({ git, onOpenFile }: ScmViewProps) {
+export function ScmView({ repo, git, onOpenFile }: ScmViewProps) {
   const isDirty = git.changes.length > 0;
   return (
     <div className="flex h-full flex-col overflow-y-auto">
@@ -38,8 +40,9 @@ export function ScmView({ git, onOpenFile }: ScmViewProps) {
       <SectionLabel>Repositorios</SectionLabel>
       <div className="flex shrink-0 items-center gap-1 px-3 pb-2.5">
         <IconDeviceLaptop size={14} className="shrink-0 text-ink-faint" />
-        <span className="shrink-0 text-xs text-ink-soft">daimon</span>
-        <div className="min-w-0 flex-1" />
+        <span className="min-w-0 flex-1 truncate text-xs text-ink-soft" title={repo}>
+          {repo}
+        </span>
         <BranchSelect git={git} dirty={isDirty} />
         <SyncButton git={git} />
         <RepoMenu git={git} />

@@ -280,6 +280,18 @@ def test_los_ajustes_sobreviven_a_otra_instancia(tmp_path):
     assert BotStore(path).get_setting("model", "local") == "cloud"
 
 
+def test_sin_nada_elegido_los_bots_van_con_el_modelo_de_fabrica(tmp_path):
+    factory = ["cloud"]
+    store = BotStore(tmp_path / "bots.db", default_model=lambda: factory[0])
+    assert store.general_model() == "cloud"
+    assert _bot(store)["model"] == "cloud"
+
+    factory[0] = "local"  # se bajó un modelo
+    assert store.general_model() == "local"
+    store.set_setting("model", "cloud")
+    assert store.general_model() == "cloud"
+
+
 def test_la_ruta_por_defecto_sale_del_entorno(tmp_path, monkeypatch):
     target = tmp_path / "otra" / "bots.db"
     monkeypatch.setenv("DAIMON_BOTS_DB", str(target))

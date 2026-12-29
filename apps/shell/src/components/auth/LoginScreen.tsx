@@ -105,7 +105,7 @@ export function LoginScreen({
   }, [githubDevice, onPollGithub]);
 
   return (
-    <main className="relative flex h-full min-h-screen w-full items-center justify-center overflow-hidden bg-[#0f1117] px-4 text-ink">
+    <main data-login className="relative flex h-full min-h-screen w-full items-center justify-center overflow-hidden bg-[#0f1117] px-4 text-ink">
       <div
         aria-hidden
         className="absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(34,211,238,0.20),transparent_30%),radial-gradient(circle_at_82%_25%,rgba(99,102,241,0.24),transparent_34%),linear-gradient(145deg,#10131d,#17181b_48%,#090a0e)]"
@@ -119,7 +119,7 @@ export function LoginScreen({
         <div className="relative hidden min-h-[34rem] flex-col justify-between overflow-hidden border-r border-white/10 p-8 md:flex">
           <div className="absolute inset-0 bg-[linear-gradient(160deg,rgba(125,211,252,0.16),transparent_42%),radial-gradient(circle_at_45%_58%,rgba(255,255,255,0.09),transparent_30%)]" />
           <div className="relative">
-            <BrandMark className="mb-6 h-12 w-12 [filter:drop-shadow(0_6px_16px_rgba(0,0,0,0.35))]" />
+            <BrandMark className="mb-6 h-12 w-12" />
             <p className="text-xs font-semibold uppercase tracking-[0.36em] text-cyan-200/80">Daimon OS</p>
             <h1 className="mt-4 max-w-sm text-4xl font-semibold leading-tight text-white">
               Tu espacio de trabajo queda protegido antes de levantar servidores.

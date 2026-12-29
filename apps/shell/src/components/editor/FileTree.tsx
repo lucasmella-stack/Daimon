@@ -105,7 +105,7 @@ export function FileTree({ files, loaded, loadError, selectedPath, onSelectFile,
           className={`flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left text-xs transition ${
             isSelected
               ? 'bg-field text-ink'
-              : 'text-ink-soft hover:bg-edge hover:text-zinc-100'
+              : 'text-ink-soft hover:bg-edge hover:text-ink'
           }`}
           style={{ paddingLeft: `${level * 12 + 20}px` }}
         >

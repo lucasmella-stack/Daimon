@@ -212,10 +212,21 @@ body {
 }
 
 /* El logo lleva sombra: se engancha a la marca y no al nombre del archivo, que
-   cambia con el personaje (con el src de antes, la sombra se perdió sola). */
-img[data-brand-mark],
-img[src="/retro/logodaimon-256.webp"] {
-  filter: drop-shadow(0 0 18px rgba(0, 0, 0, 0.25));
+   cambia con el personaje (con el src de antes, la sombra se perdió sola).
+   Es una caja escondida debajo del monitor y no un `filter`: WebKitGTK 2.52 pinta un cuadrado
+   negro en la esquina de la ventana cuando repinta lejos de un elemento con `drop-shadow` o
+   `blur`. En los temas claros tapaba el ☰ con sólo pasarle el mouse (28/12/2026). */
+[data-brand-mark],
+[data-brand-mark] > img {
+  position: relative;
+}
+
+[data-brand-mark]::before {
+  content: "";
+  position: absolute;
+  inset: 5% 9% 9%;
+  border-radius: 12%;
+  box-shadow: 0 0 36px 2px rgb(0 0 0 / 0.25);
 }
 
 .login-screen-shadow {

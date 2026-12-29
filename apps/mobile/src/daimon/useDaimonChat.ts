@@ -14,6 +14,7 @@ import { chatsClient } from "../bots/client";
 import type { ModelChoice } from "../components/ModelPicker";
 import { followTurn, NEW_TRACE, traceTurn, wasCut } from "./followTurn";
 import { readTurnContext } from "./systemPrompt";
+import { repeat } from "./repeat";
 
 /** Qué charla se estaba mirando: la pestaña Daimon vuelve ahí. */
 const REMEMBER_KEY = "daimon.mobile.chat";
@@ -170,8 +171,7 @@ export function useDaimonChat(): DaimonChat {
 
   useEffect(() => {
     if (!remoteBusy || sendingHere || !activeId) return;
-    const timer = setInterval(() => void load(activeId), BUSY_POLL_MS);
-    return () => clearInterval(timer);
+    return repeat(() => load(activeId), BUSY_POLL_MS);
   }, [activeId, load, remoteBusy, sendingHere]);
 
   const mark = useCallback((chatId: string, on: boolean) => {

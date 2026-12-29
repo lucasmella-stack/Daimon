@@ -40,7 +40,7 @@ from .backends import Backend, ChatMessage, build_cloud_backend, build_local_bac
 from .bots.proposals import MailProposals
 from .bots.routes import build_bots_router
 from .bots.server_tools import ServerTools
-from .bots.store import BotStore, normalizar_cuenta
+from .bots.store import DEFAULT_MODEL_REF, BotStore, normalizar_cuenta
 from .capabilities import ProductProfile, resolve_product_profile
 
 # Backwards-compat re-exports: these all lived in server.py before the split
@@ -61,7 +61,7 @@ from .coding_workflow import (
     build_coding_workflow_router,
     external_roots_from_env,
 )
-from .config import load_config, save_config
+from .config import CloudConfig, HostConfig, default_config_path, load_config, save_config
 from .d_control_client import load_d_control_config
 from .d_control_gate import start_d_control_gate
 from .escalation import (  # noqa: F401
@@ -92,7 +92,7 @@ from .origins import (
 from .paths import DAIMON_ROOT, _knowledge_spore_dir  # noqa: F401
 from .phone.routes import build_phone_router, door_bind, door_enabled, door_port
 from .phone.store import PhoneStore
-from .policy import EscalationPolicy
+from .policy import EscalationMode, EscalationPolicy
 from .presets import (  # noqa: F401
     _CLOUD_GENERIC_MODEL_IDS,
     _CLOUD_PROVIDER_MODEL_IDS,
@@ -331,6 +331,27 @@ def _computadora_del_bot(computadoras: Any, boveda: Any = None) -> Callable[[str
         return ComputerTools(computadoras, bot_id, boveda=boveda) if existe else None
 
     return armar
+
+
+def _cloud_if_nobody_chose(state: AppState) -> None:
+    """Sin un modelo en esta PC, contesta la nube que se conectó: antes seguía el local, que no estaba.
+
+    Sólo si nadie eligió todavía, que es cuando nace `host.json`: a quien dijo «En mi PC» no se le manda
+    nada afuera, aunque el modelo se le esté bajando."""
+    from . import usar_modelo
+
+    if (state.config_path or default_config_path()).exists() or usar_modelo.has_local_model():
+        return
+    save_config(HostConfig(policy=EscalationPolicy(mode=EscalationMode.CLOUD_ALWAYS)), state.config_path)
+
+
+def _default_bot_model(state: AppState) -> str:
+    """Con qué piensan los bots si nadie lo eligió: el modelo de esta PC. Quien instaló sólo con la nube
+    no tiene ninguno y su primer bot no contestaba: ése va con la nube, como su Charla."""
+    from . import usar_modelo
+
+    cloud = state.config().policy.mode is EscalationMode.CLOUD_ALWAYS
+    return "cloud" if cloud and not usar_modelo.has_local_model() else DEFAULT_MODEL_REF
 
 
 def _mcp_del_bot(store: BotStore, conexiones: Any, propuestas: Any = None) -> Callable[[str], Any] | None:
@@ -774,6 +795,12 @@ def create_app(
         save_config(cfg, state.config_path)
         return get_policy()
 
+    def use_cloud(cloud: CloudConfig) -> None:
+        state.cloud_backend = _cloud_backend_from_config(cloud)
+        # Otra conexión u otra key pueden ver otros modelos.
+        clear_cloud_models()
+        _cloud_if_nobody_chose(state)
+
     if product_profile.module_enabled("cloud"):
         app.include_router(build_cloud_router(state))
         app.include_router(
@@ -785,15 +812,7 @@ def create_app(
                 openrouter_redirect_uri=_redirect_correo()
                 .replace("127.0.0.1", "localhost")
                 .replace("/v1/mail/oauth/callback", "/v1/provider-connections/openrouter/callback"),
-                on_activate=(
-                    None
-                    if cloud_backend_was_injected
-                    else lambda cloud: (
-                        setattr(state, "cloud_backend", _cloud_backend_from_config(cloud)),
-                        # Otra conexión u otra key pueden ver otros modelos.
-                        clear_cloud_models(),
-                    )
-                ),
+                on_activate=None if cloud_backend_was_injected else use_cloud,
             )
         )
     app.include_router(build_d_control_router(config_path=state.config_path))
@@ -986,6 +1005,7 @@ def create_app(
                 pr_lookup=SessionPrLookup(),
                 on_session_deleted=coding_workflow.discard_session_copy,
                 session_has_unintegrated_changes=coding_workflow.session_copy_has_changes,
+                queue_ahead=agent_worker.queue_ahead,
             )
         )
         app.include_router(build_coding_workflow_router(coding_workflow))
@@ -1060,7 +1080,7 @@ def create_app(
                 )
             )
         # Los bots corren sobre el mismo agente nativo: van con el módulo de agentes.
-        bot_store = BotStore()
+        bot_store = BotStore(default_model=lambda: _default_bot_model(state))
         app.state.bot_store = bot_store
         mailbox_for = _buzon_de_correo_para_bots(bot_store, mail, mail_vault, imap_boveda)
         # Los correos que proponen los bots (etapa 3): sólo con correo en el host; sin él no hay propuestas.

@@ -537,6 +537,7 @@ export function ProjectsPanel({
           asideOpen={!asideHidden}
           onToggleAside={empty ? undefined : toggleAside}
           title={activeProject?.name ?? "Proyectos"}
+          help={activeProject ? undefined : "Subí documentos y preguntá: Daimon contesta y muestra de dónde lo sacó."}
           detail={activeProject ? projectSummary(activeProject, ragStatus) : undefined}
           onNewChat={activeId && mode === "rag" ? () => openChat(activeId, null) : undefined}
           canStartNew={turns.length > 0}
@@ -552,21 +553,18 @@ export function ProjectsPanel({
             )}
             <div className="mx-auto flex h-full max-w-md flex-col justify-center gap-3">
               {empty ? (
-                <>
-                  <p className="text-sm text-ink-muted">Subí documentos y preguntá: Daimon contesta y muestra de dónde lo sacó.</p>
-                  <form onSubmit={handleCreate} className="flex items-center gap-2">
-                    <input
-                      value={newName}
-                      onChange={(event) => setNewName(event.target.value)}
-                      placeholder="Nombre del proyecto"
-                      aria-label="Nombre del proyecto"
-                      className="min-w-0 flex-1 rounded-lg bg-field px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
-                    />
-                    <Button type="submit" variant="primary" disabled={busy === "create" || !newName.trim()}>
-                      {busy === "create" ? "Creando…" : "Crear proyecto"}
-                    </Button>
-                  </form>
-                </>
+                <form onSubmit={handleCreate} className="flex items-center gap-2">
+                  <input
+                    value={newName}
+                    onChange={(event) => setNewName(event.target.value)}
+                    placeholder="Nombre del proyecto"
+                    aria-label="Nombre del proyecto"
+                    className="min-w-0 flex-1 rounded-lg bg-field px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                  />
+                  <Button type="submit" variant="primary" disabled={busy === "create" || !newName.trim()}>
+                    {busy === "create" ? "Creando…" : "Crear proyecto"}
+                  </Button>
+                </form>
               ) : projectsLoaded ? (
                 <p className="text-center text-sm text-ink-faint">Elegí un proyecto.</p>
               ) : null}

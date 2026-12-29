@@ -20,7 +20,7 @@ vi.mock('./MessageBubble', async (original) => {
 import { MessageList as RealList } from './MessageList';
 
 const MessageList = (props: Partial<Parameters<typeof RealList>[0]> & { history: ChatMessage[] }) => (
-  <RealList streamingReply="" isThinking={false} chatError={null} voiceError={null} thinkingIndicator={null} onOpenArtifact={() => {}} {...props} />
+  <RealList streamingReply="" isThinking={false} chatError={null} thinkingIndicator={null} onOpenArtifact={() => {}} {...props} />
 );
 
 afterEach(() => {

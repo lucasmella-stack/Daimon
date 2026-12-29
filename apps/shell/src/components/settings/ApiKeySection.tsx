@@ -260,7 +260,7 @@ export function ApiKeySection({ apiKeys, onUpdate, onHostSynced, chatRoute, befo
       setLabel("");
       setBaseUrl("");
       setDefaultModel("");
-      setMessage("Conectado: la credencial quedó en el host y ya se usa en Chat y Editor.");
+      setMessage("Conectado: sus modelos ya salen en los selectores.");
       // Los modelos se traen en el mismo gesto; si el catálogo falla, la conexión queda igual.
       // Anotada como ya pedida: si no, el efecto de arriba la vuelve a pedir tras el refresh.
       asked.current.add(created.id);

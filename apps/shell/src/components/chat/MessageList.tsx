@@ -14,7 +14,6 @@ interface MessageListProps {
   liveStats?: LiveStreamStats | null;
   isThinking: boolean;
   chatError: string | null;
-  voiceError: string | null;
   /** Rendered while a turn is in flight and nothing has streamed yet. */
   thinkingIndicator: ReactNode;
   onOpenArtifact: (artifact: ArtifactData) => void;
@@ -81,7 +80,6 @@ export function MessageList({
   liveStats,
   isThinking,
   chatError,
-  voiceError,
   thinkingIndicator,
   onOpenArtifact,
   onRate,
@@ -136,10 +134,9 @@ export function MessageList({
       onScroll={onScroll}
       className="scroll-thick flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3 pr-20"
     >
-      {(chatError || voiceError) && (
+      {chatError && (
         <div className="grid gap-2 md:grid-cols-2 mb-1">
-          {chatError && <ErrorCard title="Sesión" message={chatError} />}
-          {voiceError && <ErrorCard title="Voz local" message={voiceError} />}
+          <ErrorCard title="Sesión" message={chatError} />
         </div>
       )}
       {history.map((message, index) => (
@@ -165,6 +162,7 @@ export function MessageList({
         <MessageBubble
           message={{ role: "assistant", content: streamingReply, private: true }}
           liveStats={liveStats}
+          writing
           index={-1}
           onOpenArtifact={onOpenArtifact}
         />

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BotConnectionError, BotThreadNotFound, type BotMessage, type BotTurnEvent, type MailProposal } from "@daimon/core";
+import { BotConnectionError, BotThreadNotFound, replyOrder, type BotMessage, type BotTurnEvent, type MailProposal } from "@daimon/core";
 
 import { followTurn, NEW_TRACE, traceTurn, wasCut } from "../daimon/followTurn";
 import { useBots } from "./BotsProvider";
 import { botsClient } from "./client";
+import { repeat } from "../daimon/repeat";
 
 /** Cada cuánto se vuelve a mirar un hilo que el host dice que sigue contestando. */
 const BUSY_POLL_MS = 2000;
@@ -81,9 +82,9 @@ export function useBotThread(threadId: string): BotThread {
 
   const alive = useRef(true);
   const sendingRef = useRef(false);
-  // Sólo la última lectura de la charla puede escribir: una que salió antes de un
-  // envío volvería con la charla de antes y pisaría el mensaje recién mandado.
-  const loadSeq = useRef(0);
+  // Una lectura vieja de la charla no pisa a otra más nueva, y la que salió antes de un
+  // envío (o de cambiar de hilo) se descarta: volvería con la charla de antes.
+  const [readOrder] = useState(replyOrder);
   // Lo mismo para los correos: como en el escritorio, sólo la lectura más nueva escribe.
   const proposalSeq = useRef(0);
   // Si el host decía que el hilo estaba ocupado en la lectura anterior: al terminar se relee los correos.
@@ -117,8 +118,8 @@ export function useBotThread(threadId: string): BotThread {
   );
 
   const load = useCallback(async () => {
-    const seq = ++loadSeq.current;
-    const current = () => alive.current && loadSeq.current === seq;
+    const turn = readOrder.start();
+    const current = () => alive.current && readOrder.accept(turn);
     try {
       const result = await botsClient.fetchMessages(threadId);
       if (!current()) return;
@@ -135,22 +136,22 @@ export function useBotThread(threadId: string): BotThread {
     } finally {
       if (current()) setLoading(false);
     }
-  }, [threadId, loadProposals]);
+  }, [threadId, loadProposals, readOrder]);
 
   // Al abrir el hilo (y al cambiar de hilo) se leen la charla y sus correos.
   useEffect(() => {
     alive.current = true;
+    readOrder.discardPending();
     void load();
     void loadProposals();
     return () => {
       alive.current = false;
     };
-  }, [load, loadProposals]);
+  }, [load, loadProposals, readOrder]);
 
   useEffect(() => {
     if (sending) return;
-    const timer = setInterval(() => void load(), remoteBusy ? BUSY_POLL_MS : IDLE_POLL_MS);
-    return () => clearInterval(timer);
+    return repeat(load, remoteBusy ? BUSY_POLL_MS : IDLE_POLL_MS);
   }, [remoteBusy, sending, load]);
 
   const apply = useCallback(
@@ -195,7 +196,7 @@ export function useBotThread(threadId: string): BotThread {
       if (sendingRef.current) return { sent: false, reply: null };
       sendingRef.current = true;
       setSending(true);
-      loadSeq.current += 1; // una lectura en vuelo es de antes de este turno
+      readOrder.discardPending(); // una lectura en vuelo es de antes de este turno
       setLoading(false);
       setTurnError(null);
       setStreaming("");
@@ -250,7 +251,7 @@ export function useBotThread(threadId: string): BotThread {
       }
       return { sent: trace.askedId !== null, reply };
     },
-    [apply, load, loadProposals, refresh, threadId],
+    [apply, load, loadProposals, readOrder, refresh, threadId],
   );
 
   const approveProposal = useCallback(

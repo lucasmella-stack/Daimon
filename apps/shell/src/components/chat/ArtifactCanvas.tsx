@@ -20,6 +20,8 @@ export type { ArtifactData } from './artifacts.js';
 
 interface ArtifactCanvasProps {
   artifact: ArtifactData;
+  /** La respuesta de la que sale todavía se está escribiendo. */
+  writing?: boolean;
   onClose: () => void;
   /** El canvas ocupa toda la ventana (el chat se esconde). */
   expanded?: boolean;
@@ -38,7 +40,7 @@ const VIEWPORT_WIDTHS: Record<ViewportSize, number> = {
  * Live preview canvas for HTML/CSS/JS artifacts.
  * Renders in a sandboxed iframe — same concept as Claude Artifacts or Gemini Canvas.
  */
-export function ArtifactCanvas({ artifact, onClose, expanded = false, onToggleExpanded }: ArtifactCanvasProps) {
+export function ArtifactCanvas({ artifact, writing = false, onClose, expanded = false, onToggleExpanded }: ArtifactCanvasProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [viewport, setViewport] = useState<ViewportSize>('desktop');
   const [copied, setCopied] = useState(false);
@@ -239,9 +241,9 @@ export function ArtifactCanvas({ artifact, onClose, expanded = false, onToggleEx
         {failed ? (
           <div className="flex h-full flex-col gap-2">
             <p className="shrink-0 text-xs text-ink-faint">
-              El prototipo no tiene nada que mostrar — suele pasar cuando la
-              respuesta quedó cortada por la mitad. Este es el código que llegó;
-              pedile que lo complete y volvé a abrirlo.
+              {writing
+                ? 'Todavía lo está escribiendo.'
+                : 'El prototipo no tiene nada que mostrar — suele pasar cuando la respuesta quedó cortada por la mitad. Este es el código que llegó; pedile que lo complete y volvé a abrirlo.'}
             </p>
             <pre className="min-h-0 flex-1 overflow-auto rounded-xl border border-edge bg-field p-3 text-xs leading-relaxed text-ink-soft">
               <code>{artifact.html || '(vacío)'}</code>

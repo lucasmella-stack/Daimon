@@ -25,6 +25,7 @@ import { SelectKey } from "../components/controls";
 import { T } from "../components/ui";
 import { colors, radius } from "../theme";
 import { GroupLabel } from "./agentes/parts";
+import { repeat } from "../daimon/repeat";
 
 
 /** Mientras el oído baja o reinicia, se vuelve a pedir seguido. */
@@ -116,8 +117,7 @@ export function StackView({ embedded = false }: { embedded?: boolean } = {}) {
   const working = Boolean(state.whisper?.restarting || state.whisper?.models.some((model) => model.download?.state === "downloading"));
   useEffect(() => {
     if (!working) return;
-    const timer = setInterval(() => void refresh(), BUSY_POLL_MS);
-    return () => clearInterval(timer);
+    return repeat(refresh, BUSY_POLL_MS);
   }, [working, refresh]);
 
   const act = async (action: () => Promise<unknown>) => {

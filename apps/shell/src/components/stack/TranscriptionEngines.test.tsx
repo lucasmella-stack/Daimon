@@ -55,6 +55,14 @@ describe('TranscriptionEngines: la cajita de whisper.cpp', () => {
     expect(within(box).getByRole('button', { name: 'Instalar Medium' })).toBeTruthy();
   });
 
+  it('sin instalar no es una falla: el punto queda gris y no naranja', async () => {
+    api.getWhisper.mockResolvedValue(state({ running: null, models: [model('small', 'Small', false), model('medium', 'Medium', false)] }));
+    render(<TranscriptionEngines />);
+    await waitFor(() => expect(tile().textContent).toContain('sin instalar'));
+    expect(tile().querySelector('.bg-slate-400')).toBeTruthy();
+    expect(tile().querySelector('.bg-amber-500')).toBeNull();
+  });
+
   // "En uso" es el que anda de verdad: uno elegido que todavía no arrancó sigue ofreciendo "Usar".
   it('marca en uso el modelo que anda, no el elegido', async () => {
     api.getWhisper.mockResolvedValue(state({ chosen: 'medium', running: 'small', models: [model('small', 'Small', true), model('medium', 'Medium', true)] }));

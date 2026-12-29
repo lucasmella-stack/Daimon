@@ -16,7 +16,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from .backends import Backend, BackendResult, ChatMessage, has_image, message_text
+from .chat_window import TOO_LONG
 from .cloud_models import is_listed
+from .local_model import GET_A_MODEL, NO_MODEL
 from .policy import LEGACY_MODES, EscalationAction, EscalationMode, EscalationPolicy
 from .presets import (
     _CLOUD_PROVIDER_MODEL_ALIASES,
@@ -232,8 +234,13 @@ def _stream_cloud(
     return (yield from stream(messages, model=override, **kwargs))
 
 
-def _policy_for_request(policy: EscalationPolicy, routing_mode: str | None) -> EscalationPolicy:
-    """Apply the per-turn model selector without mutating persisted policy."""
+def _policy_for_request(
+    policy: EscalationPolicy, routing_mode: str | None, *, cloud_connected: bool = True
+) -> EscalationPolicy:
+    """Apply the per-turn model selector without mutating persisted policy.
+
+    «Nube» elegida y ninguna conectada todavía: contesta el de esta PC, que es lo que muestra el
+    desplegable. Pedir la nube en el mensaje (`routing_mode`) sí falla a la vista."""
     if routing_mode == "cloud":
         mode = EscalationMode.CLOUD_ALWAYS
     elif routing_mode == "local":
@@ -241,6 +248,8 @@ def _policy_for_request(policy: EscalationPolicy, routing_mode: str | None) -> E
     elif routing_mode in LEGACY_MODES:
         # Un modo retirado ("hybrid") que todavía manda un cliente viejo.
         mode = LEGACY_MODES[routing_mode]
+    elif policy.mode is EscalationMode.CLOUD_ALWAYS and not cloud_connected:
+        mode = EscalationMode.LOCAL_ONLY
     else:
         return policy
     return EscalationPolicy(
@@ -248,6 +257,26 @@ def _policy_for_request(policy: EscalationPolicy, routing_mode: str | None) -> E
         error_threshold=policy.error_threshold,
         confidence_threshold=policy.confidence_threshold,
         escalate_on_low_confidence=policy.escalate_on_low_confidence,
+    )
+
+
+def _nobody_answers(
+    local_result: BackendResult, messages: list[ChatMessage], *, cloud_connected: bool
+) -> ResolvedReply:
+    """Sin modelo en la PC y sin una nube elegida: dice cómo seguir."""
+    asked = next((m for m in reversed(messages) if m.role == "user"), None)
+    cannot, how = "todavía no puedo contestarte", GET_A_MODEL
+    if asked is not None and has_image(asked.content):
+        # Una imagen no va a la nube del chat: sólo a la que se elige para ver.
+        cannot, how = "no puedo ver la imagen", "En Cerebro → Modelos → Visión podés elegir uno de la nube que la vea."
+    elif cloud_connected:
+        how = "Tenés una nube conectada: elegila en el desplegable de modelos."
+    return ResolvedReply(
+        f"{NO_MODEL}, así que {cannot}. {how}",
+        "admit_unsure",
+        "local",
+        local_result.model_id,
+        requested_model_id=local_result.requested_model_id,
     )
 
 
@@ -344,6 +373,8 @@ def _resolve_action(
                     cloud_error=reason,
                     requested_model_id=local_result.requested_model_id,
                 )
+        if local_result.offline:
+            return _nobody_answers(local_result, messages, cloud_connected=False)
         # Honest about the misconfiguration instead of pretending.
         return ResolvedReply(
             local_result.content or "Necesitaría escalar a un modelo en la nube, pero no hay uno configurado.",
@@ -355,9 +386,11 @@ def _resolve_action(
         )
 
     if local_result.offline:
+        return _nobody_answers(local_result, messages, cloud_connected=cloud_backend is not None)
+
+    if local_result.too_long:
         return ResolvedReply(
-            "No hay ningún modelo encendido en esta computadora, así que todavía no puedo contestarte. "
-            "En Cerebro → Modelos podés conectar uno de la nube con tu clave, o instalar el local.",
+            TOO_LONG,
             "admit_unsure",
             "local",
             local_result.model_id,

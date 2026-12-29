@@ -2,6 +2,8 @@ import { useGitRepo } from '../../hooks/useGitRepo';
 import { ScmView } from './ScmView';
 
 export interface GitPaneProps {
+  /** El nombre de la carpeta de la sesión, para decir de qué repo son los cambios. */
+  repo: string;
   /** Para los mensajes de git (clone, checkout...) en la terminal. */
   appendOutput: (line: string) => void;
   model: string;
@@ -29,11 +31,11 @@ export function GitPane({ cwd, ...rest }: GitPaneProps) {
   return <RepoPane {...rest} cwd={cwd} />;
 }
 
-function RepoPane({ appendOutput, model, onTreeChanged, onOpenFile, cwd }: GitPaneProps & { cwd?: string }) {
+function RepoPane({ repo, appendOutput, model, onTreeChanged, onOpenFile, cwd }: GitPaneProps & { cwd?: string }) {
   const git = useGitRepo({ appendOutput, onTreeChanged, model, cwd });
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <ScmView git={git} onOpenFile={onOpenFile} />
+      <ScmView repo={repo} git={git} onOpenFile={onOpenFile} />
     </div>
   );
 }

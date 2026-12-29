@@ -108,7 +108,15 @@ abrir() {
     > "$RUN/desktop-start.log" 2>&1 < /dev/null &
   local linea
   while IFS= read -r linea; do export "${linea?}"; done < <(grep -E '^DAIMON_[A-Z_]+_PORT=[0-9]+$' "$ENV_FILE")
+  # Recién actualizada, la ventana no recuerda qué modelo estaba elegido: sin el motor muestra otro y el pedido sale con ése.
+  if [ -n "$ANTERIOR" ] && [ "$ANTERIOR" != "$(cat "$APP/VERSION")" ]; then esperar_motor; fi
   exec "$APP/bin/daimon-desktop" "$@"
+}
+
+# Hasta 20 s: si el motor no arranca, la ventana abre igual y dice qué pasa.
+esperar_motor() {
+  local limite=$((SECONDS + 20))
+  until curl -s -m 2 -o /dev/null "http://127.0.0.1:$DAIMON_HOST_PYTHON_PORT/health" || [ "$SECONDS" -ge "$limite" ]; do sleep 0.2; done
 }
 
 # Cierra la ventana de esta persona. Recién actualizado, el programa que corre ya no está en el disco y
@@ -141,6 +149,7 @@ case "${1:-}" in
   -h|--help) echo "daimon                abre la app"; echo "daimon status|logs|up|down|restart"; exit 0 ;;
 esac
 if [ "${1:-}" = reabrir ]; then cerrar_ventana; shift; fi
+ANTERIOR="$(cat "$REPO/VERSION" 2> /dev/null || true)"
 # Fuera de un `if`: adentro bash ignora los errores de la función y seguiría con el programa a medio copiar.
 set +e
 detalle="$(set -e; preparar 2>&1)"

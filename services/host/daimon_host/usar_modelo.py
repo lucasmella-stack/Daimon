@@ -162,6 +162,22 @@ def active_model(layout: Layout | None = None) -> str | None:
     return None
 
 
+def has_local_model(layout: Layout | None = None) -> bool:
+    """Si esta PC tiene un modelo propio para arrancar: del catálogo, puesto a mano o de Ollama.
+
+    Sale de la configuración y no de preguntarle al motor: mientras el modelo se carga, ya lo tiene.
+    """
+    layout = layout or Layout()
+    env = read_env(layout.env_file)
+    if env.get(NUCLEO_KEY, "").strip() == "1":
+        return True
+    if "ollama" in (read_env(layout.selection_file).get(PROVIDER_KEY), env.get(PROVIDER_KEY)):
+        return True
+    # Sin nada configurado, `start-llm.sh` arranca el de fábrica si está en el disco.
+    served = read_env(layout.plain_config).get("DAIMON_LLM_GGUF") or layout.models / str(_PLAIN["gemma-4-e4b"]["gguf"])
+    return Path(served).is_file()
+
+
 def find_engine(layout: Layout) -> Path:
     """El llama-server con que arrancar un modelo: el que instaló `daimon-o`, el que ya se usa, o
     el del sistema."""

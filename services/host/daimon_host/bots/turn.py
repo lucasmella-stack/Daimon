@@ -35,10 +35,8 @@ from .persona import bot_system, creator_system, memory_block, now_block
 from .schedule import local_tz_name
 from .store import (
     BOTS_EFFORT_SETTING,
-    BOTS_MODEL_SETTING,
     CREATOR_NAME,
     CREATOR_THREAD,
-    DEFAULT_MODEL_REF,
     BotNotFound,
     BotStore,
     DraftNotPending,
@@ -388,7 +386,7 @@ class BotTurns:
 
     def model_ref(self) -> str:
         """El modelo general: el del creador y con el que nace un bot."""
-        return self.store.get_setting(BOTS_MODEL_SETTING, DEFAULT_MODEL_REF)
+        return self.store.general_model()
 
     def effort(self) -> str:
         """El esfuerzo general; vacío = el que use el proveedor."""

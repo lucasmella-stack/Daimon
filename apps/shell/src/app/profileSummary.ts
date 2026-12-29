@@ -11,6 +11,7 @@
  */
 import { CHAT_BASE_URL } from '../hooks/useChat';
 import { jsonHostHeaders } from './http';
+import { modelReply, type CompletionWire } from './modelReply';
 import { MAX_PROFILE_ENTRY_CHARS } from './profile';
 
 export const SUMMARY_TIMEOUT_MS = 15_000;
@@ -74,8 +75,7 @@ export async function summarizeAnswer(question: string, answer: string, options:
       }),
     });
     if (!res.ok) return literal;
-    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    const summary = cleanSummary(data.choices?.[0]?.message?.content ?? '');
+    const summary = cleanSummary(modelReply((await res.json()) as CompletionWire) ?? '');
     return summary || literal;
   } catch {
     return literal;

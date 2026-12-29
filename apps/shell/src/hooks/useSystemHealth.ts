@@ -31,7 +31,8 @@ export function useSystemHealth(): SystemHealthState {
     let timer: number | null = null;
 
     const load = async () => {
-      controller?.abort();
+      // La anterior todavía no volvió (la PC cargada): se la espera.
+      if (controller) return;
       const current = new AbortController();
       controller = current;
       try {
@@ -42,6 +43,8 @@ export function useSystemHealth(): SystemHealthState {
         if (current.signal.aborted) return;
         const message = messageOf(cause);
         setState((previous) => ({ data: previous.data, error: message }));
+      } finally {
+        if (controller === current) controller = null;
       }
     };
 

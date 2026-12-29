@@ -59,8 +59,8 @@ interface PersonalSettingsSheetProps {
    * Atrás, "Listo" al final y "Saltar por ahora" en cualquiera. Cerrar es saltar.
    */
   guided?: {
-    /** `cloud`: eligió pensar con la nube, y le falta poner su clave. */
-    onFinish: (thinks: { cloud: boolean }) => void;
+    /** Con qué eligió pensar; `null` si saltó sin elegir. */
+    onFinish: (thinks: Thinks | null) => void;
   };
   /** "Daimon pregunta" (paso Vos): la voz para preguntar y escuchar, y el modelo local para resumir. */
   interview?: {
@@ -100,8 +100,8 @@ export function PersonalSettingsSheet({
   const [step, setStep] = useState<SettingsStep>('companion');
   const [thinks, setThinks] = useState<Thinks | null>(null);
   // «Listo» acepta lo que se ve elegido (Nube, de entrada); saltar sólo cuenta lo que se tocó.
-  const finish = () => guided?.onFinish({ cloud: thinks !== 'pc' });
-  const skip = () => guided?.onFinish({ cloud: thinks === 'cloud' });
+  const finish = () => guided?.onFinish(thinks ?? 'cloud');
+  const skip = () => guided?.onFinish(thinks);
 
   useEffect(() => {
     if (!open) {

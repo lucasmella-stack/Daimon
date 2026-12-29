@@ -10,5 +10,9 @@ import { shellLogoSrc } from './avatar/shells';
 export function BrandMark({ className = '', alt = '' }: { className?: string; alt?: string }) {
   const eyeStyle = useEyeStyleSetting();
   const shellColor = useShellColorSetting();
-  return <img data-brand-mark="" src={shellLogoSrc(shellColor, eyeStyle)} alt={alt} className={className} />;
+  return (
+    <span data-brand-mark="" className={`block aspect-square ${className}`}>
+      <img src={shellLogoSrc(shellColor, eyeStyle)} alt={alt} className="h-full w-full object-contain" />
+    </span>
+  );
 }

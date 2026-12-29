@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
 import { onChosenModels } from '../app/chosenModels';
 import { fetchJson } from '../app/http';
@@ -7,6 +7,7 @@ import { notify } from '../app/notify';
 import type { ProviderModelList } from '../app/providerModels';
 import { modelLabel, rememberModelNames } from '../app/providers/modelNames';
 import { LOCAL_HOST_BASE_URL } from '../voice/endpoints';
+import { useLastSeen } from './useLastSeen';
 
 /** Una app abierta días tiene que enterarse igual; el host además guarda la lista una hora. */
 const REFRESH_ON_FOCUS_MS = 10 * 60 * 1000;
@@ -29,18 +30,16 @@ function modelsNotSeenBefore(provider: string, models: string[]): string[] {
  * su API y los guarda una hora). Se vuelve a preguntar al cambiar de proveedor
  * y al volver a la ventana, y un modelo que aparece se avisa una vez: elegirlo
  * lo decide la persona, porque puede salir más caro.
- * Sin respuesta, `null`: la lista de Nube queda como la tabla.
+ * Sin respuesta vale la última que dio ese proveedor; si nunca dio una, `null`: la lista de Nube queda como la tabla.
  */
 export function useProviderModels(
   enabled: boolean,
   provider: string | undefined,
   refreshOnFocusMs = REFRESH_ON_FOCUS_MS,
 ): ProviderModelList | null {
-  const [list, setList] = useState<ProviderModelList | null>(null);
+  const [seen, see] = useLastSeen<{ asked: string; list: ProviderModelList } | null>('cloud-models', null);
 
   useEffect(() => {
-    // La lista del proveedor anterior no se mezcla con el nuevo mientras llega la suya.
-    setList(null);
     if (!enabled || !provider) return;
     let alive = true;
     let askedAt = 0;
@@ -52,7 +51,7 @@ export function useProviderModels(
         .then((data) => {
           if (!alive) return;
           rememberModelNames(data.names);
-          setList(Array.isArray(data.models) ? data : null);
+          see(Array.isArray(data.models) ? { asked: provider, list: data } : null);
           // La tabla escrita a mano no es lo que el proveedor ofrece: no cuenta como novedad. Tampoco
           // la lista de los tildados (16/12): un modelo que la persona tildó no es nuevo del proveedor.
           if (!Array.isArray(data.models) || (data.source !== 'provider' && data.source !== 'cache') || data.chosen) return;
@@ -63,7 +62,6 @@ export function useProviderModels(
         })
         .catch((err: unknown) => {
           logger.warn('Modelos del proveedor:', err);
-          // Sin respuesta queda lo último que se supo: al arrancar es `null`, la tabla.
         });
     };
     ask();
@@ -78,7 +76,8 @@ export function useProviderModels(
       window.removeEventListener('focus', onFocus);
       stopChosen();
     };
-  }, [enabled, provider, refreshOnFocusMs]);
+  }, [enabled, provider, refreshOnFocusMs, see]);
 
-  return list;
+  // La lista del proveedor anterior no se mezcla con el nuevo mientras llega la suya.
+  return enabled && seen && seen.asked === provider ? seen.list : null;
 }

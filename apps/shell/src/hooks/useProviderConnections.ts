@@ -1,26 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
 import { logger } from '../app/logger';
 import { listProviderConnections, type ProviderConnection } from '../app/providerConnectionsApi';
+import { useLastSeen } from './useLastSeen';
 
 /**
  * Conexiones de proveedor conocidas por el host, para que `modelRefFor`
  * pueda mapear el modelo cloud elegido en el editor a su conexión dueña.
  *
- * A diferencia de `useInstallRoot`, no reintenta: si el host todavía no
- * respondió, el editor sigue mandando `cloud` (el comportamiento de hoy) en
- * vez de reintentar en segundo plano por algo que sólo importa al arrancar
- * una ejecución.
+ * No reintenta: si el host no responde valen las últimas que se supieron, y sin ninguna el editor
+ * manda `cloud` (la conexión activa, con su modelo por defecto).
  */
 export function useProviderConnections(): ProviderConnection[] {
-  const [connections, setConnections] = useState<ProviderConnection[]>([]);
+  const [connections, seeConnections] = useLastSeen<ProviderConnection[]>('connections', []);
 
   useEffect(() => {
     let cancelled = false;
 
     listProviderConnections()
       .then((wire) => {
-        if (!cancelled) setConnections(wire.connections);
+        if (!cancelled) seeConnections(wire.connections);
       })
       .catch((cause: unknown) => {
         // No se traga: sin conexiones el editor degrada a `cloud` en vez de
@@ -33,7 +32,7 @@ export function useProviderConnections(): ProviderConnection[] {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [seeConnections]);
 
   return connections;
 }

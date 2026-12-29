@@ -29,6 +29,7 @@ from ..backends import (
     message_text,
 )
 from ..chat_support import ChatDeltaEvent
+from ..chat_window import ChatWindow, overflow
 from ..policy import EscalationMode, EscalationPolicy
 from ..schemas import OAIChatRequest
 from ..vision_captioner import VisionCaptioner, VisionCaptionerError
@@ -135,6 +136,19 @@ def _is_timeout(exc: BaseException) -> bool:
     return False
 
 
+def _worth_another_try(exc: BaseException, chat: ChatWindow, *, retried: bool) -> bool:
+    """Si sirve volver a pedirle al motor.
+
+    Si la charla no entraba en su ventana, ya va más corta (cada vez son menos mensajes, así que termina). Si
+    falló por otra cosa, una sola vez. Un timeout no se reintenta: llama-server sigue generando el pedido
+    abandonado y el segundo compite con él (medido: 120 s + 120 s para terminar en «no sé»).
+    """
+    seen = overflow(exc)
+    if seen is not None:
+        return chat.shrink(seen)
+    return not retried and not _is_timeout(exc)
+
+
 def _generate_local(
     state: AppState,
     req: OAIChatRequest,
@@ -163,46 +177,42 @@ def _generate_local(
     local_sees = bool(getattr(state.local, "supports_vision", False))
     captioner = None if local_sees else (state.vision_captioner if _should_try_local_caption(policy, state) else None)
     local_messages, captioned = _text_only_for_local(messages, captioner, local_sees)
+    chat = ChatWindow(local_messages, req.local_model or state.local.model_id)
 
     # Honor the user's local model pick (e.g. daimon-r), not the backend default.
     generate_for_model = getattr(state.local, "generate_for_model", None)
 
     def call() -> BackendResult:
         if callable(generate_for_model) and req.local_model:
-            return generate_for_model(local_messages, req.local_model, **kwargs)
-        return state.local.generate(local_messages, **kwargs)
+            return generate_for_model(chat.messages, req.local_model, **kwargs)
+        return state.local.generate(chat.messages, **kwargs)
 
-    try:
-        return call(), captioned
-    except Exception as exc:
-        if _is_timeout(exc):
-            # Reintentar un timeout duplica la carga: llama-server sigue
-            # generando el pedido abandonado y el segundo compite con él.
-            # Medido: 120s + 120s de espera para terminar en "unsure".
-            logger.warning(
-                "local backend timed out after %ss; NOT retrying (raise "
-                "DAIMON_LLM_TIMEOUT_SECS if this is a slow CPU box)",
-                getattr(state.local, "timeout", "?"),
-            )
-            return (
-                BackendResult(content="", unsure=True, model_id=req.local_model or state.local.name),
-                captioned,
-            )
-        logger.warning("local backend generate failed, retrying once", exc_info=True)
-
-    try:
-        return call(), captioned
-    except Exception as exc:
-        logger.exception("local backend generate failed twice, treating as unsure")
-        return (
-            BackendResult(
-                content="",
-                unsure=True,
-                offline=_nobody_listens(exc),
-                model_id=req.local_model or state.local.name,
-            ),
-            captioned,
-        )
+    retried = False
+    while True:
+        try:
+            return call(), captioned
+        except Exception as exc:
+            if not _worth_another_try(exc, chat, retried=retried):
+                if _is_timeout(exc):
+                    logger.warning(
+                        "local backend timed out after %ss; NOT retrying (raise "
+                        "DAIMON_LLM_TIMEOUT_SECS if this is a slow CPU box)",
+                        getattr(state.local, "timeout", "?"),
+                    )
+                else:
+                    logger.exception("local backend generate failed, treating as unsure")
+                return (
+                    BackendResult(
+                        content="",
+                        unsure=True,
+                        offline=_nobody_listens(exc),
+                        too_long=overflow(exc) is not None,
+                        model_id=req.local_model or state.local.name,
+                    ),
+                    captioned,
+                )
+            retried = retried or overflow(exc) is None
+            logger.warning("local backend generate failed, trying again", exc_info=True)
 
 
 def _can_stream_live(state: AppState, req: OAIChatRequest, policy: EscalationPolicy) -> bool:
@@ -242,12 +252,14 @@ def _generate_local_stream(
     local_sees = bool(getattr(state.local, "supports_vision", False))
     captioner = None if local_sees else (state.vision_captioner if _should_try_local_caption(policy, state) else None)
     local_messages, captioned = _text_only_for_local(messages, captioner, local_sees)
+    chat = ChatWindow(local_messages, req.local_model or state.local.model_id)
 
     def run() -> Iterator[str]:
-        return state.local.generate_stream(local_messages, req.local_model, **kwargs)
+        return state.local.generate_stream(chat.messages, req.local_model, **kwargs)
 
     emitted: list[str] = []
-    for attempt in (1, 2):
+    retried = False
+    while True:
         try:
             gen = run()
             while True:
@@ -258,16 +270,17 @@ def _generate_local_stream(
                 emitted.append(delta)
                 yield ChatDeltaEvent(delta)
         except Exception as exc:
-            if _is_timeout(exc) or emitted or attempt == 2:
+            if emitted or not _worth_another_try(exc, chat, retried=retried):
                 logger.warning("local stream failed (%s); closing with what arrived", exc)
                 return (
                     BackendResult(
                         content="".join(emitted),
                         unsure=True,
                         offline=not emitted and _nobody_listens(exc),
+                        too_long=not emitted and overflow(exc) is not None,
                         model_id=req.local_model or state.local.name,
                     ),
                     captioned,
                 )
-            logger.warning("local stream failed before any delta, retrying once", exc_info=True)
-    raise AssertionError("unreachable")
+            retried = retried or overflow(exc) is None
+            logger.warning("local stream failed before any delta, trying again", exc_info=True)

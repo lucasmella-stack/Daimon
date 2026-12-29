@@ -1,5 +1,43 @@
 # Novedades
 
+## 0.1.1-beta.5
+
+- **La Charla contesta.** En la app instalada le hablaba directo al modelo de tu PC: con la nube o con Claude elegidos no
+  respondía nunca, y con el modelo local respondía sin pasar por Daimon.
+- **Elegir «Nube» alcanza.** Al conectar tu clave, Daimon ya contesta con ella. Antes seguía con el modelo de tu PC,
+  aunque no lo tuvieras, y te pedía que conectaras una nube. Y con sólo una nube, Mr. Bot Boss no contestaba nunca.
+- El desplegable de Mr. Bot Boss dice con qué modelo contesta de verdad. Antes, si lo cambiabas en Cerebro, no se enteraba.
+- **El editor ya no queda «trabajando» para siempre.** Con la PC cargada, la tarea terminaba y la ventana no se
+  enteraba; a los bots les pasaba lo mismo. Y si la PC se suspendía a mitad de un pedido, al volver lo arrancaba de
+  nuevo desde cero.
+- **Al abrir Daimon está todo como lo dejaste.** La ventana abre antes que el motor, y el editor se olvidaba de que habías
+  elegido Claude y mandaba el pedido a otro modelo. Un cambio en Ajustes podía no guardarse, y tus bots tardaban medio
+  minuto en aparecer.
+- **Conectores de Claude Code.** Los que se instalan la primera vez que se usan, como shadcn, ya no dan «no contestó». Si
+  uno está caído, Claude empieza igual a los 20 segundos en vez de quedarse esperando, y si no prende te dice por qué.
+- **Con poca señal se ve qué pasa.** «Sin conexión con Claude, probando de nuevo (2 de 10)», o hace cuánto que Claude no
+  contesta.
+- Con tu suscripción de Claude, Codex o Gemini corren hasta cuatro pedidos a la vez, antes dos. El que espera dice que
+  está en la cola.
+- **Temas claros.** Pasar el mouse por el botón ☰ lo tapaba con un cuadrado negro. Y se distinguen íconos que se perdían
+  contra el fondo: archivos, conectores, Kimi, NVIDIA y el modelo elegido en Código.
+- El panel Git dice el nombre de tu carpeta. Antes decía «daimon» en cualquier repo.
+- Sin ningún modelo encendido, el aviso de que falta uno ya no se cuela en tu ficha, en el mensaje de un commit ni en los
+  avisos de Daimon.
+- **El micrófono avisa si falta el oído.** Recién instalado quedaba «pensando» y no escuchaba nada; ahora dice dónde se
+  instala, también en Código, en los bots y en la pantallita. Y Cerebro dice «sin instalar» en vez de «caído».
+- **Una charla larga sigue contestando.** Con el modelo de tu PC, al pasarse de lo que puede leer de una vez, a todo
+  contestaba que no estaba seguro. Ahora deja atrás lo más viejo, y si un mensaje solo es demasiado largo, te lo dice.
+- En el móvil, **Detener** corta también mientras el modelo piensa. Antes había que esperar a la primera palabra.
+- Con la nube conectada, si mandás una foto y nadie puede verla, te dice dónde elegir quién la mira.
+- Proyectos dice que le falta MonkeyGrab, que se instala aparte, en vez de un error de conexión. Y el título ya no se
+  corta en ventanas angostas.
+- Si parás a Daimon a mitad de un cuadro, dice que quedó sin terminar. Antes decía «Dibujando el cuadro…» para siempre.
+- Los buscadores tienen una sola cruz para borrar.
+
+Si prendiste conectores antes de la beta.4, fijate en **Cerebro → Conexiones**: el que aparezca apagado hay que prenderlo
+una vez.
+
 ## 0.1.1-beta.4
 
 - **Los conectores de Claude Code, de a una herramienta.** Al prender uno, Daimon le pregunta qué sabe hacer: lo que sólo

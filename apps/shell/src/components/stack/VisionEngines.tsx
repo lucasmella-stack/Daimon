@@ -16,6 +16,7 @@ import { EngineRow, EngineTiles, InUse, type EngineTile } from "./EngineTiles";
  * Con qué ve Daimon una imagen (adjunta, captura de pantalla o cámara): el
  * modelo local, o un modelo de un proveedor conectado en Modelos. Nace en
  * local; con nube elegida, la cajita dice a quién se mandan las imágenes.
+ * `localModel` es el que está encendido, no el elegido: `null` si no hay ninguno.
  */
 export function VisionEngines({ localModel: servedAlias }: { localModel: string | null }) {
   const localModel = servedAlias ? localModelName(servedAlias) : null;
@@ -37,8 +38,8 @@ export function VisionEngines({ localModel: servedAlias }: { localModel: string 
       id: "local",
       name: "Local",
       logo: <img src="/icons/daimon-icon-192.png" alt="" width={24} height={24} className="shrink-0 rounded" />,
-      status: !route ? unknown : cloud ? (localModel ?? "sin modelo") : `en uso · ${localModel ?? "sin modelo"}`,
-      dot: !route ? (vision.error ? "problema" : "falta") : cloud ? "listo" : "en uso",
+      status: !route ? unknown : !localModel ? "sin modelo encendido" : cloud ? localModel : `en uso · ${localModel}`,
+      dot: !route ? (vision.error ? "problema" : "falta") : !localModel ? "falta" : cloud ? "listo" : "en uso",
       hint: "Las imágenes no salen de esta máquina.",
     },
     {
@@ -75,7 +76,7 @@ export function VisionEngines({ localModel: servedAlias }: { localModel: string 
       {open === "local" && (
         <EngineRow title={localModel ?? "Sin modelo local"}>
           {route && !cloud ? (
-            <InUse />
+            localModel && <InUse />
           ) : (
             <Button variant="secondary" disabled={!route} onClick={() => void vision.choose(LOCAL_TARGET, null)}>
               Usar

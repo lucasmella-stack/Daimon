@@ -62,8 +62,8 @@ export function ProjectConversation({
       </div>
     )}
     {ragStatus && !ragStatus.health.ok && (
-      <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-        No se puede buscar en los documentos: {ragStatus.health.reason ?? 'sin motivo'}
+      <p role="alert" title={ragStatus.health.reason ?? undefined} className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+        {`No se puede buscar en los documentos.${ragStatus.health.reason ? ` ${ragErrorText(ragStatus.health.reason)}` : ""}`}
       </p>
     )}
     {ragStatus?.health.ok && ragStatus.health.pin_match === false && (

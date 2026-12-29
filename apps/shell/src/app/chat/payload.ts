@@ -23,10 +23,10 @@ export interface DaimonModelPayload {
 }
 
 // Chat goes through host-rs (the single front door): it proxies
-// /v1/chat/completions to the Python host, which routes the spore injection.
-// Pointing at :8000 directly would hit the general llama-server and bypass
-// cre-allucination entirely.
-export const CHAT_BASE_URL = import.meta.env.VITE_LLM_BASE_URL ?? `${LOCAL_HOST_BASE_URL}/v1`;
+// /v1/chat/completions to the Python host, which picks the local model, the
+// cloud or Claude and injects the spores. `VITE_LLM_BASE_URL` is llama-server's
+// own address: the installed app sent the chat there until 28/12/2026.
+export const CHAT_BASE_URL = `${LOCAL_HOST_BASE_URL}/v1`;
 export const DEFAULT_CHAT_MODEL = import.meta.env.VITE_LLM_MODEL ?? DEFAULT_LOCAL_MODEL_ID;
 
 // Built per-send from the user's configured identity (name + personality), so

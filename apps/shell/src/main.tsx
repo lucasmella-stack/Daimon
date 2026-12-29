@@ -2,6 +2,7 @@ import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 
+import { holdRequestsWhileHostStarts } from "./app/hostStart";
 import { bootstrapLocalDaimonApiKey } from "./app/remote";
 import { watchStalls } from "./app/stallWatch";
 import { windowFromSearch } from "./app/windowKind";
@@ -76,6 +77,7 @@ function renderApp() {
   );
 }
 
+holdRequestsWhileHostStarts();
 // Local setup seeds the shared key before hooks fire their first health/API
 // requests. Remote clients skip this quickly and use the key saved in Settings.
 void bootstrapLocalDaimonApiKey().finally(renderApp);

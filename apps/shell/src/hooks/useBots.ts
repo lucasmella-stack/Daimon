@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { replyOrder } from "@daimon/core";
 
 import {
   approveBotProposal,
@@ -118,7 +119,8 @@ export interface BotsApi {
   markRead: (threadId: string) => Promise<void>;
   /** Los modelos que se le pueden elegir a un bot; `null` hasta que el host contesta. */
   catalog: BotModelCatalog | null;
-  refreshCatalog: () => void;
+  /** Relee esa lista y el ajuste general: cambian en Cerebro y al conectar una nube. */
+  refreshModels: () => void;
   /** El modelo y el esfuerzo generales: los de Mr. Bot Boss y con los que nace un bot. */
   settings: BotsSettings | null;
   setSettings: (next: BotsSettings) => Promise<void>;
@@ -226,14 +228,13 @@ export function useBots(): BotsApi {
     };
   }, [refresh]);
 
-  // Cada lectura de la charla lleva un número; sólo la última puede escribir. Una
-  // lectura que salió antes de un envío volvería con la charla de antes y pisaría
-  // el mensaje recién mandado.
-  const loadSeqRef = useRef(0);
+  // Una lectura vieja de la charla no pisa a otra más nueva, y la que salió antes de un
+  // envío se descarta: volvería sin el mensaje recién mandado.
+  const [readOrder] = useState(replyOrder);
 
   const loadMessages = useCallback(async (threadId: string) => {
-    const seq = ++loadSeqRef.current;
-    const current = () => loadSeqRef.current === seq && threadRef.current === threadId;
+    const turn = readOrder.start();
+    const current = () => threadRef.current === threadId && readOrder.accept(turn);
     try {
       const result = await fetchBotMessages(threadId);
       if (!current()) return;
@@ -253,7 +254,7 @@ export function useBots(): BotsApi {
     } finally {
       if (current()) setLoadingMessages(false);
     }
-  }, []);
+  }, [readOrder]);
 
   // Como con la charla: cada lectura lleva un número y sólo la más nueva escribe. Una lectura vieja que
   // llega tarde no pisa una propuesta ya aprobada o descartada.
@@ -355,7 +356,7 @@ export function useBots(): BotsApi {
       const epoch = viewEpochRef.current;
       const live = () => viewEpochRef.current === epoch;
       // Una lectura de la charla que siga en vuelo es de antes de este turno.
-      loadSeqRef.current += 1;
+      readOrder.discardPending();
       setLoadingMessages(false);
       setTurnError(null);
       setStreaming("");
@@ -404,7 +405,7 @@ export function useBots(): BotsApi {
         void refresh();
       }
     },
-    [applyEvent, loadMessages, loadProposals, refresh],
+    [applyEvent, loadMessages, loadProposals, readOrder, refresh],
   );
 
   const busy = inFlight.has(activeThread) || remoteBusy;
@@ -598,29 +599,34 @@ export function useBots(): BotsApi {
 
   const [catalog, setCatalog] = useState<BotModelCatalog | null>(null);
   const [settings, setSettingsState] = useState<BotsSettings | null>(null);
-  const refreshCatalog = useCallback(() => {
+  const [settingsOrder] = useState(replyOrder);
+  const refreshModels = useCallback(() => {
     fetchBotModels()
       .then(setCatalog)
       .catch(() => undefined);
-  }, []);
-  useEffect(() => {
-    refreshCatalog();
+    const turn = settingsOrder.start();
     fetchBotsModel()
-      .then(setSettingsState)
-      .catch(() => setSettingsState(null));
-  }, [refreshCatalog]);
+      .then((read) => {
+        if (settingsOrder.accept(turn)) setSettingsState(read);
+      })
+      .catch(() => undefined);
+  }, [settingsOrder]);
+  useEffect(refreshModels, [refreshModels]);
   const setSettings = useCallback(
     async (next: BotsSettings) => {
       const previous = settings;
+      settingsOrder.discardPending();
       setSettingsState(next);
       try {
-        setSettingsState(await saveBotsSettings(next));
+        const saved = await saveBotsSettings(next);
+        settingsOrder.discardPending();
+        setSettingsState(saved);
       } catch (error) {
         setSettingsState(previous);
         setListError(messageOf(error));
       }
     },
-    [settings],
+    [settings, settingsOrder],
   );
   const updateBot = useCallback(
     async (botId: string, changes: BotChanges): Promise<string | null> => {
@@ -693,7 +699,7 @@ export function useBots(): BotsApi {
     reloadThread,
     markRead,
     catalog,
-    refreshCatalog,
+    refreshModels,
     settings,
     setSettings,
     updateBot,

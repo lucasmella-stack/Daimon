@@ -116,7 +116,8 @@ describe('SummaryPane', () => {
       'Entorno',
       'Modelos',
     ]);
-    expect(screen.getByText('Ninguno conectado')).toBeTruthy();
+    // Cuenta proveedores: «Ninguno conectado» se leía mal con el modelo de la PC contestando al lado.
+    expect(screen.getByText('Sin nube conectada')).toBeTruthy();
   });
 
   it('Cambios, Modelos y la conexión remota llevan a su lugar', () => {

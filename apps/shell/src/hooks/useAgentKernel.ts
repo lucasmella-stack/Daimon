@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { inExecutionOrder, stepsFromWire, type RunStep } from "@daimon/core";
+import { inExecutionOrder, replyOrder, stepsFromWire, type RunStep } from "@daimon/core";
 import type {
   AgentRunStatus,
   AgentRunSummary,
@@ -424,7 +424,11 @@ export function useAgentKernel(options: AgentKernelOptions = {}): AgentKernelApi
   const pinned = useRef(options.sessionId !== undefined).current;
   // Hasta la primera respuesta no se sabe si hay algo en marcha: se consulta rápido.
   const liveRef = useRef(true);
-  const refreshTurn = useRef(0);
+  /** Una respuesta vieja no pisa a otra más nueva: las listas por un lado, la foto de la corrida por otro. */
+  const [listOrder] = useState(replyOrder);
+  const [photoOrder] = useState(replyOrder);
+  /** Consultas de las listas que el host todavía no contestó. */
+  const unansweredRef = useRef(0);
   const warnedHostDown = useRef(false);
   const lastRefreshRef = useRef(0);
   const [sessions, setSessions] = useState<AgentSessionSummary[]>([]);
@@ -538,17 +542,19 @@ export function useAgentKernel(options: AgentKernelOptions = {}): AgentKernelApi
     if (sessionsRef.current.find((session) => session.id === id)?.unread) markReadRef.current(id);
   }, [closeSplit, remember, setForkSeed]);
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async () => {
     lastRefreshRef.current = Date.now();
-    // Cada consulta lleva su número: una lenta que llega después de otra más nueva se descarta
-    // (volvía a poner «en marcha» una corrida que ya se había visto terminada).
-    const turn = ++refreshTurn.current;
+    const turn = listOrder.start();
+    unansweredRef.current += 1;
     try {
       const [sessionPayload, runPayload] = await Promise.all([
         fetchJson<{ sessions: SessionWire[] }>(`${BASE}/sessions`),
         fetchJson<{ runs: RunWire[] }>(`${BASE}/run-summaries`),
-      ]);
-      if (turn !== refreshTurn.current) return;
+      ]).finally(() => {
+        unansweredRef.current -= 1;
+      });
+      // Llegó después de otra más nueva: volvía a poner «en marcha» una corrida ya vista terminada.
+      if (!listOrder.accept(turn)) return;
       warnedHostDown.current = false;
       const next = sessionPayload.sessions.map(fromWire);
       const origins: Record<string, ForkSeed> = {};
@@ -562,12 +568,19 @@ export function useAgentKernel(options: AgentKernelOptions = {}): AgentKernelApi
       setSessions((current) => (sameData(current, next) ? current : next));
       setRuns((current) => (sameData(current, nextRuns) ? current : nextRuns));
       liveRef.current = runPayload.runs.some((run) => !isFinished(run.status));
+      const activeWire = runPayload.runs.find((run) => run.session_id === activeRef.current);
+      // Las columnas de sesiones borradas o que ya no existen se cierran.
+      const alive = sideRef.current.filter((id) => next.some((session) => session.id === id));
+      if (alive.length !== sideRef.current.length) writeSide(alive);
+      if (activeRef.current && !next.some((session) => session.id === activeRef.current)) {
+        const fallback = successorOf(next);
+        setActiveSessionId(fallback);
+        remember(ACTIVE_SESSION_KEY, fallback);
+      }
       // The centre pane shows approvals and artifacts; fetch them with the same
       // poll instead of making the user type /status to discover them. Kept in
-      // its own try/catch: a failed snapshot fetch must not skip the session
-      // fallback below, and must reset to empty instead of leaving stale
-      // approvals on screen.
-      const activeWire = runPayload.runs.find((run) => run.session_id === activeRef.current);
+      // its own try/catch: a failed snapshot fetch must reset to empty instead of
+      // leaving stale approvals on screen.
       const finished = activeWire
         ? isFinished(activeWire.status)
         : false;
@@ -579,14 +592,16 @@ export function useAgentKernel(options: AgentKernelOptions = {}): AgentKernelApi
       const alreadyLoaded =
         finished && snapshotRef.current.runId === activeWire?.id && snapshotRef.current.finished;
       if (activeWire && !alreadyLoaded) {
+        const photo = photoOrder.start();
         try {
           const detail = await fetchJson<RunSnapshotWire>(`${BASE}/runs/${activeWire.id}`);
-          if (turn !== refreshTurn.current) return;
+          if (!photoOrder.accept(photo)) return;
           warnedSnapshotFailures.current.clear();
           // La misma foto no cambia el estado: una corrida viva se consulta cada 2 s.
           const next = snapshotFromWire(detail, activeWire.id, finished);
           setSnapshot((current) => (sameData(current, next) ? current : next));
         } catch (cause) {
+          if (!photoOrder.accept(photo)) return;
           // A failed snapshot must not leave stale approvals/artifacts on
           // screen (they could be stale, e.g. from a since-approved item).
           const key = cause instanceof Error ? `${cause.name}:${cause.message}` : String(cause);
@@ -601,14 +616,6 @@ export function useAgentKernel(options: AgentKernelOptions = {}): AgentKernelApi
         // como está: vaciarla acá la hacía desaparecer hasta el refresco siguiente, cada 2 s.
         setSnapshot(EMPTY_SNAPSHOT);
       }
-      // Las columnas de sesiones borradas o que ya no existen se cierran.
-      const alive = sideRef.current.filter((id) => next.some((session) => session.id === id));
-      if (alive.length !== sideRef.current.length) writeSide(alive);
-      if (activeRef.current && !next.some((session) => session.id === activeRef.current)) {
-        const fallback = successorOf(next);
-        setActiveSessionId(fallback);
-        remember(ACTIVE_SESSION_KEY, fallback);
-      }
     } catch (cause) {
       // El host puede estar arrancando: la consulta siguiente se recupera sola. Se avisa una vez,
       // no en cada consulta, para que un host caído no quede sin rastro.
@@ -618,18 +625,26 @@ export function useAgentKernel(options: AgentKernelOptions = {}): AgentKernelApi
         console.warn("No se pudieron traer las sesiones y corridas del host:", cause);
       }
     }
-  }, [remember, successorOf, writeSide]);
+  }, [listOrder, photoOrder, remember, successorOf, writeSide]);
+
+  /** Después de un cambio hecho acá: lo que ya se había preguntado trae lo de antes y se descarta. */
+  const refresh = useCallback(() => {
+    listOrder.discardPending();
+    return load();
+  }, [listOrder, load]);
 
   // Con algo en marcha se consulta cada 2 s. En reposo, cada 10: lo que arranca desde esta
   // ventana refresca en el momento (y prende `liveRef`), así que la espera larga sólo demora
-  // enterarse de lo que arrancó en otro lado.
+  // enterarse de lo que arrancó en otro lado. Sin contestar la anterior no sale otra —amontonadas
+  // ocupan las conexiones y «Frenar» haría cola atrás—, salvo que en 10 s se la dé por perdida.
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(() => {
-      if (liveRef.current || Date.now() - lastRefreshRef.current >= POLL_IDLE_MS) void refresh();
+      const now = liveRef.current && unansweredRef.current === 0;
+      if (now || Date.now() - lastRefreshRef.current >= POLL_IDLE_MS) void load();
     }, POLL_LIVE_MS);
     return () => window.clearInterval(timer);
-  }, [refresh]);
+  }, [load, refresh]);
 
   refreshRef.current = refresh;
 

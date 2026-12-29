@@ -16,7 +16,7 @@ from typing import Any, cast
 import pytest
 
 from daimon_host.agent_kernel import progress
-from daimon_host.agent_runtime import AgentTaskExecutor
+from daimon_host.agent_runtime import AgentTaskExecutor, claude_stream
 from daimon_host.agent_runtime._base import _default_cli_line_runner
 from daimon_host.agent_runtime.claude_connectors import Lent
 from daimon_host.agent_runtime.claude_stream import ClaudeStream
@@ -79,11 +79,17 @@ def test_cada_herramienta_queda_como_un_paso_con_la_ruta_relativa_a_la_carpeta()
             _result(),
         ]
     )
+    # Entre una herramienta y la otra está pensando: el cartel de la última ya no es verdad.
     assert reports == [
+        "Pensando el siguiente paso…",
         "Leyendo services/host/precios.py, líneas 231–300",
+        "Leí services/host/precios.py, líneas 231–300 · pensando el siguiente paso…",
         "Editando services/host/precios.py",
+        "Edité services/host/precios.py · pensando el siguiente paso…",
         "Buscando «def total»",
+        "Busqué «def total» · pensando el siguiente paso…",
         "Escribiendo nuevo.txt",
+        "Escribí nuevo.txt · pensando el siguiente paso…",
     ]
     assert [(s["tool"], s["text"], s["ok"]) for s in steps] == [
         ("file_read", "Leí services/host/precios.py, líneas 231–300", True),
@@ -127,7 +133,7 @@ def test_lo_que_no_se_entiende_se_ignora_y_no_corta_la_corrida():
             _result(),
         ]
     )
-    assert reports == ["Usando HerramientaNueva"]
+    assert reports == ["Usando HerramientaNueva", "Usé HerramientaNueva · pensando el siguiente paso…"]
     assert [s["text"] for s in steps] == ["Usé HerramientaNueva"]
     assert stream.finished and stream.output == "cambio listo"
 
@@ -148,6 +154,165 @@ def test_la_consola_misMEM_y_la_web_se_leen_como_pasos_y_buscar_herramientas_no(
     )
     assert [s["text"] for s in steps] == ["Usé misMEM", "Usé la web", "Corrí pytest -q"]
     assert stream.finished
+
+
+def test_la_herramienta_de_un_conector_se_lee_sin_su_nombre_interno():
+    _stream, reports, steps = _run([_use("t1", "mcp__empresa-erp__memoria_mapa"), _done("t1")])
+    assert (reports[0], steps[0]["text"]) == ("Usando memoria_mapa de empresa-erp", "Usé memoria_mapa de empresa-erp")
+
+
+def test_sin_senal_se_dice_que_esta_reintentando_y_al_volver_se_va():
+    """El evento es el del programa real con la red cortada (2.1.354, 28/12)."""
+
+    def retry(attempt: int, status: int | None = None) -> str:
+        return json.dumps(
+            {"type": "system", "subtype": "api_retry", "attempt": attempt, "max_retries": 10, "error_status": status}
+        )
+
+    answer = json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "hola"}]}})
+    stream, reports, _steps = _run([retry(1), retry(2, 529), answer, answer])
+
+    assert reports == [
+        "Sin conexión con Claude, probando de nuevo (1 de 10)",
+        "Claude está con problemas, probando de nuevo (2 de 10)",
+        "Pensando el siguiente paso…",
+    ]
+    # Reintentar no es haber empezado: si termina fallando, el pedido se puede repetir.
+    assert not _run([retry(1)])[0].started
+
+
+def _init(**servers: str) -> str:
+    listed = [{"name": name, "status": status} for name, status in servers.items()]
+    return json.dumps({"type": "system", "subtype": "init", "session_id": "s-1", "mcp_servers": listed})
+
+
+def test_mientras_espera_a_los_conectores_se_dice_y_queda_cual_no_anduvo(monkeypatch):
+    """Hasta `init` el programa no dice nada: con uno caído eran 30 s de «trabajando» en cada pedido (28/12)."""
+    reports: list[str] = []
+    monkeypatch.setattr(progress, "report", lambda _task_id, text: reports.append(text))
+    monkeypatch.setattr(
+        "daimon_host.agent_runtime.cli_agents.claude_connectors.lent_servers",
+        lambda *_, **__: Lent({"empresa": {"command": "x"}}, ["mcp__empresa__buscar"], {}),
+    )
+    statuses = {"empresa": "failed", "foro": "pending", "ci": "needs-auth", "misMEM": "connected"}
+    result = asyncio.run(_executor(monkeypatch, [_init(**statuses), _result()]).execute(_context("tarea-1")))
+
+    assert reports == ["Conectando con tus conectores", "Pensando el siguiente paso…"]
+    assert [(step["text"], step["ok"]) for step in result.metadata["steps"]] == [
+        ("Conexión con empresa", False),
+        ("foro tarda en conectarse: arranqué sin esperarlo", True),
+        ("Conexión con ci", False),
+    ]
+
+
+def test_sin_conectores_prestados_no_se_dice_que_se_conecta(monkeypatch):
+    reports: list[str] = []
+    monkeypatch.setattr(progress, "report", lambda _task_id, text: reports.append(text))
+    asyncio.run(_executor(monkeypatch, [_init(), _result()]).execute(_context("tarea-1")))
+    assert reports == ["Pensando el siguiente paso…"]
+
+
+#: Lo que el programa manda mientras el modelo piensa o escribe (2.1.354, con `--include-partial-messages`).
+_ALIVE = [
+    json.dumps({"type": "system", "subtype": "thinking_tokens", "estimated_tokens": 50}),
+    json.dumps({"type": "stream_event", "event": {"type": "content_block_delta"}}),
+]
+
+
+class _Clocked:
+    """Una corrida con el reloj en la mano: `at(segundo, renglones)` da el cartel que queda a la vista."""
+
+    def __init__(self) -> None:
+        self.now, self.reports = 0.0, [""]
+        self.stream = ClaudeStream(DAIMON_ROOT, on_report=self.reports.append, clock=lambda: self.now)
+
+    def at(self, second: float, *lines: str) -> str:
+        self.now = second
+        for line in lines:
+            self.stream.feed(line)
+        self.stream.tick()
+        return self.reports[-1]
+
+
+def test_si_claude_no_contesta_se_dice_hace_cuanto_y_al_volver_se_va():
+    """Con la señal colgada, sin cortarse, el programa real calla hasta diez minutos (medido el 28/12)."""
+    run = _Clocked()
+    # `requesting` es que el pedido salió, no que alguien contestó.
+    requesting = json.dumps({"type": "system", "subtype": "status", "status": "requesting"})
+    assert run.at(0, _init(), requesting) == "Pensando el siguiente paso…"
+    assert run.at(29) == "Pensando el siguiente paso…"
+    assert run.at(31) == "Claude no contesta hace 31 s: puede ser la conexión"
+    assert run.at(125) == "Claude no contesta hace 2 min: puede ser la conexión"
+    assert run.at(126, _ALIVE[1]) == "Pensando el siguiente paso…"
+    # Terminada, no se dice nada más.
+    run.at(127, _result())
+    assert run.at(500) == "Pensando el siguiente paso…"
+
+
+@pytest.mark.parametrize("sign", _ALIVE)
+def test_pensar_o_escribir_mucho_rato_no_es_quedarse_sin_conexion(sign):
+    run = _Clocked()
+    run.at(0, _init())
+    assert {run.at(second, sign) for second in range(20, 600, 20)} == {"Pensando el siguiente paso…"}
+
+
+def test_una_herramienta_que_tarda_no_es_silencio_y_el_reloj_arranca_cuando_termina():
+    run = _Clocked()
+    assert run.at(0, _use("t1", "Bash", command="pytest -q")) == "Corriendo pytest -q"
+    assert run.at(300) == "Corriendo pytest -q"
+    assert run.at(301, _done("t1", "3 passed")) == "Corrí pytest -q · pensando el siguiente paso…"
+    assert run.at(330) == "Corrí pytest -q · pensando el siguiente paso…"
+    assert run.at(332) == "Claude no contesta hace 31 s: puede ser la conexión"
+    assert run.at(333, _ALIVE[0]) == "Corrí pytest -q · pensando el siguiente paso…"
+
+
+def test_con_dos_herramientas_a_la_vez_el_cartel_queda_en_la_que_sigue():
+    run = _Clocked()
+    run.at(0, _use("t1", "Bash", command="pytest -q"), _use("t2", "Read", file_path="app.py"))
+    assert run.at(1, _done("t2")) == "Corriendo pytest -q"
+    assert run.at(2, _done("t1", "ok")) == "Corrí pytest -q · pensando el siguiente paso…"
+
+
+def test_una_espera_que_ya_tiene_su_motivo_no_se_confunde_con_la_conexion():
+    compacting = json.dumps({"type": "system", "subtype": "status", "status": "compacting"})
+    retry = json.dumps({"type": "system", "subtype": "api_retry", "attempt": 1, "max_retries": 10})
+    run = _Clocked()
+    run.stream.connecting()
+    assert run.at(50) == "Conectando con tus conectores"
+    run.at(51, _init())
+    assert run.at(52, compacting) == run.at(110) == "Resumiendo lo charlado para hacer lugar"
+    assert run.at(111, _ALIVE[1]) == "Pensando el siguiente paso…"
+    # Del silencio pasó a reintentar: manda lo último que se supo.
+    assert run.at(150).startswith("Claude no contesta hace 39 s")
+    assert run.at(151, retry) == run.at(200) == "Sin conexión con Claude, probando de nuevo (1 de 10)"
+
+
+def test_mientras_corre_alguien_mira_el_reloj_y_al_terminar_deja_de_mirar(monkeypatch):
+    monkeypatch.setattr(claude_stream, "SILENCE_S", 0.05)
+    monkeypatch.setattr(claude_stream, "CHECK_S", 0.01)
+    reports: list[str] = []
+    monkeypatch.setattr(progress, "report", lambda _task_id, text: reports.append(text))
+    executor = _executor(monkeypatch, [])
+    args_seen: list[str] = []
+
+    async def hangs(args, cwd, env, timeout, on_line):
+        args_seen.extend(args)
+        on_line(_init())
+        await asyncio.sleep(0.2)
+        on_line(_result())
+        return 0, ""
+
+    executor.cli_line_runner = hangs
+
+    async def run() -> int:
+        await executor.execute(_context("tarea-1"))
+        await asyncio.sleep(0)
+        return len(asyncio.all_tasks())
+
+    assert asyncio.run(run()) == 1  # sólo esta: nadie quedó mirando
+    assert reports[0] == "Pensando el siguiente paso…" and "no contesta" in reports[1]
+    # Sin esto, un archivo largo se escribe en silencio y parecería que no contesta.
+    assert "--include-partial-messages" in args_seen
 
 
 def test_el_objeto_unico_del_formato_viejo_tambien_se_lee():

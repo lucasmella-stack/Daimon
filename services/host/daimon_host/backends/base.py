@@ -81,6 +81,8 @@ class BackendResult:
     completion_tokens: int = 0
     # No había nadie escuchando en el puerto del motor: no es una duda, es que no hay modelo encendido.
     offline: bool = False
+    # El último mensaje no entra en la ventana del modelo: tampoco es una duda (`chat_window.py`).
+    too_long: bool = False
     # El modelo que se PIDIÓ, cuando difiere de `model_id` (lo que de verdad
     # respondió). None si nunca hubo pedido explícito, o si coincidieron.
     # Ver OpenAICompatBackend.generate_for_model: un solo llama-server sirve UN

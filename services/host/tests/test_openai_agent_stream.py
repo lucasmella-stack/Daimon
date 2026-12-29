@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 
 import httpx
 import pytest
@@ -351,15 +352,30 @@ def test_cada_pedido_tiene_su_propio_reintento():
     assert tools.calls == [("list_dir", {})]  # la herramienta corrió una sola vez
 
 
-def test_otros_errores_de_red_no_se_reintentan():
+@pytest.mark.parametrize("by_parts", [False, True], ids=["entera", "por partes"])
+@pytest.mark.parametrize(
+    ("base_url", "said"),
+    [
+        ("http://127.0.0.1:18000", "No hay ningún modelo encendido en esta computadora. En Cerebro → Modelos"),
+        ("https://api.nube.test/v1", "No me pude conectar con api.nube.test. Fijate que haya internet"),
+    ],
+    ids=["en la PC", "en la nube"],
+)
+def test_si_no_hay_con_quien_hablar_dice_que_hacer_y_no_reintenta(base_url, said, by_parts):
+    """28/12/2026: el bot de una instalación sin modelo local decía «All connection attempts failed»."""
     sent: list[int] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         sent.append(1)
         raise httpx.ConnectError("All connection attempts failed", request=request)
 
-    with pytest.raises(httpx.ConnectError):
-        run(tools=EchoTools(), transport=httpx.MockTransport(handler))
+    with pytest.raises(RuntimeError, match=re.escape(said)):
+        run(
+            tools=EchoTools(),
+            endpoint=AgentEndpoint(base_url=base_url, model="m1"),
+            transport=httpx.MockTransport(handler),
+            on_delta=_collector()[1] if by_parts else None,
+        )
     assert len(sent) == 1
 
 

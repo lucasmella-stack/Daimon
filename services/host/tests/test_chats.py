@@ -10,11 +10,14 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from silent_engine import SilentEngine
 
+from daimon_host.backends.cloud import OpenAICompatBackend
 from daimon_host.chat_support import ChatDeltaEvent, ChatPhaseEvent, ChatTurnComplete
 from daimon_host.chats.routes import HISTORY_MESSAGES, build_chats_router
 from daimon_host.chats.store import ChatStore, title_from
 from daimon_host.escalation import ResolvedReply
+from daimon_host.listener import still_there
 from daimon_host.schemas import OAIChatRequest
 
 
@@ -405,6 +408,54 @@ def test_detener_guarda_lo_que_alcanzo_a_escribir_y_libera_la_charla(store: Chat
         assert client.get(f"/v1/chats/{chat['id']}").json()["busy"] is False
         assert client.post(f"/v1/chats/{chat['id']}/stop").json() == {"stopping": False}
         assert client.post("/v1/chats/chat_nada/stop").status_code == 404
+
+
+def test_detener_mientras_piensa_no_espera_a_la_primera_palabra(store: ChatStore) -> None:
+    """Un modelo que piensa no cede ni un trozo: «Detener» esperaba a que terminara."""
+    client: TestClient
+    chat = store.create_chat()
+    lines = 0
+
+    def turn(req: OAIChatRequest) -> Iterator[ChatTurnComplete]:
+        nonlocal lines
+        client.post(f"/v1/chats/{chat['id']}/stop")
+        while lines < 500:
+            lines += 1
+            still_there()  # lo que hace en cada línea quien lee del modelo
+        yield _complete("Pensó hasta el final.")
+
+    app = FastAPI()
+    app.include_router(build_chats_router(store, run_turn=turn))
+    with TestClient(app) as client:
+        done = _events(client.post(f"/v1/chats/{chat['id']}/messages", json={"text": "uno"}))[-1]
+        assert client.get(f"/v1/chats/{chat['id']}").json()["busy"] is False
+    assert (done["type"], done.get("stopped"), lines) == ("done", True, 1)
+    assert done["message"]["content"] == "Se detuvo antes de contestar."
+
+
+def test_detener_mientras_lee_el_pedido_le_cuelga_al_modelo(store: ChatStore) -> None:
+    """Leer un pedido largo tarda, sin placa, hasta minutos, y no manda ni una línea: «Detener» esperaba todo eso."""
+    engine = SilentEngine()
+    model = OpenAICompatBackend(engine.url, "m")
+    chat = store.create_chat()
+
+    def turn(req: OAIChatRequest) -> Iterator[ChatDeltaEvent]:
+        for text in model.generate_stream(req.messages):
+            yield ChatDeltaEvent(text=text)
+
+    app = FastAPI()
+    app.include_router(build_chats_router(store, run_turn=turn))
+    with TestClient(app) as client:
+
+        def stop() -> None:
+            assert engine.reading.wait(5)
+            client.post(f"/v1/chats/{chat['id']}/stop")
+
+        stopping = threading.Thread(target=stop)
+        stopping.start()
+        done = _events(client.post(f"/v1/chats/{chat['id']}/messages", json={"text": "uno"}))[-1]
+        stopping.join(5)
+    assert (done["type"], done.get("stopped"), engine.hung_up) == ("done", True, True)
 
 
 def test_lo_detenido_a_medias_tambien_es_privado_si_uso_la_ficha_con_candado(store: ChatStore) -> None:

@@ -168,7 +168,7 @@ export function ProfileInterview({ profile, onSave, onClose, speak, listening, l
   return (
     <div className="space-y-4" data-private="">
       <div className="flex items-start gap-3">
-        <BrandMark className="h-12 w-12 shrink-0 object-contain" />
+        <BrandMark className="h-12 w-12 shrink-0" />
         <p className="pt-1 text-sm leading-relaxed text-ink" aria-live="polite">
           {state.stage === 'intro' ? INTERVIEW_INTRO : question}
         </p>

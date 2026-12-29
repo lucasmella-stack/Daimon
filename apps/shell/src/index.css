@@ -670,10 +670,10 @@ html:has(.screen-overlay) #root {
    El Editor puede tener otro tema que la app: manda el suyo. */
 :root:is([data-theme="light"], [data-theme="auro"], [data-theme="monokai-light"]),
 [data-editor-theme]:is([data-editor-theme="light"], [data-editor-theme="auro"], [data-editor-theme="monokai-light"]) {
-  & :is(.text-amber-100, .text-amber-200, .text-amber-200\/90, .text-amber-300, .text-amber-300\/80, .text-amber-400):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+  & :is(.text-amber-100, .text-amber-200, .text-amber-200\/90, .text-amber-300, .text-amber-300\/80, .text-amber-400, .text-amber-500):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
     color: var(--color-amber-800);
   }
-  & :is(.text-emerald-200, .text-emerald-200\/80, .text-emerald-300, .text-emerald-400, .text-emerald-400\/80):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+  & :is(.text-emerald-200, .text-emerald-200\/80, .text-emerald-300, .text-emerald-400, .text-emerald-400\/80, .text-emerald-500):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
     color: var(--color-emerald-800);
   }
   & :is(.text-indigo-200, .text-indigo-300, .text-indigo-400):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
@@ -693,6 +693,19 @@ html:has(.screen-overlay) #root {
   }
   & :is(.text-violet-200\/80, .text-violet-300, .text-violet-400):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
     color: var(--color-violet-800);
+  }
+  & :is(.text-fuchsia-200, .text-fuchsia-300, .text-fuchsia-400):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+    color: var(--color-fuchsia-800);
+  }
+  & :is(.text-cyan-200, .text-cyan-300, .text-cyan-400):not([data-login] *):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+    color: var(--color-cyan-800);
+  }
+  /* Los logos de marca pálidos (Intercom, Hugging Face, AWS…): el mismo color, más oscuro (`colorOnLight`). */
+  & .brand-logo:not([stroke^="#"]):not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+    fill: var(--brand-on-light);
+  }
+  & .brand-logo[stroke^="#"]:not([data-editor-theme="dark"] *, [data-editor-theme="auro-dark"] *, [data-editor-theme^="monokai"]:not([data-editor-theme="monokai-light"]) *) {
+    stroke: var(--brand-on-light);
   }
 }
 
@@ -970,17 +983,14 @@ html:has(.screen-overlay) #root {
 
 .harband-icon--subtle {
   background: linear-gradient(135deg, #e4e4e7, #7dd3fc, #a78bfa);
-  filter: drop-shadow(0 0 8px rgba(125, 211, 252, 0.28));
 }
 
 .harband-icon--active {
   background: linear-gradient(135deg, #ffffff, #67e8f9, #c4b5fd);
-  filter: drop-shadow(0 0 12px rgba(125, 211, 252, 0.5));
 }
 
 .harband-icon--hero {
   background: linear-gradient(135deg, #ffffff, #a5f3fc, #d8b4fe);
-  filter: drop-shadow(0 0 20px rgba(125, 211, 252, 0.4)) drop-shadow(0 0 28px rgba(168, 85, 247, 0.28));
 }
 
 @keyframes crt-led {

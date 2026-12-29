@@ -7,6 +7,6 @@ describe('la sombra del logo', () => {
   // sacó la sombra en silencio a todas las marcas. Ahora se engancha al atributo que
   // pone BrandMark.
   it('se engancha a data-brand-mark', () => {
-    expect(css).toMatch(/img\[data-brand-mark\][^{]*\{[^}]*drop-shadow/);
+    expect(css).toMatch(/\[data-brand-mark\]::before \{[^}]*box-shadow/);
   });
 });

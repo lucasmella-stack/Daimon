@@ -13,8 +13,9 @@
  * `cli-agents`): son los alias del programa, que siguen solos al modelo más nuevo de su familia.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { lastSeen, useLastSeen } from '../hooks/useLastSeen';
 import { listCliAgents, type CliAgentStatus } from './cliAgentsApi';
 import { logger } from './logger';
 import { loadFromStorage, saveToStorage } from './storage';
@@ -109,27 +110,7 @@ export function installedPrograms(clis: readonly CliAgentStatus[]): ProgramOptio
   });
 }
 
-let installed: Promise<ProgramOption[]> | null = null;
-/** La última lista que llegó: la que está mostrando el desplegable. */
-let known: readonly ProgramOption[] = [];
-
-/** Los programas instalados, según el host, pedidos una vez y compartidos; vacío si el host no responde. */
-export function loadInstalledPrograms(refresh = false): Promise<ProgramOption[]> {
-  if (installed && !refresh) return installed;
-  const asked: Promise<ProgramOption[]> = listCliAgents()
-    .then(({ clis }) => installedPrograms(clis))
-    .catch((error: unknown): ProgramOption[] => {
-      logger.warn('No se pudo saber qué programas hay instalados', error);
-      if (installed === asked) installed = null;
-      return [];
-    })
-    .then((list) => {
-      known = list;
-      return list;
-    });
-  installed = asked;
-  return asked;
-}
+const INSTALLED = 'cli-agents';
 
 /** El programa elegido, si está entre los instalados: el desplegable lo muestra y el pedido sale con él. */
 export function activeProgram(selected: ProgramId | null, programs: readonly ProgramOption[]): ProgramId | null {
@@ -138,24 +119,21 @@ export function activeProgram(selected: ProgramId | null, programs: readonly Pro
 
 /**
  * Con qué programa sale el pedido: el que muestra el desplegable. 20/12: el chat leía la elección guardada sin mirar
- * si estaba instalado y el desplegable mostraba otro modelo. Mientras la lista no llegó, o si el host no responde,
- * no sale ninguno. No pide nada a la red: el envío no espera.
+ * si estaba instalado y el desplegable mostraba otro modelo. Los dos miran la última lista que dio el host; si nunca
+ * dio una, no sale ninguno. No pide nada a la red: el envío no espera.
  */
 export function readActiveProgram(): ProgramId | null {
-  return activeProgram(readProgramSelected(), known);
+  return activeProgram(readProgramSelected(), installedPrograms(lastSeen<CliAgentStatus[]>(INSTALLED, [])));
 }
 
-/** Los programas instalados, según el host; vacío si el host no responde. El chat y el editor los ofrecen. */
-export function useInstalledPrograms(): ProgramOption[] {
-  const [programs, setPrograms] = useState<ProgramOption[]>([]);
-  useEffect(() => {
-    let alive = true;
-    void loadInstalledPrograms(true).then((list) => {
-      if (alive) setPrograms(list);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return programs;
+/** Los programas instalados, según el host, y cómo volver a preguntarle. El chat y el editor los ofrecen. */
+export function useInstalledPrograms(): [ProgramOption[], () => void] {
+  const [clis, seeClis] = useLastSeen<CliAgentStatus[]>(INSTALLED, []);
+  const refresh = useCallback(() => {
+    listCliAgents()
+      .then((answer) => seeClis(answer.clis))
+      .catch((error: unknown) => logger.warn('No se pudo saber qué programas hay instalados', error));
+  }, [seeClis]);
+  useEffect(refresh, [refresh]);
+  return [useMemo(() => installedPrograms(clis), [clis]), refresh];
 }

@@ -84,6 +84,27 @@ describe('useSystemHealth', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 
+  it('con el host lento espera la consulta que ya salió: cortarla en cada vuelta no mostraba nada nunca', async () => {
+    let answer = (_: Response) => {};
+    fetchMock.mockImplementationOnce((_url: string, init?: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        answer = resolve;
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('cortada', 'AbortError')));
+      }));
+    const { result } = renderHook(() => useSystemHealth());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    act(() => fireInterval());
+    act(() => fireInterval());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => answer(new Response(JSON.stringify(SAMPLE), { status: 200 })));
+    await waitFor(() => expect(result.current.data?.cpu_percent).toBe(25));
+
+    // Ya contestó: la vuelta siguiente vuelve a pedir.
+    act(() => fireInterval());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
   it('con la ventana oculta deja de consultar y al volver pide enseguida', async () => {
     renderHook(() => useSystemHealth());
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));

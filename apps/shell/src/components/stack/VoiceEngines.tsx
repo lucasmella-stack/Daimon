@@ -3,6 +3,7 @@ import { IconPlayerPlay, IconVolume } from "@tabler/icons-react";
 
 import { clearCloudVoiceCache } from "../../app/stack/cloudAudio";
 import { logger } from "../../app/logger";
+import { COQUI_LOGO } from "../../app/speechModels";
 import type { HealthState } from "../../hooks/useHealth";
 import { useSenseRoute } from "../../hooks/useVisionRoute";
 import type { VoiceProfile } from "../../voice/index.js";
@@ -75,7 +76,7 @@ export function VoiceEngines({ voice, health }: { voice: StackVoice; health: Hea
     name: engine.name,
     logo:
       engine.id === "xtts" ? (
-        <ProviderLogo provider={{ id: "coqui", name: "Coqui", logo: "coqui.svg" }} />
+        <ProviderLogo provider={COQUI_LOGO} />
       ) : (
         <IconVolume size={24} stroke={1.5} className="shrink-0 text-ink-muted" aria-hidden />
       ),

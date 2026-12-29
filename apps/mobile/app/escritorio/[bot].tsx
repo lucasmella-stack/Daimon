@@ -15,6 +15,7 @@ import { ScreenKeys } from "../../src/components/ScreenKeys";
 import type { ScreenHandle } from "../../src/components/ScreenView";
 import { KeyButton, T } from "../../src/components/ui";
 import { colors, ICON_STROKE, radius } from "../../src/theme";
+import { repeat } from "../../src/daimon/repeat";
 
 const POLL_MS = 5000;
 /** Mientras se arma o arranca se mira más seguido. */
@@ -49,8 +50,7 @@ export default function BotScreenView() {
   // También la pueden tomar o devolver desde la PC.
   useEffect(() => {
     void refresh();
-    const timer = setInterval(() => void refresh(), starting ? STARTING_MS : POLL_MS);
-    return () => clearInterval(timer);
+    return repeat(refresh, starting ? STARTING_MS : POLL_MS);
   }, [refresh, starting]);
 
   const on = status?.state === "encendida";

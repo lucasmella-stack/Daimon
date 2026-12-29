@@ -31,7 +31,7 @@ export function useArgosDaimonChat({
   );
 
   const dictation = useLiveDictation(draft, setDraft);
-  const mic = useScreenDictation(dictation.onText, dictation.live);
+  const mic = useScreenDictation(dictation.onText, dictation.live, setSettled);
 
   const send = useCallback(async () => {
     // Enter a mitad del dictado corta el micrófono; mandar ahora perdería el final de la frase.

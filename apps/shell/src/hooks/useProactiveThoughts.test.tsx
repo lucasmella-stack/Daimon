@@ -229,3 +229,34 @@ it('dos escaneos con la misma propuesta no la repiten en la lista (salía TIENDA
   });
   expect(lista.map((t) => t.title)).toEqual(['TIENDA: 102 cambios sin commitear']);
 });
+
+it('sin un modelo que conteste no hay pensamiento: ni aviso ni voz', async () => {
+  // 28/12: instalado sólo con la nube y sin conectarla, avisaba «No hay ningún modelo encendido…» y lo decía en voz alta.
+  const body = { choices: [{ message: { content: 'No hay ningún modelo encendido' }, finish_reason: 'admit_unsure' }] };
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify(body)));
+  vi.stubGlobal('fetch', fetchMock);
+  const onNotify = vi.fn();
+  const setManualState = vi.fn();
+  const chat = { history: [], baseUrl: 'http://host/v1', model: 'm', isThinking: false } as unknown as ChatHookResult;
+  const voice = { state: 'idle', enqueueSpeak: vi.fn(), speak: vi.fn() } as unknown as VoiceHookResult;
+  const { result } = renderHook(() =>
+    useProactiveThoughts({
+      settings: { ...DEFAULT_SETTINGS, proactiveEnabled: false },
+      chat,
+      voice,
+      voiceMode: true,
+      manualState: 'idle',
+      setManualState,
+      setPendingTasks: vi.fn(),
+      hasActiveNotification: false,
+      onNotify,
+    }),
+  );
+  await act(async () => {
+    await result.current('joke');
+  });
+  expect(fetchMock).toHaveBeenCalled();
+  expect(onNotify).not.toHaveBeenCalled();
+  expect(voice.enqueueSpeak).not.toHaveBeenCalled();
+  expect(setManualState).toHaveBeenLastCalledWith('idle');
+});

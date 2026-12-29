@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render as renderRaw, screen, waitFor } from "@testing-library/react";
 
 import type { AgentModelChoice } from "../app/agentModels";
+import { saveProgramSelected } from "../app/programChoice";
 import { TEAM_STORAGE_KEY } from "../app/teamChoice";
 import type { ChatModelOption } from "../app/models";
 import type { ModelTagAssignments } from "../app/modelTagsApi";
@@ -176,6 +177,44 @@ async function submit(onStartTeam: ReturnType<typeof renderPanel>): Promise<Agen
   await waitFor(() => expect(onStartTeam).toHaveBeenCalledTimes(1));
   return onStartTeam.mock.calls[0]![3];
 }
+
+// 28/12/2026: la ventana abre antes que el motor. No poder preguntarle qué hay instalado contaba como «no está»:
+// el selector pasaba solo a otro modelo y el pedido salía con ése (con Gemma, que ni estaba instalado).
+describe("EditorPanel · Claude elegido y el motor que no contesta", () => {
+  let up = true;
+  beforeEach(() => {
+    up = true;
+    saveProgramSelected("claude-code:opus");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (!up || !String(input).endsWith("/cli-agents")) throw new TypeError("Load failed");
+      return new Response(JSON.stringify({
+        clis: [{ id: "claude-code", binary: "claude", installed: true, models: [{ id: "opus", label: "Opus" }] }],
+      }));
+    }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("al abrir la app, el selector lo sigue mostrando y el pedido sale con él", async () => {
+    renderPanel();
+    await screen.findByTitle(/^Claude Opus/);
+    cleanup();
+
+    up = false;
+    const onStartTeam = renderPanel();
+    expect(screen.getByTitle(/^Claude Opus/)).toBeTruthy();
+    expect(await submit(onStartTeam)).toMatchObject({ writerAgent: "claude-code", writerModel: "opus" });
+  });
+
+  it("si no contesta al desplegar el selector, no suelta lo elegido", async () => {
+    const onStartTeam = renderPanel();
+    const selector = await screen.findByTitle(/^Claude Opus/);
+    up = false;
+    fireEvent.click(selector);
+    await act(async () => {});
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(await submit(onStartTeam)).toMatchObject({ writerAgent: "claude-code", writerModel: "opus" });
+  });
+});
 
 describe("EditorPanel · el Equipo en el selector de modelo", () => {
   it("con el Equipo elegido, la corrida pide team y la elección queda guardada", async () => {

@@ -8,6 +8,7 @@ se acuerda para no fallar de nuevo.
 from __future__ import annotations
 
 import json
+from functools import partial
 
 import httpx
 import pytest
@@ -43,12 +44,10 @@ def _subq(seen: list[dict], reject=REJECTED):
 
 @pytest.fixture()
 def wire(monkeypatch):
-    """Los pedidos de la nube salen por un transporte falso (el backend usa httpx.post/stream)."""
+    """Los pedidos de la nube salen por un transporte falso."""
 
     def install(transport: httpx.MockTransport) -> None:
-        client = httpx.Client(transport=transport)
-        monkeypatch.setattr(httpx, "post", lambda url, **kw: client.post(url, **kw))
-        monkeypatch.setattr(httpx, "stream", lambda method, url, **kw: client.stream(method, url, **kw))
+        monkeypatch.setattr(httpx, "Client", partial(httpx.Client, transport=transport))
 
     return install
 

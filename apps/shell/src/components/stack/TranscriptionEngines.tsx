@@ -3,7 +3,7 @@ import { IconDeviceMobile } from "@tabler/icons-react";
 
 import { whisperSize } from "@daimon/core";
 
-import { whisperSummary } from "../../app/whisperSummary";
+import { whisperMissing, whisperSummary } from "../../app/whisperSummary";
 import { LOCAL_TARGET } from "../../app/modelTags";
 import { useSenseRoute } from "../../hooks/useVisionRoute";
 import { useWhisperEngine } from "../../hooks/useWhisperEngine";
@@ -42,7 +42,11 @@ export function TranscriptionEngines() {
     name: "whisper.cpp",
     logo: <ProviderLogo provider={{ id: "whisper", name: "Whisper", logo: "openai.svg", mono: true }} />,
     status: whisperSummary(state, whisper.failed).replace(/^Whisper · /, ""),
-    dot: !state ? (whisper.failed ? "problema" : "falta") : !(state.running || state.running_file) ? "problema" : cloudInUse ? "listo" : "en uso",
+    dot: !state
+      ? whisper.failed ? "problema" : "falta"
+      : whisperMissing(state)
+        ? "falta"
+        : !(state.running || state.running_file) ? "problema" : cloudInUse ? "listo" : "en uso",
   };
 
   return (

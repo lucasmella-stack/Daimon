@@ -10,9 +10,10 @@ from dataclasses import asdict
 from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from ..live_response import LiveResponse
 from ..project_rag import (
     DEFAULT_MAX_SOURCE_BYTES,
     ProjectStore,
@@ -219,7 +220,7 @@ def build_projects_router(store: ProjectStore, engine: RagEngine, complete: Comp
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     @router.post("/{project_id}/ask")
-    def ask(project_id: str, request: AskRequest) -> StreamingResponse:
+    def ask(project_id: str, request: AskRequest) -> LiveResponse:
         # The first event is pulled eagerly so a missing corpus or a short
         # question becomes a proper status code instead of a broken stream.
         events = call(
@@ -252,7 +253,7 @@ def build_projects_router(store: ProjectStore, engine: RagEngine, complete: Comp
                 log.exception("ask stream failed for project %s", project_id)
                 yield _frame(RagError(str(exc)))
 
-        return StreamingResponse(
+        return LiveResponse(
             relay(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
         )
 

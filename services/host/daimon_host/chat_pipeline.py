@@ -29,6 +29,7 @@ from .docs_cache import get_docs_cache
 from .escalation import _looks_like_low_value_memory, _wants_renderable_artifact
 from .kernel_modules import disabled_modules, is_person_made
 from .mismem_client import is_private_scope
+from .reading_speed import reads_fast
 from .tools import ToolError
 from .tools.word_problem import calculation_from_statement
 
@@ -386,14 +387,17 @@ def _kernel_text() -> str | None:
         return None
 
 
-def _kernel_resident() -> bool:
-    """`DAIMON_KERNEL_RESIDENT=0` lo apaga (para medir sin él)."""
-    return os.environ.get("DAIMON_KERNEL_RESIDENT", "1").strip() != "0"
+def _kernel_switch() -> str:
+    """`DAIMON_KERNEL_RESIDENT`: `0` lo apaga (para medir sin él) y `1` lo manda siempre."""
+    return os.environ.get("DAIMON_KERNEL_RESIDENT", "").strip()
 
 
-def _lead_with_kernel(messages: list[ChatMessage], kernel: str) -> list[ChatMessage]:
-    """El kernel al frente del único system: es el prefijo estable que llama-server reusa."""
-    lead = f"{_LANGUAGE_RULE}{_KERNEL_LEAD}{kernel}"
+def _lead_with_kernel(messages: list[ChatMessage], kernel: str | None) -> list[ChatMessage]:
+    """El kernel al frente del único system: es el prefijo estable que llama-server reusa.
+
+    Con `None`, sólo la regla del idioma: lo que lleva un motor que lee despacio.
+    """
+    lead = f"{_LANGUAGE_RULE}{_KERNEL_LEAD}{kernel}" if kernel else _LANGUAGE_RULE.strip()
     if messages and messages[0].role == "system":
         rest = message_text(messages[0].content)
         merged = ChatMessage(role="system", content=f"{lead}\n\n{rest}" if rest else lead)
@@ -462,10 +466,13 @@ def build_prompt_context(
     client_system_ids = {id(m) for m in messages if m.role == "system"}
     # El kernel acompaña cada turno local (medido: 19 de 48 preguntas sobre Daimon
     # no caían en ningún módulo y el modelo adivinaba). No va a la nube, ni cuando
-    # se apaga el conocimiento, ni al saludo que contesta el auxiliar chico en CPU.
-    kernel = (
-        _kernel_text() if knowledge and stays_local and _kernel_resident() and not helper_can_answer(messages) else None
-    )
+    # se apaga el conocimiento, ni al saludo que contesta el auxiliar chico en CPU, ni a
+    # un motor que tarda minutos en leerlo (`reading_speed`).
+    switch = _kernel_switch()
+    leads = knowledge and stays_local and switch != "0"
+    model_id = str(getattr(getattr(state, "local", None), "model_id", ""))
+    too_slow = leads and switch != "1" and not reads_fast(model_id)
+    kernel = _kernel_text() if leads and not too_slow and not helper_can_answer(messages) else None
     spore_routing = _route_spore(state, messages)
     messages, tool_calls = _run_matching_tool(state, messages, word_problems=stays_local)
     tool_message = messages[0] if tool_calls and tool_calls[0].get("ok") else None
@@ -474,7 +481,7 @@ def build_prompt_context(
     messages, private_used = _inject_private_context(messages, private_context, allowed=stays_local)
     kept = [m for m in (tool_message, messages[0] if private_used else None) if m is not None]
     messages = _coalesce_system(messages, client_system_ids, frozenset(id(m) for m in kept), mark_ask=bool(recalled))
-    if kernel:
+    if kernel or too_slow:
         messages = _lead_with_kernel(messages, kernel)
     messages = _ask_for_cuadro(messages)
     return PromptContext(

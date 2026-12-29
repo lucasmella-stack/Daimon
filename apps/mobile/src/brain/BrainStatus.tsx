@@ -25,6 +25,7 @@ import {
 } from "@tabler/icons-react-native";
 
 import { fetchStatus, fetchSystemHealthOfPc } from "../bots/client";
+import { createPoller } from "./poller";
 import { colors, ICON_STROKE } from "../theme";
 import { T } from "../components/ui";
 
@@ -47,34 +48,15 @@ const DOT_COLOR: Record<Dot, string> = {
 function usePolling<V>(load: (signal: AbortSignal) => Promise<V>, everyMs: number): { data: V | null; error: string | null } {
   const [state, setState] = useState<{ data: V | null; error: string | null }>({ data: null, error: null });
   useEffect(() => {
-    let controller: AbortController | null = null;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    const run = async () => {
-      controller?.abort();
-      const current = new AbortController();
-      controller = current;
-      try {
-        const data = await load(current.signal);
-        if (!current.signal.aborted) setState({ data, error: null });
-      } catch (cause) {
-        if (current.signal.aborted) return;
-        setState((previous) => ({ data: previous.data, error: cause instanceof Error ? cause.message : String(cause) }));
-      }
-    };
-    const start = () => {
-      void run();
-      timer ??= setInterval(() => void run(), everyMs);
-    };
-    const stop = () => {
-      controller?.abort();
-      if (timer) clearInterval(timer);
-      timer = null;
-    };
-    start();
-    const listener = AppState.addEventListener("change", (next) => (next === "active" ? start() : stop()));
+    const poller = createPoller(load, everyMs, {
+      onData: (data) => setState({ data, error: null }),
+      onError: (error) => setState((previous) => ({ data: previous.data, error })),
+    });
+    poller.start();
+    const listener = AppState.addEventListener("change", (next) => (next === "active" ? poller.start() : poller.stop()));
     return () => {
       listener.remove();
-      stop();
+      poller.stop();
     };
   }, [load, everyMs]);
   return state;

@@ -60,13 +60,26 @@ def isolated_user_config(tmp_path, monkeypatch):
     monkeypatch.setenv("DAIMON_MODELS_DEV_REFRESH", "0")
     # Ni la lista de modelos del proveedor: sin esto, un modelo que la tabla no
     # conoce salía a preguntarle a la API de verdad (cloud_models.is_listed).
-    from daimon_host import cloud_models
+    from daimon_host import cloud_models, usar_modelo
+
+    # Si la máquina que corre los tests tiene un modelo bajado tampoco cuenta: acá, siempre hay uno.
+    monkeypatch.setattr(usar_modelo, "has_local_model", lambda: True)
 
     def no_network(url, headers):
         raise httpx.ConnectError(f"sin red en los tests: {url}")
 
     monkeypatch.setattr(cloud_models, "_default_fetch", no_network)
     cloud_models.clear_cache()
+
+
+@pytest.fixture(autouse=True)
+def fast_engine(tmp_path, monkeypatch):
+    """Un motor que lee rápido, tenga o no placa la máquina que corre los tests."""
+    from daimon_host import reading_speed
+
+    monkeypatch.setattr(reading_speed, "speeds_file", lambda: tmp_path / "lectura.json")
+    monkeypatch.setattr(reading_speed, "_card_gb", lambda: 8.0)
+    reading_speed.forget()
 
 
 @pytest.fixture(autouse=True)

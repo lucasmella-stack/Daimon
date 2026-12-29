@@ -1,5 +1,6 @@
 /** Un pedido al whisper-server: el audio en WAV y el texto que vuelve, con plazo. */
 
+import { noEarReason } from './noEar.js';
 import { cleanTranscript } from './transcriptFilters.js';
 
 export const SAMPLE_RATE = 16000;            // Whisper expects 16kHz
@@ -71,8 +72,13 @@ export async function requestWhisperText(
       body: formData,
       headers,
       signal: deadline.signal,
+    }).catch(async (cause: unknown) => {
+      // Nadie escuchando: la app instalada le habla directo y el navegador sólo dice «Load failed».
+      throw deadline.signal.aborted ? cause : new Error(await noEarReason(), { cause });
     });
 
+    // El proxy o el host contestan por él cuando no lo alcanzan.
+    if (res.status >= 502 && res.status <= 504) throw new Error(await noEarReason());
     if (!res.ok) {
       throw new Error(`El oído (Whisper) contestó con un error (${res.status}).`);
     }

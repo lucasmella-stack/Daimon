@@ -18,7 +18,6 @@ from collections.abc import Iterator
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
 
 from ..app_state import AppState
 from ..backends import ChatMessage
@@ -34,6 +33,7 @@ from ..chat_support import (
 )
 from ..chat_wire import completion_body
 from ..escalation import _last_user_text
+from ..live_response import LiveResponse
 from ..local_model import active_model_id
 from ..schemas import ChatRememberRequest, OAIChatRequest
 
@@ -77,7 +77,7 @@ def build_chat_router(state: AppState) -> APIRouter:
             yield from _chat_turn(state, req)
 
         if req.stream:
-            return StreamingResponse(_stream_events(req, iter_turn()), media_type="text/event-stream")
+            return LiveResponse(_stream_events(req, iter_turn()), media_type="text/event-stream")
 
         complete = next(
             (e for e in iter_turn() if isinstance(e, ChatTurnComplete)),

@@ -100,6 +100,16 @@ describe("RunTranscript", () => {
     expect(container.querySelectorAll("article")).toHaveLength(tasks.length > 1 ? 1 : 0);
   });
 
+  // 28/12: con todos los lugares ocupados decía «preparando…» durante minutos y parecía colgado.
+  it("espera su turno: los ojitos dicen detrás de cuántas está", () => {
+    render(
+      <RunTranscript objective="x" live tasks={[task({ status: "ready", progress: { text: "En la cola: hay 4 tareas en marcha", since: 0 } })]} />,
+    );
+    const line = screen.getByText("En la cola: hay 4 tareas en marcha").closest("p")!;
+    expect(line.querySelector("[data-thinking-eyes], svg")).toBeTruthy();
+    expect(screen.queryByText("preparando…")).toBeNull();
+  });
+
   it.each([
     ["ya trabaja", [task({ status: "running" })], true],
     ["espera un permiso", [task({ id: "a", status: "waiting_approval" }), task({ id: "b", status: "ready" })], true],

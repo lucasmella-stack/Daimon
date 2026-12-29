@@ -268,9 +268,7 @@ function BrandLockup() {
     <div className="flex flex-col items-center" aria-label="Daimon">
       <div className="relative flex h-[5.1rem] w-[5.1rem] items-center justify-center sm:h-28 sm:w-28">
         <div className="login-screen-float relative z-10">
-          <BrandMark
-            className="h-[4.15rem] w-[4.15rem] object-contain [filter:drop-shadow(0_8px_20px_rgba(0,0,0,0.35))] sm:h-[5.6rem] sm:w-[5.6rem]"
-          />
+          <BrandMark className="h-[4.15rem] w-[4.15rem] sm:h-[5.6rem] sm:w-[5.6rem]" />
         </div>
         <div className="login-screen-shadow absolute bottom-0.5 h-2 w-10 rounded-[50%] bg-black/25 blur-md dark:bg-black/60 sm:bottom-1 sm:h-2.5 sm:w-12" />
       </div>

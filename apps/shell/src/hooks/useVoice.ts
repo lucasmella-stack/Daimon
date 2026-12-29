@@ -16,6 +16,7 @@ import {
 } from '../voice/index.js';
 import type { SpeakOptions, VoiceProfile, VoiceProvider } from '../voice/index.js';
 import { loadSttRoute, sttBaseUrl, sttHeaders, sttIsCloud } from '../voice/sttRoute.js';
+import { noEarReason } from '../voice/noEar.js';
 import { WhisperSTT } from '../voice/WhisperSTT.js';
 import { textForSpeech } from '../voice/speechText.js';
 import { LAUGH_CLIP_URL, LAUGH_VOICES, splitLaughter } from '../voice/laughter.js';
@@ -470,6 +471,12 @@ export function useVoice(initialProfileId?: string, options: UseVoiceOptions = {
         setCanBargeIn(bargeInRef.current);
         // Mark mic as "active" so we know to clean up
         micStreamRef.current = new MediaStream();
+      } else if (!recognitionRef.current) {
+        // La ventana (WebKitGTK) no trae reconocedor: abrir el micrófono igual lo dejaba «pensando»
+        // para siempre, sin nadie que transcribiera.
+        setVoiceError(await noEarReason());
+        setState((s) => (s === 'thinking' ? 'idle' : s));
+        return false;
       } else {
         // Fallback: Browser Web Speech API
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -490,12 +497,10 @@ export function useVoice(initialProfileId?: string, options: UseVoiceOptions = {
 
         monitorAmplitude();
 
-        if (recognitionRef.current) {
-          try {
-            recognitionRef.current.start();
-          } catch {
-            // The browser throws if recognition was already started.
-          }
+        try {
+          recognitionRef.current.start();
+        } catch {
+          // The browser throws if recognition was already started.
         }
       }
       return true;

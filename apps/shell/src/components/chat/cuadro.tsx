@@ -78,8 +78,11 @@ export function CuadroCard({ data }: { data: Cuadro }) {
   );
 }
 
-/** El contenido de una respuesta, con formato y con sus cuadros dibujados en su lugar. */
-export function TextWithCuadros({ content }: { content: string }) {
+/**
+ * El contenido de una respuesta, con formato y con sus cuadros dibujados en su lugar. Un cuadro sin cerrar se está
+ * dibujando mientras `writing`; en una respuesta terminada es uno que se cortó.
+ */
+export function TextWithCuadros({ content, writing }: { content: string; writing?: boolean }) {
   return (
     <>
       {splitCuadros(content).map((part, index) => {
@@ -87,7 +90,7 @@ export function TextWithCuadros({ content }: { content: string }) {
         if (part.kind === "dibujando") {
           return (
             <span key={index} className="block text-xs text-ink-muted">
-              Dibujando el cuadro…
+              {writing ? "Dibujando el cuadro…" : "El cuadro quedó sin terminar."}
             </span>
           );
         }

@@ -8,8 +8,9 @@ import { T } from "./ui";
 /**
  * Una respuesta de Daimon o de un bot con su formato: lo que en el escritorio pinta react-markdown.
  * Lo de la persona no pasa por acá: se muestra como lo escribió.
+ * Un cuadro sin cerrar se está dibujando mientras `writing`; en una respuesta terminada es uno que se cortó.
  */
-export function Markup({ text, style }: { text: string; style?: StyleProp<TextStyle> }) {
+export function Markup({ text, style, writing }: { text: string; style?: StyleProp<TextStyle>; writing?: boolean }) {
   return (
     <View style={styles.stack}>
       {splitCuadros(text).map((part, index) => {
@@ -17,7 +18,7 @@ export function Markup({ text, style }: { text: string; style?: StyleProp<TextSt
         if (part.kind === "dibujando") {
           return (
             <T key={index} style={styles.drawing}>
-              Dibujando el cuadro…
+              {writing ? "Dibujando el cuadro…" : "El cuadro quedó sin terminar."}
             </T>
           );
         }

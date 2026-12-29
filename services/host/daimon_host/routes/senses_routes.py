@@ -14,11 +14,12 @@ from typing import Literal
 
 import httpx
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from .. import cloud_audio, vision_probe
 from ..backends import Backend, OpenAICompatBackend
+from ..live_response import LiveResponse
 from ..provider_connections import ProviderConnection, ProviderConnectionStore
 from ..senses import (
     LOCAL_VISION,
@@ -291,9 +292,9 @@ def build_senses_router(
             raise HTTPException(status_code=502, detail=str(exc)) from None
 
     @router.post("/tts/v1/tts/stream")
-    def tts_stream(request: SpeakRequest) -> StreamingResponse:
+    def tts_stream(request: SpeakRequest) -> LiveResponse:
         """El `/v1/tts/stream` del servidor de voz: PCM crudo, con su frecuencia en un header."""
-        return StreamingResponse(
+        return LiveResponse(
             _speak(request, "pcm"),
             media_type="application/octet-stream",
             headers={

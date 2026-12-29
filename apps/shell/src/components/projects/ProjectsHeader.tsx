@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { IconLayoutSidebar, IconLayoutSidebarFilled, IconPlus } from "@tabler/icons-react";
 
+import { HelpHint } from "../ui/HelpHint";
 import { Segmented } from "../ui/Segmented";
 
 /** RAG pregunta a los documentos; Estudio arma resumen, esquema o cuestionario de uno (como MonkeyGrab). */
@@ -18,6 +19,7 @@ export function ProjectsHeader({
   asideOpen,
   onToggleAside,
   title,
+  help,
   detail,
   onNewChat,
   canStartNew,
@@ -28,6 +30,8 @@ export function ProjectsHeader({
   /** Sin proyectos no hay columna que plegar: el botón no aparece. */
   onToggleAside?: () => void;
   title: string;
+  /** Para qué sirve la sección, detrás del «?» de al lado del título. */
+  help?: string;
   detail?: ReactNode;
   /** Sin proyecto elegido no hay charla que empezar: el botón no aparece. */
   onNewChat?: () => void;
@@ -53,7 +57,10 @@ export function ProjectsHeader({
           </button>
         )}
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-ink" title={title}>{title}</p>
+          <div className="flex items-center gap-1.5">
+            <p className="truncate text-sm font-semibold text-ink" title={title}>{title}</p>
+            {help && <HelpHint label={title}>{help}</HelpHint>}
+          </div>
           {detail && <p className="truncate font-mono text-2xs text-ink-faint">{detail}</p>}
         </div>
         {mode && onModeChange && (

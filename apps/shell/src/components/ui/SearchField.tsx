@@ -195,7 +195,8 @@ export function SearchField({
           }}
           onKeyDown={handleKeyDown}
           style={{ paddingLeft: padLeft, paddingRight: padRight }}
-          className={`h-full w-full min-w-0 rounded-lg bg-transparent ${size === "sm" ? "text-xs" : "text-sm"} text-ink outline-none [&::-webkit-search-cancel-button]:appearance-none placeholder:transition-opacity ${FOCUS_RING} ${
+          // La equis propia del navegador va oculta y no con `appearance: none`: WebKitGTK la dibujaba igual, al lado de la nuestra.
+          className={`h-full w-full min-w-0 rounded-lg bg-transparent ${size === "sm" ? "text-xs" : "text-sm"} text-ink outline-none [&::-webkit-search-cancel-button]:hidden placeholder:transition-opacity ${FOCUS_RING} ${
             expanded
               ? "placeholder:text-ink-faint placeholder:delay-150"
               : "placeholder:text-transparent placeholder:delay-0"

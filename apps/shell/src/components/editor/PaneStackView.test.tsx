@@ -40,7 +40,7 @@ const FOLDER: FolderPaneProps = {
 };
 
 const VAULT = { vault: { workspace: "tienda", names: [], error: null, save: async () => {}, remove: async () => {} }, asked: [], onAnswered: () => {} };
-const GIT: GitPaneProps = { appendOutput: () => {}, model: "m", onTreeChanged: () => {}, onOpenFile: () => {} };
+const GIT: GitPaneProps = { repo: "tienda", appendOutput: () => {}, model: "m", onTreeChanged: () => {}, onOpenFile: () => {} };
 
 // Las tres vistas reales dependen de sockets, iframes y del filesystem del
 // host — acá sólo importa que PaneStackView las monta/desmonta correctamente
