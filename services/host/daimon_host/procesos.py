@@ -8,9 +8,12 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
+import shutil
 import signal
 import subprocess
 import sys
+import time
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -29,8 +32,60 @@ print(subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=
 """
 
 
+#: Lo último que hace el `.cmd` de un programa puesto con npm: `"%dp0%\\node_modules\\…\\codex.js" %*`.
+_NPM_SHIM = re.compile(r'"%(?:~dp0|dp0%)\\?([^"%]+\.(?:js|cjs|mjs|exe))"\s+%\*', re.IGNORECASE)
+#: Lo que `cmd.exe` interpreta aunque vaya dentro de un argumento: ahí las comillas no alcanzan.
+_CMD_SYNTAX = re.compile(r"[&|<>^%!\r\n]")
+#: Lo que Windows le deja medir a un comando entero, con el programa y sus comillas (32.767).
+_LONGEST_COMMAND = 32_000
+
+
 def is_windows() -> bool:
     return os.name == "nt"
+
+
+def swap(temporary: str | Path, target: str | Path) -> None:
+    """`os.replace`, que en Windows falla mientras otro lee `target` (o lo mira el antivirus): ahí se insiste."""
+    for wait in (0.01, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8) if is_windows() else ():
+        try:
+            return os.replace(temporary, target)
+        except PermissionError:
+            time.sleep(wait)
+    os.replace(temporary, target)
+
+
+def runnable(args: list[str], env: Mapping[str, str]) -> list[str]:
+    """`args` con el programa que Windows sabe abrir: ahí `npm` o `codex` son un `.cmd`, y por el nombre solo no aparecen.
+
+    A un `.cmd` lo corre `cmd.exe`, que lee `&` o `%` como órdenes aunque estén en un argumento. Del de un
+    programa puesto con npm se saca a qué archivo llama, y se llama a ése sin pasar por ahí.
+
+    Raises:
+        ValueError: Es otro `.cmd` y un argumento trae algo que `cmd.exe` tomaría como otro comando, o el pedido es
+            más largo de lo que Windows le deja a un comando.
+    """
+    if not is_windows():
+        return args
+    if len(subprocess.list2cmdline(args)) > _LONGEST_COMMAND:
+        raise ValueError(f"el pedido a {args[0]} es demasiado largo para Windows: sacale algún adjunto o achicalo")
+    program = shutil.which(args[0], path=env.get("PATH")) or args[0]
+    if not program.lower().endswith((".cmd", ".bat")):
+        return [program, *args[1:]]
+    shim = _NPM_SHIM.search(Path(program).read_text(encoding="utf-8", errors="replace"))
+    if shim:
+        folder = Path(program).parent
+        target = str(folder.joinpath(*shim[1].split("\\")))
+        if target.lower().endswith(".exe"):
+            return [target, *args[1:]]
+        beside = folder / "node.exe"
+        node = str(beside) if beside.is_file() else shutil.which("node", path=env.get("PATH"))
+        if node:
+            return [node, target, *args[1:]]
+    if unsafe := next((arg for arg in args[1:] if _CMD_SYNTAX.search(arg)), None):
+        raise ValueError(
+            f"con {args[0]} en Windows un argumento no puede llevar & | < > ^ % ! ni otro renglón: {unsafe[:80]!r}"
+        )
+    return [program, *args[1:]]
 
 
 def quiet() -> dict[str, int]:

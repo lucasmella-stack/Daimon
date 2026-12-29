@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from daimon_host.agents import workspace_policy, workspace_tools
 from daimon_host.agents.workspace_policy import validate_command
 from daimon_host.agents.workspace_tools import DEFAULT_COMMAND_ALLOWLIST, WorkspaceTools
 
@@ -1140,3 +1141,62 @@ def test_un_archivo_de_pruebas_sin_pruebas_no_lleva_el_aviso(workspace: Path):
     tools = WorkspaceTools(root=workspace, command_allowlist=(f"{sys.executable} test_datos.py",))
 
     assert "no corrió ninguna prueba" not in call(tools, "run_command", {"command": f"{sys.executable} test_datos.py"})
+
+
+def test_on_windows_the_backslash_separates_folders_and_never_leaves_the_root(workspace: Path, monkeypatch):
+    r"""Con las reglas de Linux `python src\main.py` llegaba como `srcmain.py`, y `D:clave.txt` como un nombre suelto."""
+    monkeypatch.setattr(workspace_policy, "is_windows", lambda: False)
+    assert workspace_policy.split_command(r"python src\main.py 'dos palabras'") == [
+        "python",
+        "srcmain.py",
+        "dos palabras",
+    ]
+    monkeypatch.setattr(workspace_policy, "is_windows", lambda: True)
+    assert workspace_policy.split_command(r"python src\main.py 'dos palabras'") == [
+        "python",
+        r"src\main.py",
+        "dos palabras",
+    ]
+
+    seen: list[str] = []
+
+    def resolve(path: str) -> Path:
+        seen.append(path)
+        return workspace
+
+    workspace_policy.validate_command(r"cat D:clave.txt", allowlist=("cat",), resolve=resolve, allow_writes=True)
+    assert "D:clave.txt" in seen, "entera: `D:` es otro disco, no una opción con su valor"
+
+    # Lo permitido se lee igual que el pedido: con las reglas de Linux ningún programa nombrado por su ruta coincidía.
+    program = r"C:\Daimon\python.exe -m pytest"
+    workspace_policy.validate_command(f"{program} -q", allowlist=(program,), resolve=resolve, allow_writes=True)
+
+
+def test_a_command_goes_through_the_program_windows_can_open(workspace: Path, monkeypatch):
+    # `npm` es un .cmd: por su nombre solo Windows no lo encuentra, y `python` encontraba al de Daimon y no al del proyecto.
+    asked: list[tuple[list[str], str]] = []
+
+    def runnable(args: list[str], env) -> list[str]:
+        asked.append((args, env["PATH"]))
+        return [sys.executable, "-c", "print('anduvo')"]
+
+    monkeypatch.setattr(workspace_tools, "runnable", runnable)
+    tools = WorkspaceTools(root=workspace, command_allowlist=("npm run",), extra_env={"PATH": "la-del-proyecto"})
+    assert "anduvo" in call(tools, "run_command", {"command": "npm run test"})
+    assert asked == [(["npm", "run", "test"], "la-del-proyecto")]
+
+    def refuses(_args: list[str], _env) -> list[str]:
+        raise ValueError("con npm en Windows un argumento no puede llevar &")
+
+    monkeypatch.setattr(workspace_tools, "runnable", refuses)
+    assert call(tools, "run_command", {"command": "npm run a"}).startswith("error: ")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="las rutas y los programas de Windows, de verdad")
+def test_on_a_real_windows_commands_run_and_stay_inside(workspace: Path):
+    (workspace / "src" / "hola.py").write_text("import sys; print('hola', sys.argv[1])", encoding="utf-8")
+    tools = WorkspaceTools(root=workspace, command_allowlist=("python <guion>.py", "npm --version", "type"))
+    assert "hola ana" in call(tools, "run_command", {"command": r"python src\hola.py ana"})
+    assert call(tools, "run_command", {"command": "npm --version"}).startswith("exit=0")
+    for outside in (r"..\secreto.txt", r"C:\Windows\win.ini", "C:win.ini", r"\Windows\win.ini", r"\\otra\casa\x"):
+        assert call(tools, "run_command", {"command": f"type {outside}"}).startswith("error:"), outside

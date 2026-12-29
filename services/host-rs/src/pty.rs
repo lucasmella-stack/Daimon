@@ -207,25 +207,33 @@ pub(crate) struct PtyQuery {
 }
 
 /// Dónde puede vivir una carpeta propia: las mismas raíces que el modo Work y el Editor
-/// (`DAIMON_EXTERNAL_ROOTS`, separadas por `:`; por defecto la carpeta personal). Una entrada
-/// relativa se descarta: querría decir «cualquier lado».
+/// (`DAIMON_EXTERNAL_ROOTS`, separadas como el PATH: `:`, o `;` en Windows; por defecto la carpeta
+/// personal). Una entrada relativa se descarta: querría decir «cualquier lado».
 pub(crate) fn external_roots() -> Vec<PathBuf> {
-    let raw = std::env::var("DAIMON_EXTERNAL_ROOTS").unwrap_or_default();
-    let roots: Vec<PathBuf> = raw
-        .split(':')
-        .map(str::trim)
-        .filter(|part| !part.is_empty())
-        .map(PathBuf::from)
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
+    roots_from(
+        &std::env::var("DAIMON_EXTERNAL_ROOTS").unwrap_or_default(),
+        home.map(PathBuf::from),
+    )
+}
+
+fn roots_from(raw: &str, home: Option<PathBuf>) -> Vec<PathBuf> {
+    let roots: Vec<PathBuf> = std::env::split_paths(raw)
+        .map(|part| PathBuf::from(part.to_string_lossy().trim()))
         .filter(|path| path.is_absolute())
         .collect();
     if !roots.is_empty() {
         return roots;
     }
-    std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .filter(|home| home.is_absolute())
-        .into_iter()
-        .collect()
+    home.filter(|home| home.is_absolute()).into_iter().collect()
+}
+
+/// `canonicalize` en Windows contesta `\\?\C:\…`: así PowerShell no abre la carpeta como la de un disco.
+fn without_prefix(folder: PathBuf) -> PathBuf {
+    match folder.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
+        Some(plain) if !plain.starts_with("UNC") => PathBuf::from(plain),
+        _ => folder,
+    }
 }
 
 /// La carpeta del proyecto: relativa a la raíz de Daimon, o absoluta si es una carpeta propia
@@ -245,7 +253,7 @@ pub(crate) fn shell_directory(
             .filter_map(|base| base.canonicalize().ok())
             .any(|base| folder.starts_with(&base));
         return if allowed && folder.is_dir() {
-            Ok(folder)
+            Ok(without_prefix(folder))
         } else {
             Err(notice())
         };
@@ -537,6 +545,34 @@ mod tests {
     }
 
     #[test]
+    fn the_allowed_roots_are_split_like_the_path_of_each_system() {
+        let (one, two) = if cfg!(windows) {
+            (r"C:\Users\Ana", r"D:\trabajo")
+        } else {
+            ("/home/ana", "/mnt/trabajo")
+        };
+        let raw = std::env::join_paths([one, "relativa", two]).unwrap();
+        let home = Some(PathBuf::from(one));
+        assert_eq!(
+            roots_from(raw.to_str().unwrap(), None),
+            [PathBuf::from(one), PathBuf::from(two)]
+        );
+        assert_eq!(roots_from("", home.clone()), [PathBuf::from(one)]);
+        assert_eq!(roots_from("relativa", home), [PathBuf::from(one)]);
+    }
+
+    #[test]
+    fn a_windows_folder_loses_the_prefix_of_its_long_form() {
+        let plain = |text: &str| without_prefix(PathBuf::from(text));
+        assert_eq!(plain(r"\\?\C:\Users\Ana"), PathBuf::from(r"C:\Users\Ana"));
+        assert_eq!(
+            plain(r"\\?\UNC\casa\fotos"),
+            PathBuf::from(r"\\?\UNC\casa\fotos")
+        );
+        assert_eq!(plain("/home/ana"), PathBuf::from("/home/ana"));
+    }
+
+    #[test]
     fn the_shell_opens_in_an_own_folder_only_under_an_allowed_root() {
         // Experimento del 16/11: la sesión de `~/Documentos/tienda` abría la terminal en Daimon.
         let base = std::env::temp_dir().join(format!("pty-propia-{}", std::process::id()));
@@ -549,9 +585,9 @@ mod tests {
         let tienda = home.join("tienda");
         assert_eq!(
             shell_directory(&root, &external, tienda.to_str().unwrap()).unwrap(),
-            tienda.canonicalize().unwrap()
+            without_prefix(tienda.canonicalize().unwrap())
         );
-        let root_abs = root.canonicalize().unwrap();
+        let root_abs = without_prefix(root.canonicalize().unwrap());
         assert_eq!(
             shell_directory(&root, &[], root_abs.to_str().unwrap()).unwrap(),
             root_abs

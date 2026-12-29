@@ -6,6 +6,7 @@
 param([Parameter(Mandatory)][string]$Instalador, [string]$Usuario)
 
 $ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new()
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "../../..")).Path
 $prueba = (New-Item -ItemType Directory -Force (Join-Path $repo "prueba")).FullName
 $Instalador = (Resolve-Path $Instalador).Path
@@ -36,7 +37,7 @@ if ($Usuario) {
         -RedirectStandardOutput "$prueba\salida.txt" -RedirectStandardError "$prueba\errores.txt"
     $null = $hijo.Handle
     $hijo.WaitForExit()
-    Get-Content "$prueba\salida.txt", "$prueba\errores.txt"
+    Get-Content "$prueba\salida.txt", "$prueba\errores.txt" -Encoding utf8
     exit $hijo.ExitCode
 }
 
@@ -48,8 +49,8 @@ $env:USERNAME = [Environment]::UserName
 $env:USERPROFILE = $casa
 $env:HOMEDRIVE = Split-Path -Qualifier $casa
 $env:HOMEPATH = Split-Path -NoQualifier $casa
-$env:LOCALAPPDATA = [Environment]::GetFolderPath("LocalApplicationData")
-$env:APPDATA = [Environment]::GetFolderPath("ApplicationData")
+$env:LOCALAPPDATA = "$casa\AppData\Local"
+$env:APPDATA = "$casa\AppData\Roaming"
 $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Temp").FullName
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
 # Para poder escribir en la ventana desde ensayo.py.
@@ -93,10 +94,16 @@ function Guardar-Registros([string]$Nombre) {
 Paso "instalar, como $env:USERNAME en $casa (administradora: $esAdmin)"
 $salida = Correr $Instalador "/SILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$prueba\instalar.txt`""
 Ver "instalador" ($salida -like "0 *") $salida
-if (-not (Test-Path $python)) { Get-Content "$prueba\instalar.txt" -Tail 30; exit 1 }
+if (-not (Test-Path $python)) { "no está $python"; Get-Content "$prueba\instalar.txt" -Tail 30; exit 1 }
 Ensayar "recien-instalado" "abre"
 Start-Sleep 5
 Foto "recien-instalado"
+if ($script:fallas) {
+    # Lo demás fallaría por lo mismo, de a tres minutos por paso.
+    Guardar-Registros "no-abrio"
+    Get-ChildItem "$prueba\registros-no-abrio" | Where-Object Length | ForEach-Object { "`n--- $($_.Name)"; Get-Content $_ -Tail 40 -Encoding utf8 }
+    exit 1
+}
 
 Paso "usarlo"
 Ensayar "en-uso" @()

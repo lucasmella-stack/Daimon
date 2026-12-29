@@ -8,6 +8,8 @@ import os
 import tempfile
 from pathlib import Path
 
+from .procesos import swap
+
 
 def private_json_write(path: Path, payload: object) -> None:
     """Atomically persist JSON without a world-readable creation window."""
@@ -22,7 +24,7 @@ def private_json_write(path: Path, payload: object) -> None:
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, path)
+        swap(temporary, path)
         os.chmod(path, 0o600)
     except BaseException:
         with contextlib.suppress(OSError):

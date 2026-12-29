@@ -1,4 +1,4 @@
-#!/usr/bin/env pwsh
+﻿#!/usr/bin/env pwsh
 # Generates the shared-secret DAIMON_API_KEY (see services/host-rs/src/auth.rs
 # and services/host/daimon_host/auth_middleware.py) and prints setup steps.
 # Run once; re-run only to rotate the key (both backends + the app must be

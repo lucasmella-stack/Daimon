@@ -340,7 +340,7 @@ class CodingWorkflowService:
     def _relative(self, path: str | Path) -> str:
         resolved = Path(path).resolve()
         try:
-            return str(resolved.relative_to(self.workspace_root))
+            return resolved.relative_to(self.workspace_root).as_posix()
         except ValueError as exc:
             # Un repo externo (modo Work) se guarda absoluto: no hay forma relativa.
             if self._is_external(resolved):

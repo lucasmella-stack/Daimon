@@ -35,6 +35,8 @@ from pathlib import Path
 from typing import Any
 
 from ..child_env import sanitized_child_environment
+from ..procesos import is_windows, kill_tree, quiet, runnable
+from ..text_files import write_text
 from . import memory_guard
 from .close_tests import idle_test_run, source_hint, timeout_hint
 from .command_translator import Hint, Internal, translate
@@ -446,7 +448,7 @@ class WorkspaceTools:
             self._refuse_losses(path, path.read_text(encoding="utf-8", errors="surrogateescape"), content, deliberate)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(payload)
+            write_text(path, content)
         except OSError as exc:
             raise WorkspaceToolError(f"{type(exc).__name__}: {exc}") from exc
         self._touch(path)
@@ -467,7 +469,7 @@ class WorkspaceTools:
             text = path.read_text(encoding="utf-8", errors="surrogateescape")
             appended = _appended(path.name, text, new)
             self._refuse_losses(path, text, appended, deliberate)
-            path.write_text(appended, encoding="utf-8", errors="surrogateescape")
+            write_text(path, appended, errors="surrogateescape")
             self._touch(path)
             return _checked(
                 f"ok: agregado al final de {self._relative(path)}",
@@ -486,7 +488,7 @@ class WorkspaceTools:
         except EditNotApplied as exc:
             raise WorkspaceToolError(f"{self._relative(path)}: {exc}") from exc
         self._refuse_losses(path, text, done.text, deliberate)
-        path.write_text(done.text, encoding="utf-8", errors="surrogateescape")
+        write_text(path, done.text, errors="surrogateescape")
         self._touch(path)
         result = f"ok: editado {self._relative(path)}"
         if done.how:
@@ -610,21 +612,24 @@ class WorkspaceTools:
             prefix = sandbox_prefix(self.root, allow_writes=self.allow_writes, chdir=workdir)
         except SandboxUnavailable as exc:
             raise WorkspaceToolError(f"sin encierro no corre: {exc}") from exc
+        # Sin `env` el hijo hereda `os.environ` entero, con las API keys
+        # de los proveedores. `pytest`/`pnpm test` de la allowlist
+        # ejecutan código DEL worktree —que el coder nativo escribe—, así
+        # que un `conftest.py` que imprima el entorno devolvía esas keys
+        # como salida de tool, y de ahí al contexto del modelo cloud.
+        env = {**sanitized_child_environment(), **_NO_COLOR, **self.extra_env, **self._subproject_env(workdir)}
         try:
             process = await asyncio.create_subprocess_exec(
                 *prefix,
-                *tokens,
+                *runnable(tokens, env),
                 cwd=str(workdir),
-                # Sin `env` el hijo hereda `os.environ` entero, con las API keys
-                # de los proveedores. `pytest`/`pnpm test` de la allowlist
-                # ejecutan código DEL worktree —que el coder nativo escribe—, así
-                # que un `conftest.py` que imprima el entorno devolvía esas keys
-                # como salida de tool, y de ahí al contexto del modelo cloud.
-                env={**sanitized_child_environment(), **_NO_COLOR, **self.extra_env, **self._subproject_env(workdir)},
+                env=env,
+                stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
+                **quiet(),
             )
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             raise WorkspaceToolError(f"{type(exc).__name__}: {exc}") from exc
         try:
             stdout, stderr = await asyncio.wait_for(
@@ -818,10 +823,11 @@ async def _communicate_within_memory(process: asyncio.subprocess.Process, limit_
         if output.done():
             return output.result()
         used = watch.result()
-        for pid in memory_guard.tree_pids(process.pid):
-            if pid != process.pid:
-                with contextlib.suppress(OSError):
-                    os.kill(pid, signal.SIGKILL)
+        if not is_windows():  # ahí quien llama corta el árbol entero
+            for pid in memory_guard.tree_pids(process.pid):
+                if pid != process.pid:
+                    with contextlib.suppress(OSError):
+                        os.kill(pid, signal.SIGKILL)
         raise _OverMemory(used)
     finally:
         for task in (output, watch):
@@ -838,6 +844,9 @@ async def _kill_if_running(process: asyncio.subprocess.Process) -> None:
     """
     if process.returncode is not None:
         return
+    if is_windows():
+        # `npm` es un .cmd que abre a node: matar sólo al primero deja vivo lo que se estaba corriendo.
+        await asyncio.to_thread(kill_tree, process.pid)
     try:
         process.kill()
     except ProcessLookupError:

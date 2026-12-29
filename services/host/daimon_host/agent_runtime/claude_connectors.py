@@ -38,7 +38,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from ..paths import data_dir
-from ..procesos import is_windows
+from ..procesos import is_windows, swap
 from .claude_connector_tools import list_tools, reason
 
 logger = logging.getLogger(__name__)
@@ -196,7 +196,7 @@ def write_private(target: Path, content: dict[str, Any]) -> None:
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             json.dump(content, handle)
-        os.replace(temp, target)
+        swap(temp, target)
     except BaseException:
         Path(temp).unlink(missing_ok=True)
         raise

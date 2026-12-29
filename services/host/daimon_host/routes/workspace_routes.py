@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from ..agents.sandbox import secret_paths
 from ..coding_workflow import external_roots_from_env
 from ..paths import DAIMON_ROOT
+from ..text_files import write_text
 
 #: Lo que no se lista: pesado, generado o del control de versiones.
 SKIP_DIRS = frozenset(
@@ -177,7 +178,7 @@ def build_workspace_router() -> APIRouter:
         if target.is_dir():
             raise HTTPException(status_code=400, detail="Es una carpeta.")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(request.content, encoding="utf-8")
+        write_text(target, request.content)
         return {"ok": True}
 
     return router

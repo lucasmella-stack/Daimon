@@ -274,3 +274,10 @@ def test_el_instalador_del_motor_acepta_lo_que_le_pide_la_app() -> None:
     opciones = set(re.findall(r'"-(\w+)"', llamada.group(0)))
     parametros = set(re.findall(r"\$(\w+)", _texto(LLAMA).split("\nparam(", 1)[1].split("\n)", 1)[0]))
     assert opciones == {"Tag", "Destination"} and opciones <= parametros
+
+
+@pytest.mark.parametrize("guion", sorted(SCRIPTS.rglob("*.ps1")), ids=lambda ruta: ruta.name)
+def test_un_guion_con_tildes_lleva_la_marca_que_windows_necesita(guion: Path) -> None:
+    """Sin ella la PowerShell que trae Windows lee cada tilde como dos signos, y una raya entre comillas corta el texto."""
+    crudo = guion.read_bytes()
+    assert crudo.isascii() or crudo.startswith(b"\xef\xbb\xbf")

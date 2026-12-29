@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -68,7 +69,7 @@ def load_d_control_config(config_path: Path | None = None) -> DControlConfig:
     """Lee el almacén en cada llamada: cambiar la conexión no pide reiniciar el host."""
     path = _config_path(config_path)
     try:
-        if path.stat().st_mode & 0o077:
+        if path.stat().st_mode & 0o077 and os.name == "posix":  # en Windows siempre dice 0666
             logger.warning("D-Control: %s es legible por otros (debe ser 0600); se ignora", path.name)
             return DControlConfig()
     except OSError:

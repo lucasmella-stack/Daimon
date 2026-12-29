@@ -17,6 +17,7 @@ Nunca vuelven en una respuesta ni van a un log: la pantalla ve dominios y cantid
 from __future__ import annotations
 
 import configparser
+import contextlib
 import hashlib
 import json
 import logging
@@ -235,7 +236,7 @@ def _descifrar_v10(valor: bytes, *, con_hash: bool) -> str:
 def _leer_chromium(base: Path, dominios: list[str]) -> tuple[list[dict[str, Any]], int]:
     cookies: list[dict[str, Any]] = []
     sin_leer = 0
-    with sqlite3.connect(f"file:{base}?mode=ro", uri=True) as conexion:
+    with contextlib.closing(sqlite3.connect(f"file:{base}?mode=ro", uri=True)) as conexion:
         try:
             fila = conexion.execute("SELECT value FROM meta WHERE key = 'version'").fetchone()
             version = int(fila[0]) if fila else 0
@@ -265,7 +266,7 @@ def _leer_chromium(base: Path, dominios: list[str]) -> tuple[list[dict[str, Any]
 
 def _leer_firefox(base: Path, dominios: list[str]) -> tuple[list[dict[str, Any]], int]:
     cookies: list[dict[str, Any]] = []
-    with sqlite3.connect(f"file:{base}?mode=ro", uri=True) as conexion:
+    with contextlib.closing(sqlite3.connect(f"file:{base}?mode=ro", uri=True)) as conexion:
         filas = conexion.execute(
             "SELECT host, name, value, path, expiry, isSecure, isHttpOnly, sameSite FROM moz_cookies"
         ).fetchall()

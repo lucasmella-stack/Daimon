@@ -653,6 +653,29 @@ def test_el_programa_arranca_sin_entrada_para_no_esperarla(tmp_path, monkeypatch
     assert seen == [asyncio.subprocess.DEVNULL, asyncio.subprocess.DEVNULL]
 
 
+def test_en_windows_un_programa_puesto_con_npm_arranca(tmp_path, monkeypatch):
+    """Ahí `codex` es un `.cmd`: por su nombre no aparecía, y Daimon decía que no estaba instalado."""
+    import sys
+
+    from daimon_host.agent_runtime import _base
+
+    monkeypatch.setattr(_base, "runnable", lambda args, env: [sys.executable, "-c", f"print({args[0]!r})"])
+    code, out, _ = asyncio.run(_base._default_cli_runner(["codex", "exec"], tmp_path, {}, 20))
+    assert (code, out.strip()) == (0, "codex")
+    lines: list[str] = []
+    code, _ = asyncio.run(_base._default_cli_line_runner(["codex", "exec"], tmp_path, {}, 20, lines.append))
+    assert (code, "".join(lines).strip()) == (0, "codex")
+
+    def too_long(_args, _env):
+        raise ValueError("el pedido a codex es demasiado largo para Windows")
+
+    monkeypatch.setattr(_base, "runnable", too_long)
+    with pytest.raises(RuntimeError, match="demasiado largo"):
+        asyncio.run(_base._default_cli_runner(["codex", "exec"], tmp_path, {}, 20))
+    with pytest.raises(RuntimeError, match="demasiado largo"):
+        asyncio.run(_base._default_cli_line_runner(["codex", "exec"], tmp_path, {}, 20, lines.append))
+
+
 def test_sin_sesion_el_programa_lo_dice_en_el_resultado_y_eso_es_el_error(monkeypatch):
     executor = _executor(monkeypatch, [_result("Invalid API key · Please run /login", is_error=True)], code=1)
     with pytest.raises(RuntimeError, match="Please run /login"):

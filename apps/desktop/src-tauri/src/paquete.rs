@@ -48,6 +48,8 @@ fn hidden(program: impl AsRef<std::ffi::OsStr>, root: &Path, log: &str) -> std::
     let log = std::fs::File::create(run.join(log))?;
     let mut command = Command::new(program);
     command.current_dir(root).stdin(Stdio::null()).stderr(log.try_clone()?).stdout(log);
+    // Escribiendo en un archivo, Python usa en Windows la página de códigos del país: una «→» lo cortaba.
+    command.env("PYTHONUTF8", "1");
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // CREATE_NO_WINDOW
     Ok(command)
@@ -125,7 +127,7 @@ pub fn open() {
 
 #[cfg(test)]
 mod tests {
-    use super::{answers, installed, ports};
+    use super::{answers, hidden, installed, ports};
     use std::io::{Read, Write};
 
     #[test]
@@ -138,6 +140,15 @@ mod tests {
         assert_eq!(installed(&exe), None, "sin versión, la instalación quedó a medias");
         std::fs::write(folder.join("VERSION"), "1").unwrap();
         assert_eq!(installed(&exe).as_deref(), Some(folder.as_path()));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn lo_que_prende_escribe_en_utf8() {
+        let folder = std::env::temp_dir().join(format!("daimon-utf8-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let command = hidden("python", &folder, "preparar.log").unwrap();
+        assert!(command.get_envs().any(|(key, value)| key == "PYTHONUTF8" && value == Some("1".as_ref())));
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

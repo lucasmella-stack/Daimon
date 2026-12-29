@@ -29,6 +29,8 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from ..procesos import is_windows
+
 #: Lo mínimo entre dos corridas de una programada que se repite.
 MIN_EVERY = timedelta(minutes=5)
 #: Hasta dónde se busca la próxima corrida de un cron (un 29 de febrero puede tardar 4 años).
@@ -98,10 +100,14 @@ HELP = (
 
 
 def local_tz_name() -> str:
-    """La zona horaria de la PC: `DAIMON_TZ`, `TZ` o el enlace de `/etc/localtime`; si no, UTC."""
+    """La zona horaria de la PC: `DAIMON_TZ`, `TZ` o la del sistema; si no se sabe, UTC."""
     for name in (os.environ.get("DAIMON_TZ"), os.environ.get("TZ")):
         if name:
             return name.lstrip(":")
+    if is_windows():
+        from tzlocal import get_localzone_name  # Windows las llama de otra forma: «Romance Standard Time».
+
+        return get_localzone_name()
     try:
         target = str(Path("/etc/localtime").resolve())
     except OSError:

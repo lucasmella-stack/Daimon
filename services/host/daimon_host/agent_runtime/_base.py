@@ -19,7 +19,7 @@ from typing import Any
 from ..agent_context import AgentContextStore
 from ..app_state import AppState
 from ..chat_support import _MISMEM
-from ..procesos import kill_tree
+from ..procesos import kill_tree, runnable
 
 
 @dataclass(frozen=True)
@@ -43,7 +43,7 @@ CliRunner = Callable[
 async def _default_cli_runner(args: list[str], cwd: Path, env: dict[str, str], timeout: float) -> tuple[int, str, str]:
     try:
         process = await asyncio.create_subprocess_exec(
-            *args,
+            *runnable(args, env),
             cwd=cwd,
             env=env,
             # Sin entrada: Claude Code espera 3 s por si le llega algo por ahí antes de arrancar
@@ -55,6 +55,8 @@ async def _default_cli_runner(args: list[str], cwd: Path, env: dict[str, str], t
         )
     except FileNotFoundError as exc:
         raise RuntimeError(f"{args[0]} CLI is not installed") from exc
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from exc
     try:
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
     except (TimeoutError, asyncio.CancelledError):
@@ -90,7 +92,7 @@ async def _default_cli_line_runner(
     """
     try:
         process = await asyncio.create_subprocess_exec(
-            *args,
+            *runnable(args, env),
             cwd=cwd,
             env=env,
             # Sin entrada: Claude Code espera 3 s por si le llega algo por ahí antes de arrancar
@@ -103,6 +105,8 @@ async def _default_cli_line_runner(
         )
     except FileNotFoundError as exc:
         raise RuntimeError(f"{args[0]} CLI is not installed") from exc
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from exc
     assert process.stdout is not None and process.stderr is not None
 
     async def read_lines() -> None:

@@ -206,6 +206,12 @@ def _source_folder(context: dict[str, Any]) -> Path | None:
 _CLAUDE_ENCIERRO_BIN = Path(__file__).resolve().parent / "encierro"
 
 
+def _rule_path(path: Path) -> str:
+    """Una ruta absoluta en las reglas de Claude Code: `//home/ana/.ssh`; en Windows, `//c/Users/ana/.ssh`."""
+    drive = path.drive.rstrip(":").lower()
+    return f"//{drive}/{path.relative_to(path.anchor).as_posix()}" if len(drive) == 1 else f"/{path.as_posix()}"
+
+
 def _claude_confinement(workspace: Path, env: dict[str, str], *, read_only: bool) -> list[str]:
     """Lo que encierra a Claude Code lanzado por Daimon (decisión de Lucas, 1/12). Completa `env`.
 
@@ -232,8 +238,7 @@ def _claude_confinement(workspace: Path, env: dict[str, str], *, read_only: bool
         own.append(Path(env["CLAUDE_CONFIG_DIR"]))
     denied: list[str] = []
     for secret in (*secret_paths(), *own):
-        # `//` es ruta absoluta en las reglas de Claude Code. Se niega la ruta y lo de adentro.
-        denied += [f"Read(/{secret})", f"Read(/{secret}/**)"]
+        denied += [f"Read({_rule_path(secret)})", f"Read({_rule_path(secret)}/**)"]  # la ruta y lo de adentro
     settings: dict[str, Any] = {
         "permissions": {"blockReadsOutsideWorkingDirectories": True, "deny": denied},
     }
@@ -263,7 +268,7 @@ class _CodingCliMixin(_ExecutorBase):
                 return None
             target = data_dir() / "artifacts" / context["run"]["id"] / f"{context['task']['id']}.patch"
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(patch, encoding="utf-8")
+            target.write_bytes(patch.encode("utf-8"))
             checksum = hashlib.sha256(patch.encode()).hexdigest()
             return ArtifactCreate(
                 task_id=context["task"]["id"],
@@ -470,7 +475,7 @@ class _CodingCliMixin(_ExecutorBase):
         attempts = 0
         with tempfile.TemporaryDirectory(prefix="qwen-", dir=runtime) as temp:
             snapshot = Path(temp)
-            (snapshot / "change.patch").write_text(patch, encoding="utf-8")
+            (snapshot / "change.patch").write_bytes(patch.encode("utf-8"))
             base_prompt = (
                 f"{_execution_prompt(context)}\n\n"
                 "La única evidencia de código autorizada está en change.patch. "

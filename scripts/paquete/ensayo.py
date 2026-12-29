@@ -303,7 +303,7 @@ def codigo(app: App) -> str:
 def horario(app: App) -> str:
     code = "from daimon_host.bots.schedule import *; import datetime as d; now = d.datetime.now(d.UTC); print(describe_schedule(parse_schedule('todos los días a las 9', now=now, tz='Europe/Madrid')))"
     done = subprocess.run(
-        [sys.executable, "-c", code],
+        [sys.executable, "-X", "utf8", "-c", code],
         cwd=app.program / "services/host",
         capture_output=True,
         text=True,

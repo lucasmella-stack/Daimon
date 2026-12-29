@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import default_config_path
+from .procesos import swap
 
 logger = logging.getLogger(__name__)
 
@@ -252,7 +253,7 @@ class Servidores:
         temporal = self._archivo.with_suffix(".tmp")
         temporal.write_text(json.dumps([asdict(s) for s in servidores], ensure_ascii=False, indent=2))
         temporal.chmod(0o600)
-        temporal.replace(self._archivo)
+        swap(temporal, self._archivo)
 
 
 def puerto_libre() -> int:

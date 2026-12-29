@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import sys
+import types
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from daimon_host.bots import schedule
 from daimon_host.bots.schedule import InvalidSchedule, describe_next, describe_schedule, next_run, parse_schedule
 
 MADRID = "Europe/Madrid"
@@ -234,3 +237,16 @@ def test_lo_de_una_sola_vez_no_se_vuelve_repetido() -> None:
     assert parse_schedule("mañana 9:00", now=ahora, tz="Europe/Madrid").kind == "once"
     assert parse_schedule("hoy 23:00", now=ahora, tz="Europe/Madrid").kind == "once"
     assert parse_schedule("cada 1d", now=ahora, tz="Europe/Madrid").kind == "every"
+
+
+def test_en_windows_la_hora_es_la_de_la_pc_y_no_utc(monkeypatch):
+    for name in ("DAIMON_TZ", "TZ"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(schedule, "is_windows", lambda: True)
+    monkeypatch.setitem(
+        sys.modules, "tzlocal", types.SimpleNamespace(get_localzone_name=lambda: "America/Argentina/Buenos_Aires")
+    )
+    assert schedule.local_tz_name() == "America/Argentina/Buenos_Aires"
+
+    monkeypatch.setenv("DAIMON_TZ", "Europe/Madrid")
+    assert schedule.local_tz_name() == "Europe/Madrid"

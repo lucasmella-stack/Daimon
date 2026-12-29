@@ -6,9 +6,9 @@ ejecutó un analizador que no avanzaba ante un carácter suelto y agregaba token
 eso (180 s es mucho más de lo que tarda en llenarse la memoria).
 
 Acá se mide lo que ocupa el comando con todos sus descendientes (pytest, vitest y sus workers son
-procesos hijos) leyendo `/proc`, varias veces por segundo. Quien lo lanzó espera con
-`wait_until_over` y, si vuelve, mata el árbol y le explica al modelo qué pasó. Es Linux; en otro
-sistema no se mide (no hay `/proc`) y el comando corre como antes.
+procesos hijos), varias veces por segundo: en Linux leyendo `/proc`, en Windows con `psutil`. Quien lo
+lanzó espera con `wait_until_over` y, si vuelve, mata el árbol y le explica al modelo qué pasó. En otro
+sistema no se mide y el comando corre como antes.
 
 Se cuenta la memoria residente (RSS), que es la que deja sin aire a la máquina. Lo compartido
 entre procesos se cuenta más de una vez: el error es para el lado seguro.
@@ -17,10 +17,13 @@ entre procesos se cuenta más de una vez: el error es para el lado seguro.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+
+from ..procesos import is_windows
 
 #: Lo que puede ocupar un comando del agente con sus hijos. Una suite real (vitest con jsdom,
 #: pytest con FastAPI) anda por los cientos de MB; 4 GB no molesta al trabajo y no tumba una
@@ -78,8 +81,22 @@ def _tree(pid: int, children: dict[int, list[int]]) -> list[int]:
     return ordered
 
 
+def _windows_rss(pid: int) -> int:
+    import psutil  # viene con el Daimon instalado (extra `workbench`)
+
+    used = 0
+    with contextlib.suppress(psutil.NoSuchProcess):
+        root = psutil.Process(pid)
+        for member in (root, *root.children(recursive=True)):
+            with contextlib.suppress(psutil.Error):  # terminó entre el listado y la lectura
+                used += member.memory_info().rss
+    return used
+
+
 def tree_rss_bytes(pid: int) -> int:
     """Los bytes residentes de `pid` y de todos sus descendientes; 0 si ya no existe."""
+    if is_windows():
+        return _windows_rss(pid)
     children, resident = _snapshot()
     if pid not in resident:
         return 0
@@ -96,9 +113,9 @@ async def wait_until_over(pid: int, limit_bytes: int, *, interval_s: float = POL
     """Espera hasta que el árbol de `pid` pase de `limit_bytes` y devuelve cuánto ocupaba.
 
     No vuelve nunca si no se pasa (quien llama la corre junto a la espera del comando y la
-    cancela cuando el comando termina). Fuera de Linux no mide: espera para siempre.
+    cancela cuando el comando termina). Fuera de Linux y Windows no mide: espera para siempre.
     """
-    measurable = sys.platform == "linux"
+    measurable = sys.platform in ("linux", "win32")
     while True:
         if measurable:
             used = await asyncio.to_thread(tree_rss_bytes, pid)

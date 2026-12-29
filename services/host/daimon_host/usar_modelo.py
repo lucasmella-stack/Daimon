@@ -33,7 +33,7 @@ from .daimon_o import engine_envs, locate, write_envs
 from .datos import is_linked_worktree
 from .model_catalog import CatalogModel, catalog_model, gguf_index, models_root
 from .paths import DAIMON_ROOT
-from .procesos import alive, is_windows, launcher, powershell, quiet
+from .procesos import alive, is_windows, launcher, powershell, quiet, swap
 from .procesos import start_detached as start_process
 
 NUCLEO_KEY = "DAIMON_LOCAL_NUCLEO"
@@ -141,7 +141,7 @@ def set_env_value(path: Path, key: str, value: str) -> str | None:
         shutil.copymode(path, temporary)
     else:
         temporary.chmod(0o600)
-    os.replace(temporary, path)
+    swap(temporary, path)
     return previous
 
 
@@ -374,7 +374,7 @@ def _write_status(layout: Layout, **fields: object) -> None:
     temporary.write_text(
         json.dumps({"pid": os.getpid(), "at": time.time(), **fields}, ensure_ascii=False), encoding="utf-8"
     )
-    os.replace(temporary, layout.status_file)
+    swap(temporary, layout.status_file)
 
 
 def _launcher(layout: Layout, action: str) -> int:

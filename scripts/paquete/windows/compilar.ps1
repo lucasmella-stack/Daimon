@@ -1,4 +1,4 @@
-# Compila Daimon para Windows, por partes: compilar.ps1 {ventana|motor|oido|programa|instalador}
+﻿# Compila Daimon para Windows, por partes: compilar.ps1 {ventana|motor|oido|programa|instalador}
 #
 # Corre en GitHub (.github/workflows/windows.yml): las tres primeras a la vez, cada una en su máquina;
 # `programa` las junta con Python, git y lo del repo en `arbol`, que es tal cual lo que queda instalado, e

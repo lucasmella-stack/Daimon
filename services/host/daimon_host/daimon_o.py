@@ -41,6 +41,7 @@ from .model_catalog import (
     gguf_index,
     models_root,
 )
+from .procesos import swap
 
 MODEL_ID = "daimon-o"
 NUCLEO_ENV = "nucleo.env"
@@ -383,7 +384,7 @@ def _escribir_atomico(target: Path, texto: str) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         os.chmod(temporal, 0o644)
-        os.replace(temporal, target)
+        swap(temporal, target)
     except BaseException:
         with contextlib.suppress(OSError):
             os.unlink(temporal)

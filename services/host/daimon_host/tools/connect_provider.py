@@ -15,7 +15,9 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
+from ..procesos import is_windows
 from ..provider_connect_tool import KNOWN_APIS, ConnectError, ProviderConnector
+from ..work_folders import own_folder, personal_dirs, windows_path
 from .registry import Tool
 
 NAME = "conectar_proveedor"
@@ -44,6 +46,8 @@ def find_api(text: str) -> str | None:
 
 def find_key_path(text: str) -> Path | None:
     """La primera ruta del mensaje, sin el punto final de la oración."""
+    if is_windows() and (on_windows := windows_path(text)):
+        return on_windows
     match = _PATH.search(text)
     if match is None:
         return None
@@ -60,20 +64,22 @@ def find_key_file(text: str, api: str, home: Path) -> Path:
     lowered = text.lower()
     named = [folder for folder, words in _FOLDERS.items() if any(word in lowered for word in words)]
     names = {alias for alias, target in _ALIASES.items() if target == api}
+    personal = personal_dirs(None if home == Path.home() else home)
     found: list[Path] = []
     for folder in named or list(_FOLDERS):
-        base = home / folder
-        if not base.is_dir():
+        base = own_folder(folder.lower(), personal, home.resolve())
+        if base is None:
             continue
         for entry in sorted(base.iterdir()):
             flat = re.sub(r"[\s/\-_.]", "", entry.stem.lower())
             if entry.is_file() and entry.suffix.lower() in _KEY_SUFFIXES and any(name in flat for name in names):
                 found.append(entry)
-    where = ", ".join(f"~/{folder}" for folder in named or _FOLDERS)
+    where = ", ".join(named or _FOLDERS)
+    example = r"C:\Users\vos\clave.txt" if is_windows() else "/home/vos/clave.txt"
     if not found:
         raise ConnectError(
             f"falta la ruta del archivo con la clave: en {where} no hay un archivo con «{api}» en el nombre "
-            "(pasame la ruta, por ejemplo /home/vos/clave.txt; la clave misma no la pegues en la charla)"
+            f"(pasame la ruta, por ejemplo {example}; la clave misma no la pegues en la charla)"
         )
     if len(found) > 1:
         raise ConnectError(f"encontré varios archivos que pueden ser: {', '.join(p.name for p in found)}; decime cuál")
