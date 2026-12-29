@@ -1,15 +1,66 @@
 # Contribuir a Daimon
 
-## Contar un problema
+*Issues and pull requests in English are welcome.*
 
-Lo más fácil es la llavecita de la app. Si preferís escribirlo acá, abrí un issue con qué hiciste, qué esperabas y qué
-pasó. **No pegues claves, correos ni charlas**: los issues son públicos. Lo de seguridad va por [SECURITY.md](SECURITY.md).
+## Sin programar
 
-## Cambiar el código
+- **Contá un problema.** Lo más fácil es la llavecita de la app. Si preferís escribirlo acá,
+  [abrí un issue](https://github.com/lucasmella-stack/Daimon/issues/new/choose) con qué hiciste, qué esperabas y qué pasó.
+  **No pegues claves, correos ni charlas**: los issues son públicos. Lo de seguridad va por [SECURITY.md](SECURITY.md).
+- **Probalo donde nosotros no podemos**: Windows 10, una placa AMD o Intel, un micrófono raro. Está en
+  [las tareas que piden ayuda](https://github.com/lucasmella-stack/Daimon/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22help%20wanted%22).
 
-1. Si es más que un arreglo chico, abrí un issue antes y lo conversamos: evita trabajo que no va a entrar.
+## Levantar Daimon para tocarlo
+
+En Linux, o en Windows adentro de WSL. Queda aparte de la app instalada: otra carpeta, otros puertos y otros datos.
+
+Hacen falta [Node 22 o más nuevo](https://nodejs.org), `pnpm` (`npm install -g pnpm`), [Rust](https://rustup.rs),
+[uv](https://docs.astral.sh/uv/) y, en Ubuntu o Debian:
+
+```bash
+sudo apt install git curl python3 build-essential bubblewrap
+```
+
+Bajá el código (si ya hiciste tu *fork*, con su dirección):
+
+```bash
+git clone https://github.com/lucasmella-stack/Daimon.git && cd Daimon
+```
+
+Preparalo y prendelo. Si falta algo, dice qué y cómo ponerlo:
+
+```bash
+DAIMON_INSTALAR_MODELO=0 DAIMON_INSTALAR_ESCRITORIO=0 bash scripts/instalar.sh
+```
+
+Y la interfaz, que cambia sola cuando guardás un archivo:
+
+```bash
+pnpm dev:shell
+```
+
+Se abre en <http://localhost:5173>. Para que te conteste, conectá un modelo en **Cerebro → Modelos**. Después, se apaga con
+`scripts/daimon down` y se prende con `scripts/daimon up`.
+
+## Dónde tocar
+
+| Qué | Dónde | Para ver tu cambio |
+|---|---|---|
+| La interfaz | [`apps/shell`](apps/shell) | guardá |
+| La charla, los agentes y los bots | [`services/host`](services/host) | `DAIMON_SERVICES=host scripts/daimon restart` |
+| La puerta, que autentica y reenvía | [`services/host-rs`](services/host-rs) | ahí, `cargo build --release`; después `DAIMON_SERVICES=hostrs scripts/daimon restart` |
+| El móvil | [`apps/mobile`](apps/mobile) | `pnpm --filter @daimon/mobile web` |
+| La ventana de escritorio | [`apps/desktop`](apps/desktop) | [compilala](docs/guides/beta.md#compilarlo) |
+
+Cómo se habla todo eso está en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Mandar tu cambio
+
+1. Elegí [una tarea para empezar](https://github.com/lucasmella-stack/Daimon/contribute) y avisá ahí que la tomás. Si es una
+   idea tuya y es más que un arreglo chico, abrí un issue antes y lo conversamos: evita trabajo que no va a entrar.
 2. Una rama por cambio (`fix/…`, `feat/…`, `docs/…`) y una PR por tema.
-3. Corré lo de [AGENTS.md → Probar](AGENTS.md#probar) sobre lo que tocaste.
+3. Corré lo de [AGENTS.md → Probar](AGENTS.md#probar) sobre lo que tocaste. En la PR corre todo cuando Lucas le da permiso:
+   si dice que está esperando, no hiciste nada mal.
 4. En la PR contá qué cambia, cómo se prueba y qué no probaste.
 5. A `main` sólo se entra por PR. Las revisa y las mergea Lucas; si subís algo después de su visto bueno, lo vuelve a mirar.
 

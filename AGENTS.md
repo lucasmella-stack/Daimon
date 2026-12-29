@@ -15,12 +15,19 @@ Para personas y agentes de código. El contrato completo es [CONTRIBUTING.md](CO
 
 ## Probar
 
+Desde la raíz, lo de la parte que tocaste. En una PR corre todo solo (`.github/workflows/build.yml`).
+
 ```bash
-cd services/host && uv sync --extra workbench --extra dev && uv run pytest -q && uv run ruff check .
-pnpm --filter @daimon/shell test && pnpm --filter @daimon/shell typecheck
-pnpm --filter @daimon/mobile test && pnpm --filter @daimon/mobile typecheck
-cd services/host-rs && cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace
-cd services/host && uv run pytest -q --rootdir=../.. ../../tests
+# la interfaz
+pnpm --filter @daimon/shell lint && pnpm --filter @daimon/shell test
+# el móvil
+pnpm --filter @daimon/mobile typecheck && pnpm --filter @daimon/mobile test
+# la charla, los agentes y los bots
+(cd services/host && uv sync --extra workbench --extra dev && uv run ruff check . && uv run pytest -q)
+# los instaladores, los guiones y la voz
+(cd services/host && uv run pytest -q --rootdir=../.. ../../tests)
+# la puerta
+(cd services/host-rs && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace)
 ```
 
 La app de escritorio lleva la interfaz adentro: después de tocar `apps/shell` hay que volver a compilarla.

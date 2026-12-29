@@ -11,7 +11,6 @@ import { WhisperSTT } from './WhisperSTT';
  * respuesta quedaba sordo.
  */
 
-const CHUNK = 1600; // 100 ms a 16 kHz
 let workletPorts: { onmessage: ((event: { data: unknown }) => void) | null }[];
 let fetchMock: ReturnType<typeof vi.fn>;
 let now: number;

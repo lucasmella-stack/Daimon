@@ -112,6 +112,20 @@ def test_si_falta_una_herramienta_lo_dice_y_no_instala_nada(tmp_path: Path) -> N
     assert _calls(tmp_path) == []
 
 
+def test_sin_bubblewrap_avisa_que_los_agentes_van_sin_encierro(
+    tmp_path: Path,
+) -> None:
+    env, repo = _env(tmp_path), _fake_clone(tmp_path)
+    warned = _run(env, repo, DAIMON_INSTALAR_ARRANCAR="0")
+    assert warned.returncode == 0, warned.stderr
+    assert "sudo apt install bubblewrap" in warned.stdout
+    _stub(tmp_path / "bin" / "bwrap", "exit 1\n")
+    forbidden = _run(env, repo, DAIMON_INSTALAR_ARRANCAR="0")
+    assert forbidden.returncode == 0 and "bwrap-userns-restrict" in forbidden.stdout
+    _stub(tmp_path / "bin" / "bwrap", "exit 0\n")
+    assert "AVISO" not in _run(env, repo, DAIMON_INSTALAR_ARRANCAR="0").stdout
+
+
 def test_con_node_viejo_no_sigue(tmp_path: Path) -> None:
     env = _env(tmp_path)
     _stub(
@@ -174,6 +188,12 @@ def test_sin_modelo_no_lo_instala(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     assert "daimon-o instalar" not in _calls(tmp_path)
     assert "conectá uno de la nube" in result.stdout
+
+
+def test_sin_la_ventana_dice_en_que_direccion_se_abre(tmp_path: Path) -> None:
+    result = _run(_env(tmp_path), _fake_clone(tmp_path), DAIMON_INSTALAR_MODELO="0")
+    assert "Abrilo en http://localhost:5273" in result.stdout
+    assert "menú de aplicaciones" not in result.stdout
 
 
 def test_si_un_servicio_no_levanta_el_instalador_falla_y_lo_dice(

@@ -4,6 +4,7 @@ la página de noVNC sólo para ver y su websocket de punta a punta."""
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -186,6 +187,30 @@ def test_con_el_control_tomado_el_teclado_llega_y_un_pase_viejo_no(door) -> None
     assert teclea(2) is True
     mando[0] = False
     assert teclea(3) is False
+
+
+def test_si_el_servidor_corta_mientras_se_cierra_igual_se_suelta_el_visor(
+    door, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Visto en una máquina cargada (29/12): la cancelación llegaba durante la limpieza y el visor quedaba abierto."""
+    client, auth, upstream, *_ = door
+    soltando = threading.Event()
+
+    async def tarda_en_soltar(_: FakeUpstream) -> bytes:
+        try:
+            await asyncio.Event().wait()
+        finally:
+            soltando.set()
+            await asyncio.sleep(0.2)
+        raise AssertionError("nunca llega nada")
+
+    monkeypatch.setattr(FakeUpstream, "__anext__", tarda_en_soltar)
+    _open(client, auth)
+    cookie = {"cookie": f"daimon_pantalla={client.cookies['daimon_pantalla']}"}
+    with client.websocket_connect("/pantalla/websockify", subprotocols=["binary"], headers=cookie) as ws:
+        ws.close()
+        assert soltando.wait(5)
+    assert upstream.closed
 
 
 def test_el_websocket_sin_cookie_se_cierra(door) -> None:

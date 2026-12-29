@@ -265,8 +265,11 @@ class ScreenDoor:
         finally:
             for task in tasks:
                 task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-            await upstream.close()
+            try:
+                # `wait` y no `gather`: si cancelan en este instante, `gather` levanta otra cancelación y no la que llegó.
+                await asyncio.wait(tasks)
+            finally:
+                await upstream.close()
             # Si el teléfono ya se fue, no hay a quién avisarle que se cerró.
             with contextlib.suppress(RuntimeError, OSError):
                 await send({"type": "websocket.close", "code": 1000})

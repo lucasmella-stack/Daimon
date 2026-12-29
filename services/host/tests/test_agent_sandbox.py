@@ -11,20 +11,16 @@ from __future__ import annotations
 
 import asyncio
 import os
-import shutil
 import socket
 import sys
 import threading
 from pathlib import Path
 
 import pytest
+from stubs import needs_bwrap, needs_home_layer
 
 from daimon_host.agents import sandbox
 from daimon_host.agents.workspace_tools import WorkspaceTools
-
-needs_bwrap = pytest.mark.skipif(
-    sys.platform != "linux" or shutil.which("bwrap") is None, reason="el encierro usa bubblewrap (Linux)"
-)
 
 
 def call(tools: WorkspaceTools, name: str, args: dict) -> str:
@@ -130,6 +126,7 @@ def test_sin_bubblewrap_y_exigido_no_corre(workspace, monkeypatch):
 
 def test_si_el_sistema_prohibe_el_encierro_no_corre_y_dice_como_habilitarlo(workspace, tmp_path, monkeypatch):
     """Ubuntu 24.04: bubblewrap está, pero AppArmor no lo deja. Ni corre suelto ni muere con un error de namespaces."""
+    monkeypatch.setenv("DAIMON_AGENT_SANDBOX", "auto")
     bwrap = tmp_path / "bwrap"
     bwrap.write_text("#!/bin/sh\necho 'bwrap: No permissions to create new namespace' >&2; exit 1\n", encoding="utf-8")
     bwrap.chmod(0o755)
@@ -149,7 +146,7 @@ def test_apagado_a_propósito_corre_como_antes(workspace, monkeypatch):
 # --- Los tests escriben en la carpeta personal sin dejar nada, y el paso de preparar tiene red. ---
 
 
-@needs_bwrap
+@needs_home_layer
 def test_un_test_puede_escribir_en_la_carpeta_personal_pero_no_queda_nada(workspace, monkeypatch):
     """Visto con WCP (23/10): su test_api crea `~/.wcp`, y con la carpeta personal de sólo
     lectura la colección entera fallaba. Ahora escribe en una capa que se tira al salir."""
@@ -199,6 +196,7 @@ def test_la_capa_de_la_carpeta_personal_no_destapa_las_claves(workspace, tmp_pat
 def test_el_paso_de_preparar_tiene_red_y_escribe_sólo_donde_se_le_dice(workspace, tmp_path, monkeypatch):
     monkeypatch.setenv("DAIMON_AGENT_SANDBOX", "auto")
     monkeypatch.setattr(sandbox.shutil, "which", lambda name: "/usr/bin/bwrap")
+    monkeypatch.setattr(sandbox, "_can_enclose", lambda _bwrap: True)
     monkeypatch.setattr(sandbox.sys, "platform", "linux")
     cache = tmp_path / "uv-cache"
 
@@ -301,6 +299,7 @@ def test_con_los_datos_en_el_clon_no_se_tapa_la_carpeta_de_las_copias_de_trabajo
 def test_la_carpeta_de_datos_queda_tapada_en_los_argumentos_del_encierro(workspace, tmp_path, monkeypatch):
     monkeypatch.setenv("DAIMON_AGENT_SANDBOX", "auto")
     monkeypatch.setattr(sandbox.shutil, "which", lambda name: "/usr/bin/bwrap")
+    monkeypatch.setattr(sandbox, "_can_enclose", lambda _bwrap: True)
     monkeypatch.setattr(sandbox.sys, "platform", "linux")
     datos = tmp_path / "datos-del-usuario"
     datos.mkdir()
@@ -318,6 +317,7 @@ def test_una_clave_dentro_del_worktree_queda_tapada_por_encima_del_bind(workspac
     Daimon mismo), el bind la destapaba. La máscara va después del bind del worktree."""
     monkeypatch.setenv("DAIMON_AGENT_SANDBOX", "auto")
     monkeypatch.setattr(sandbox.shutil, "which", lambda name: "/usr/bin/bwrap")
+    monkeypatch.setattr(sandbox, "_can_enclose", lambda _bwrap: True)
     monkeypatch.setattr(sandbox.sys, "platform", "linux")
     secreto = workspace / ".daimon-runtime" / "agent-kernel.db"
     secreto.parent.mkdir(parents=True)
@@ -354,6 +354,7 @@ def test_el_test_del_agente_no_lee_la_base_del_kernel_dentro_del_worktree(worksp
 def test_encerrado_corre_desde_la_subcarpeta_y_sigue_escribiendo_sólo_en_el_worktree(workspace, monkeypatch):
     """Monorepo (11/11): `cwd` cambia dónde arranca el comando, no dónde puede escribir."""
     monkeypatch.setattr(sandbox.shutil, "which", lambda name: "/usr/bin/bwrap" if name == "bwrap" else None)
+    monkeypatch.setattr(sandbox, "_can_enclose", lambda _bwrap: True)
     monkeypatch.setattr(sandbox.sys, "platform", "linux")
     monkeypatch.setenv("DAIMON_AGENT_SANDBOX", "auto")
     sub = workspace / "services" / "host"

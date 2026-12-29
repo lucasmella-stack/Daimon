@@ -21,6 +21,7 @@ static OPENED_FOLDERS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 static LAST_SHOT: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 
 const NO_PAGE: &str = "No hay ninguna página abierta.";
+#[cfg(target_os = "linux")]
 const CAPTURE_TIMEOUT: Duration = Duration::from_secs(5);
 /// Lo que puede pesar la respuesta del host con las cookies.
 const MAX_COOKIES_ANSWER: u64 = 4 * 1024 * 1024;

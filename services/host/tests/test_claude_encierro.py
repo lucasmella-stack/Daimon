@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import stat
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
+from stubs import needs_bwrap
 
 from daimon_host.agent_runtime import claude_bash_hook
 from daimon_host.agent_runtime.cli_agents import _CLAUDE_ENCIERRO_BIN, _claude_confinement, _rule_path
@@ -25,10 +25,6 @@ from daimon_host.paths import data_dir
 
 HOOK = Path(claude_bash_hook.__file__)
 LAUNCHER = _CLAUDE_ENCIERRO_BIN / "daimon-encierro"
-
-needs_bwrap = pytest.mark.skipif(
-    sys.platform != "linux" or shutil.which("bwrap") is None, reason="el encierro usa bubblewrap (Linux)"
-)
 
 
 def _hook(call: object) -> subprocess.CompletedProcess[str]:

@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -557,7 +558,7 @@ def _funciones_del_lanzador(repo: Path) -> Path:
     return funciones
 
 
-def _bash_con_funciones(repo: Path, guion: str, extra_env: dict[str, str] | None = None):
+def _bash_con_funciones(repo: Path, guion: str, extra_env: dict[str, str] | None = None, *, plazo: float = 60):
     env = entorno_aislado(repo)
     if extra_env:
         env.update(extra_env)
@@ -565,8 +566,56 @@ def _bash_con_funciones(repo: Path, guion: str, extra_env: dict[str, str] | None
     funciones = _funciones_del_lanzador(repo)
     return subprocess.run(
         ["bash", "-c", f'source "{funciones}"; {guion}'],
-        capture_output=True, text=True, timeout=60, env=env,
+        capture_output=True, text=True, timeout=plazo, env=env,
     )
+
+
+@pytest.mark.parametrize("svc", ["hostrs", "voice", "whisper", "shell"])
+def test_prender_un_servicio_vuelve_aunque_otro_programa_lea_la_salida(
+    repo_falso: Path, tmp_path: Path, svc: str
+) -> None:
+    """Un agente o un script leen la salida por una tubería: el servicio se la quedaba y el comando no volvía nunca."""
+    anotado = tmp_path / "pid"
+    vive = f'#!/usr/bin/env bash\necho $$ > "{anotado}"\nexec sleep 40\n'
+    programas = tmp_path / "programas"
+    for programa in (
+        repo_falso / "services" / "host-rs" / "target" / "release" / "host-rs",
+        programas / "whisper-server",
+        programas / "pnpm",
+        programas / "voz",
+    ):
+        programa.parent.mkdir(parents=True, exist_ok=True)
+        programa.write_text(vive, encoding="utf-8")
+        programa.chmod(0o755)
+    (programas / "ss").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    (programas / "ss").chmod(0o755)
+    modelo = tmp_path / "ggml-small.bin"
+    modelo.write_bytes(b"m")
+    dist = repo_falso / "apps" / "shell" / "dist" / "index.html"
+    dist.parent.mkdir(parents=True)
+    dist.write_text("<!doctype html>", encoding="utf-8")
+    (repo_falso / "package.json").write_text(json.dumps({"scripts": {"voice:serve": "exec voz"}}), encoding="utf-8")
+    _env_con(repo_falso, "")
+    try:
+        prendido = _bash_con_funciones(
+            repo_falso,
+            f"start_one {svc}",
+            {
+                "PATH": f"{programas}:{os.environ['PATH']}",
+                "DAIMON_VOICE_SCRIPT": "voice:serve",
+                "DAIMON_WHISPER_BIN": str(programas / "whisper-server"),
+                "DAIMON_WHISPER_MODEL": str(modelo),
+            },
+            plazo=10,
+        )
+        assert prendido.returncode == 0, prendido.stdout + prendido.stderr
+        limite = time.monotonic() + 5
+        while not anotado.exists() and time.monotonic() < limite:
+            time.sleep(0.05)
+        assert Path(f"/proc/{anotado.read_text().strip()}").exists(), "el servicio tiene que seguir prendido"
+    finally:
+        if anotado.exists():
+            os.kill(int(anotado.read_text()), signal.SIGKILL)
 
 
 def _default_de_puerto(repo: Path, svc: str) -> str:

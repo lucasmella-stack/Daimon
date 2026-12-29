@@ -24,7 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 probe = ["psutil>=5.9"]
-dev = ["pytest>=8.0", "hypothesis>=6"]
+dev = ["pytest>=8.0", "hypothesis>=6", "ruff>=0.17"]
 # Prueba de contrato de la API: `uv run --extra dev --extra contract pytest tests/test_api_contract.py`.
 contract = ["schemathesis>=4"]
 # playwright con tope: cada versión pide su Chromium (1.66 quiere el 1259) y sin bajarlo el
@@ -47,7 +47,7 @@ packages = ["daimon_host"]
 testpaths = ["tests"]
 
 [tool.ruff]
-# El CI corre `uvx ruff check .` acá. Sin esta sección ruff resolvía su
+# Cada PR corre `uv run ruff check .` acá. Sin esta sección ruff resolvía su
 # configuración fuera del repo y reportaba cientos de hallazgos de reglas que
 # el código nunca siguió: el trabajo quedaba en rojo permanente y por lo tanto
 # se ignoraba. El largo sale de medir el código, no de una preferencia: la

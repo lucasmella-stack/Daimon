@@ -755,12 +755,14 @@ start_one() {
       # host-rs lee su URL una vez: para seguir un cambio de modelo local habla con
       # la puerta cruda del host (`local` = el activo), salvo un DAIMON_LLM_URL explícito.
       # La carpeta de datos, para la identidad del relevo (`<datos>/relay/identity.json`): la misma que el host.
-      ( cd "$REPO/services/host-rs" && set -a && . "$REPO/services/host/.env" && set +a \
-        && export DAIMON_ROOT="${DAIMON_ROOT:-$REPO}" \
-        && export DAIMON_DATA_DIR="$(resolve_data_dir)" \
-        && export DAIMON_LLM_URL="${DAIMON_LLM_URL:-http://127.0.0.1:$(port_of host)/v1/models}" \
-        && export DAIMON_LLM_MODEL="${DAIMON_LLM_URL_MODEL:-local}" \
-        && clean_env setsid nohup ./target/release/host-rs > "$RUN/hostrs.log" 2>&1 < /dev/null & ) ;;
+      # Atrás va sólo el programa: con `cd … && … &` queda un bash esperándolo con la salida de este comando en la
+      # mano, y quien la lee por una tubería (un agente, un script) no ve terminar nunca `up` ni `restart`.
+      ( cd "$REPO/services/host-rs" && set -a && . "$REPO/services/host/.env" && set +a || exit 1
+        export DAIMON_ROOT="${DAIMON_ROOT:-$REPO}"
+        export DAIMON_DATA_DIR="$(resolve_data_dir)"
+        export DAIMON_LLM_URL="${DAIMON_LLM_URL:-http://127.0.0.1:$(port_of host)/v1/models}"
+        export DAIMON_LLM_MODEL="${DAIMON_LLM_URL_MODEL:-local}"
+        clean_env setsid nohup ./target/release/host-rs > "$RUN/hostrs.log" 2>&1 < /dev/null & ) ;;
     host)
       # El pensamiento se resuelve antes de leer `.env` y `env_native.sh`:
       # llama-server no los ve, así que lo que digan ahí no cuenta.
@@ -884,7 +886,8 @@ start_one() {
       # por lo que XTTS sigue haciendo en CPU.
       local vscript; vscript="$(resolve_voice_script)"
       local cmd; cmd="$(python3 -c "import json;print(json.load(open('$REPO/package.json'))['scripts']['$vscript'])")"
-      ( cd "$REPO" && DAIMON_VOICE_PORT="$port" clean_env setsid nohup nice -n 10 bash -c "$cmd" > "$RUN/voice.log" 2>&1 < /dev/null & ) ;;
+      ( cd "$REPO" || exit 1
+        DAIMON_VOICE_PORT="$port" clean_env setsid nohup nice -n 10 bash -c "$cmd" > "$RUN/voice.log" 2>&1 < /dev/null & ) ;;
     whisper)
       # whisper.cpp en CPU (la GPU ya está tomada por llama-server). El shell
       # manda WAV 16k mono con language=es al /inference; small multilingüe
@@ -925,7 +928,8 @@ start_one() {
       else
         echo "    build del $(date -r "$dist" '+%d/%m %H:%M') (para rehacerlo: pnpm --filter @daimon/shell build)"
       fi
-      ( cd "$REPO" && clean_env setsid nohup pnpm --filter @daimon/shell preview \
+      ( cd "$REPO" || exit 1
+        clean_env setsid nohup pnpm --filter @daimon/shell preview \
           --host 127.0.0.1 --port "$port" >> "$RUN/shell.log" 2>&1 < /dev/null & ) ;;
   esac
 }

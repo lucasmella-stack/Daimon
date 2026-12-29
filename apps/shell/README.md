@@ -1,14 +1,42 @@
 # @daimon/shell
 
-Tauri 2 app (desktop + mobile) que renderiza la burbuja flotante de Daimon y orquesta voz / LLM / protocolo multi-device.
+La interfaz de Daimon, en React. Es la misma en la app de escritorio, que la lleva adentro, y en el navegador.
 
-## Pendiente (próximo paso)
+## Verla
 
-- `pnpm create tauri-app@latest .` (con React + TS + Vite)
-- Instalar Rust (`rustup`) si no está
-- Configurar ventana frameless/always-on-top para la burbuja
+Con Daimon [levantado para tocarlo](../../CONTRIBUTING.md#levantar-daimon-para-tocarlo):
 
-## Invocación actual
+```bash
+pnpm dev:shell
+```
 
-- `http://daimon.localhost/?view=chat&summon=voice` abre chat, muestra la esfera y activa escucha.
-- Los atajos definidos en React sólo funcionan con la app enfocada. Fuera de Daimon andan los de la app de escritorio: Alt+Z (hablarle), Alt+X (escribirle) y Alt+C (señalarle algo con la estela), pedidos al sistema por el portal `GlobalShortcuts` (`apps/desktop/src-tauri/src/shortcuts.rs`).
+Se abre en <http://localhost:5173> y cambia sola al guardar. Lo que pide se reenvía a los servicios de esta máquina
+(`vite.config.ts`), así que muestra las charlas y los bots de verdad.
+
+`/?view=chat&summon=voice` abre la charla escuchando. Los atajos de `src/` andan con la ventana enfocada; Alt+Z, Alt+X y
+Alt+C los pide la app de escritorio al sistema (`apps/desktop/src-tauri/src/shortcuts.rs`).
+
+## Probarla
+
+```bash
+pnpm --filter @daimon/shell lint
+```
+
+```bash
+pnpm --filter @daimon/shell test
+```
+
+`lint` revisa también los tipos. Para correr una carpeta sola: `pnpm --filter @daimon/shell test src/components/chat`.
+
+## Dónde está cada cosa
+
+| | |
+|---|---|
+| `src/components/` | las pantallas, una carpeta por parte: `chat`, `editor` (Código), `bots`, `settings`, `companion`… |
+| `src/components/ui/` | las piezas que usan todas: botones, menús, paneles, avisos |
+| `src/hooks/` | el estado y lo que pasa en cada pantalla |
+| `src/app/` | lo que habla con el host, y la lógica que no dibuja nada |
+| `src/voice/` | el micrófono, la voz y el corte cuando le hablás encima |
+| `src/index.css` | los colores de cada tema y la letra |
+
+Lo que comparte con el móvil está en `packages/core`.

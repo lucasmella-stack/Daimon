@@ -30,6 +30,12 @@ def _until(terminal, needle: str, timeout: float = 8.0) -> str:  # noqa: ANN001 
     raise AssertionError(f"no apareció {needle!r}; salió: {seen.decode(errors='replace')[-400:]!r}")
 
 
+@pytest.fixture(autouse=True)
+def sin_el_perfil_de_la_maquina(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`bash --login` corre el perfil de la persona: con nvm arranca node y pasaba los 40 MB antes del primer prompt."""
+    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("casa")))
+
+
 @pytest.fixture
 def manager():
     pty = PtyManager(idle_s=900, per_session=3, memory_mb=None)

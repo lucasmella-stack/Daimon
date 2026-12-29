@@ -55,6 +55,9 @@ export default defineConfig(({ mode }) => {
   const fullProfile = env.VITE_DAIMON_PROFILE?.trim().toLowerCase() === "full";
   const hostTarget = env.VITE_DAIMON_HOST_PROXY?.trim() || "http://127.0.0.1:8180";
   const serviceProxy = localServiceProxy(hostTarget);
+  // Sólo esta máquina: el motor atiende sin clave a lo que llega de acá, y todo lo que se reenvía llega de acá.
+  // Abierta a la red, un vecino podía correr comandos. Detrás de un proxy propio, DAIMON_SHELL_HOST dice dónde.
+  const listenHost = env.DAIMON_SHELL_HOST?.trim() || "127.0.0.1";
   const manifestShortcuts = [
     {
       name: "Chat",
@@ -189,19 +192,9 @@ export default defineConfig(({ mode }) => {
       },
     }),
   ],
-  server: {
-    port: 5173,
-    host: "0.0.0.0",
-    // Same-origin API at daimon.localhost: traefik forwards everything to the
-    // dev server and these proxies fan out to the local services over
-    // 127.0.0.1 (no firewall prompts for inbound docker traffic).
-    proxy: serviceProxy,
-  },
-  preview: {
-    port: 5173,
-    host: "0.0.0.0",
-    proxy: serviceProxy,
-  },
+  // La interfaz y el motor comparten origen: lo que se pide acá se reenvía a los servicios de esta máquina.
+  server: { port: 5173, host: listenHost, proxy: serviceProxy },
+  preview: { port: 5173, host: listenHost, proxy: serviceProxy },
   // Playwright specs live in e2e/ and use @playwright/test, not Vitest.
   test: {
     // La suite corre SIEMPRE sobre el perfil de lanzamiento, sin importar el

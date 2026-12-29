@@ -11,6 +11,12 @@ En la app del móvil:
 - Cerebro dice «apagado» o «sin instalar» cuando algo no se usa. Antes decía «caído», en rojo.
 - Si un módulo no se puede prender, dice por qué.
 
+Para quien lo corre desde el código:
+
+- **`pnpm dev:shell` escuchaba en toda la red.** Con eso abierto, alguien en tu mismo wifi podía correr comandos en tu PC.
+  Ahora atiende sólo a tu máquina. La app instalada no lo usa.
+- `scripts/daimon up` y `restart` ya no se quedan colgados cuando los corre un agente o un script.
+
 ## 0.1.1-beta.6
 
 - **Daimon para Windows.** Un instalador de un clic para Windows 10 y 11, sin permiso de administrador, que después se

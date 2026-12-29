@@ -92,6 +92,7 @@ impl Default for Machine {
 }
 
 impl Machine {
+    #[cfg(test)]
     pub fn active(&self) -> bool {
         self.active
     }

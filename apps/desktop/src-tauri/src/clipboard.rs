@@ -5,9 +5,11 @@
 //! la página pide la imagen con este comando, y sólo cuando se pegó y no llegó nada.
 
 /// Un PNG más grande no se adjunta: ni el modelo ni el host necesitan tanto.
+#[cfg(any(target_os = "linux", test))]
 pub const MAX_PNG_BYTES: usize = 25 * 1024 * 1024;
 
 /// El PNG del portapapeles en base64; `None` si no había imagen o pasa del tope.
+#[cfg(any(target_os = "linux", test))]
 pub fn encode_png(png: Option<Vec<u8>>) -> Option<String> {
     use base64::Engine as _;
     png.filter(|bytes| !bytes.is_empty() && bytes.len() <= MAX_PNG_BYTES)

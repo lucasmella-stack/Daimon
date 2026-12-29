@@ -6,15 +6,15 @@ eso se documenta en ARCHITECTURE. Este test sólo corre donde hay `bwrap`.
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 
 import pytest
+from stubs import needs_bwrap
 
 from daimon_host.agents.sandbox import sandbox_prefix
 from daimon_host.config import default_config_path
 
-pytestmark = pytest.mark.skipif(shutil.which("bwrap") is None, reason="sin bubblewrap: no hay encierro que probar")
+pytestmark = needs_bwrap
 
 
 def test_un_comando_del_agente_no_lee_la_clave_de_aprobacion(tmp_path, monkeypatch):

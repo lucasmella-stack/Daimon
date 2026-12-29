@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 import pytest
+from stubs import needs_bwrap
 
 from daimon_host.agents import memory_guard
 from daimon_host.agents.memory_guard import DEFAULT_LIMIT_MB, limit_mb_from_env, tree_rss_bytes, wait_until_over
@@ -201,12 +202,8 @@ def test_the_tree_lists_the_descendants_before_their_parent():
 
 
 @measured
-@pytest.mark.parametrize("encierro", ["off", "required"])
+@pytest.mark.parametrize("encierro", ["off", pytest.param("required", marks=needs_bwrap)])
 def test_the_limit_holds_with_and_without_the_sandbox(workspace: Path, monkeypatch, encierro):
-    import shutil
-
-    if encierro == "required" and shutil.which("bwrap") is None:
-        pytest.skip("esta máquina no tiene bubblewrap")
     monkeypatch.setenv("DAIMON_AGENT_SANDBOX", encierro)
     tools = _tools(workspace, ("padre.py", COME_EL_HIJO), ("come.py", COME_MEMORIA), memory_limit_mb=150, timeout_s=25)
 

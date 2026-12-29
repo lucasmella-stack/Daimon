@@ -281,7 +281,7 @@ _overlay_support: dict[str, bool] = {}
 
 
 def _supports_tmp_overlay(bwrap: str) -> bool:
-    """`--tmp-overlay` llegó en bubblewrap 0.10; sin él, la carpeta personal queda de sólo lectura."""
+    """`--tmp-overlay` llegó en bubblewrap 0.11; sin él, la carpeta personal queda de sólo lectura."""
     if bwrap not in _overlay_support:
         try:
             help_text = subprocess.run([bwrap, "--help"], capture_output=True, text=True, timeout=5).stdout
