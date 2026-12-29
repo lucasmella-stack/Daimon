@@ -11,15 +11,7 @@ from __future__ import annotations
 import os
 import socket
 
-
-def _process_alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True  # existe, aunque sea de otro usuario
-    return True
+from .procesos import alive
 
 
 def claimant() -> str:
@@ -34,4 +26,4 @@ def claimant_dead(claimed_by: str | None) -> bool:
     host, _, pid = claimed_by.rpartition(":")
     if host != socket.gethostname() or not pid.isdigit():
         return False
-    return not _process_alive(int(pid))
+    return not alive(int(pid))

@@ -19,6 +19,8 @@ import {
   fetchPhoneAccount,
   fetchPhoneStatus,
   fetchSystemHealth,
+  modelOfPc,
+  type BotModelCatalog,
 } from "@daimon/core";
 import { fetch as expoFetch } from "expo/fetch";
 
@@ -149,6 +151,9 @@ export const modelCatalogClient = createModelCatalogClient({ baseUrl: hostUrl, h
 
 /** El bloque «Conectado» del Cerebro del panel (`GET /v1/phone/status`). */
 export const fetchStatus = () => fetchPhoneStatus({ baseUrl: hostUrl, headers: hostHeaders, fetch: hostFetch });
+
+/** Con qué modelo contesta la PC: el que usa el teléfono mientras no se elija otro acá. */
+export const fetchModelOfPc = async (catalog: BotModelCatalog) => modelOfPc((await fetchStatus()).chat_route, catalog);
 /** CPU, RAM y GPU de la PC en vivo, para la «Salud del equipo» del Cerebro (`GET /v1/system/health`). */
 export const fetchSystemHealthOfPc = (signal?: AbortSignal) =>
   fetchSystemHealth({ baseUrl: hostUrl, headers: hostHeaders, fetch: hostFetch }, signal);

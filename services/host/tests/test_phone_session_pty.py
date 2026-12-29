@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from daimon_host.phone import session_pty
 from daimon_host.phone.session_pty import PtyLimit, PtyManager
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="la consola real usa pty de Linux")
@@ -253,3 +254,13 @@ def test_las_rutas_abren_escriben_y_transmiten_en_vivo_por_sse(tmp_path: Path) -
         assert client.post(f"{base}/pty/pty_nada/input", json={"data": "x"}).status_code == 404
     finally:
         consoles.close_all()
+
+
+def test_sin_terminales_de_este_tipo_lo_dice_y_no_abre_nada(
+    manager: PtyManager, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Windows: antes el host entero no arrancaba, porque el módulo no se podía ni cargar.
+    monkeypatch.setattr(session_pty, "termios", None)
+    with pytest.raises(PtyLimit, match="todavía no anda con Daimon en Windows"):
+        manager.open("s1", tmp_path, cols=80, rows=24)
+    assert manager.list("s1") == []

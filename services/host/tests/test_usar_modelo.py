@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -245,9 +246,10 @@ def test_el_lanzador_corre_con_la_configuracion_de_los_archivos_no_con_la_hereda
 ) -> None:
     # Este proceso nace del host, que trae `DAIMON_LOCAL_NUCLEO=1` del `.env` de antes: para el
     # lanzador el entorno le gana al archivo, así que con eso heredado arrancaría lo viejo.
-    layout.launcher.parent.mkdir(parents=True)
+    launcher = layout.root / "scripts" / "daimon"
+    launcher.parent.mkdir(parents=True)
     visto = layout.root / "visto.txt"
-    layout.launcher.write_text(
+    launcher.write_text(
         f'#!/usr/bin/env bash\necho "$1 nucleo=${{DAIMON_LOCAL_NUCLEO:-}} datos=${{DAIMON_DATA_DIR:-}} '
         f'servicios=$DAIMON_SERVICES casa=$HOME" >> "{visto}"\n',
         encoding="utf-8",
@@ -386,6 +388,32 @@ def test_instalar_el_motor_corre_el_script_y_con_uno_puesto_no_hace_nada(layout:
     (layout.models / "motor" / "bin" / "llama-server").unlink()
     assert usar_modelo.install_engine(layout) == 3
     assert (layout.root / "pedido").read_text(encoding="utf-8") == f"motor {layout.models}\n"
+
+
+def test_en_windows_baja_el_motor_de_windows_al_mismo_lugar(layout: Layout, monkeypatch: pytest.MonkeyPatch) -> None:
+    (layout.models / "motor" / "bin" / "llama-server").unlink()
+    monkeypatch.setattr(usar_modelo, "is_windows", lambda: True)
+    monkeypatch.setattr(usar_modelo.shutil, "which", lambda _name: None)
+    installer = layout.root / "scripts" / "install-llama.ps1"
+    installer.parent.mkdir(parents=True)
+    installer.write_text("", encoding="utf-8")
+    ran: list[list[str]] = []
+
+    def run(command: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
+        ran.append(command)
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(usar_modelo.subprocess, "run", run)
+    engine = layout.models / "motor" / "bin" / "llama-server.exe"
+    assert usar_modelo.find_engine(layout) == engine
+    assert usar_modelo.install_engine(layout) == 0
+    assert ran[0][0] == "powershell.exe" and str(installer) in ran[0]
+    assert ran[0][-4:] == ["-Tag", usar_modelo.ENGINE_TAG, "-Destination", str(engine.parent)]
+
+
+def test_linux_y_windows_bajan_la_misma_version_del_motor() -> None:
+    script = (Path(__file__).resolve().parents[3] / "scripts" / "daimon-o").read_text(encoding="utf-8")
+    assert f"\nPINNED_TAG={usar_modelo.ENGINE_TAG}\n" in script
 
 
 @pytest.mark.parametrize(("cores", "threads"), [(2, 2), (4, 3), (6, 4), (8, 6), (12, 10), (32, 10)])

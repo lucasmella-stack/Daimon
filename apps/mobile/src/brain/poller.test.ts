@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LOST_MS } from "../daimon/repeat";
+import { LOST_MS } from "../relay/repeat";
 import { createPoller } from "./poller";
 
 const EVERY = 8000;

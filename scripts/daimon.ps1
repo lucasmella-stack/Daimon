@@ -40,6 +40,15 @@ if (-not $run) { $run = Join-Path $repo ".daimon-runtime/run" }
 if (-not (Test-Path $run)) { New-Item -ItemType Directory -Force -Path $run | Out-Null }
 
 $envFile = Join-Path $repo "services/host/.env"
+# La app instalada (scripts/paquete): trae su pantalla y su voz adentro, y no hay código que compilar.
+$PAQUETE = Test-Path (Join-Path $repo "PAQUETE")
+if ($PAQUETE) {
+    # Al final del PATH: si la persona ya tiene git, se usa el suyo. Junto al oído están las bibliotecas de
+    # Visual C++, que un Windows recién instalado no trae y el motor del modelo también necesita.
+    $env:PATH = @($env:PATH, (Join-Path $repo "git/cmd"), (Join-Path $repo "tools/whisper/Release")) -join [IO.Path]::PathSeparator
+}
+# Sin esto, en Windows Python lee y escribe los archivos en la codificación vieja del sistema y no en UTF-8.
+$env:PYTHONUTF8 = "1"
 
 # Para relanzar los .ps1 de cada servicio con el mismo motor que nos invocó
 # (powershell.exe en 5.1, pwsh en 7). Usar "pwsh" a secas rompería en una
@@ -150,10 +159,15 @@ function Get-EnvPort {
 # dígitos. Se usa para DAIMON_MONKEYGRAB_ROOT antes de arrancar `rag`.
 function Get-EnvValue {
     param([string]$Clave)
-    if (-not (Test-Path $envFile)) { return "" }
+    return (Get-FileValue $envFile $Clave)
+}
+
+function Get-FileValue {
+    param([string]$Archivo, [string]$Clave)
+    if (-not (Test-Path $Archivo)) { return "" }
     $patron = '^[ \t]*' + [regex]::Escape($Clave) + '[ \t]*=[ \t]*["'']?([^"'']*)["'']?[ \t]*$'
     $valor = ""
-    foreach ($linea in @(Get-Content -Path $envFile -Encoding UTF8 -ErrorAction SilentlyContinue)) {
+    foreach ($linea in @(Get-Content -Path $Archivo -Encoding UTF8 -ErrorAction SilentlyContinue)) {
         if ($linea -match $patron) { $valor = $matches[1] }
     }
     return $valor
@@ -191,6 +205,7 @@ function Get-PortOf {
 function Get-Services {
     $base = $BASE_SERVICES
     if ((Get-ScopedEnv "DAIMON_LOCAL_TEAM" "0") -eq "1") { $base = $TEAM_SERVICES }
+    if ($PAQUETE) { $base = @($base | Where-Object { $_ -ne "shell" }) }
     $lista = @()
     foreach ($svc in $base) {
         if ($svc -eq "rag") { $lista += $EMBED_SERVICE }
@@ -288,7 +303,7 @@ function Get-RagPinPath {
 # El modelo de Whisper elegido en Cerebro → Modelos (.daimon-runtime/whisper.env,
 # escrito por el host). Si el entorno ya trae DAIMON_WHISPER_MODEL, el archivo
 # no lo pisa. Default en Windows: tools/whisper/ggml-base.bin, la ruta que ya
-# usaba scripts/start-daimon-prod.ps1.
+# usaba scripts/start-daimon-prod.ps1; en la app instalada, el que baja la propia app.
 function Resolve-WhisperModel {
     $modelo = $env:DAIMON_WHISPER_MODEL
     if (-not $modelo) {
@@ -302,8 +317,27 @@ function Resolve-WhisperModel {
             }
         }
     }
+    if (-not $modelo -and $PAQUETE) { $modelo = Join-Path $HOME "models/daimon/whisper/ggml-small.bin" }
     if (-not $modelo) { $modelo = Join-Path $repo "tools/whisper/ggml-base.bin" }
     return $modelo
+}
+
+function Resolve-WhisperBin {
+    return (Get-ScopedEnv "DAIMON_WHISPER_BIN" (Join-Path $repo "tools/whisper/Release/whisper-server.exe"))
+}
+
+# El detector de voz (Silero), igual que resolve_whisper_vad del bash: sin él, Whisper convierte música,
+# teclas y silencio en frases.
+function Resolve-WhisperVad {
+    $lugares = @(
+        # La app instalada lo trae junto a su Whisper.
+        (Join-Path (Split-Path -Parent (Resolve-WhisperBin)) "detector.bin"),
+        (Join-Path $HOME "models/daimon/whisper/ggml-silero-v6.2.0.bin"),
+        (Join-Path $HOME ".local/src/whisper.cpp/models/for-tests-silero-v6.2.0-ggml.bin")
+    )
+    if ($env:DAIMON_WHISPER_VAD_MODEL) { $lugares = @($env:DAIMON_WHISPER_VAD_MODEL) }
+    foreach ($lugar in $lugares) { if (Test-Path $lugar) { return $lugar } }
+    return ""
 }
 
 # Igual que resolve_voice_script del bash: el entorno manda; si no, lo
@@ -480,6 +514,12 @@ function Test-OllamaReady {
     return $true
 }
 
+# La app instalada habla con Piper, que viene en el Python del host; un clon usa su propio entorno, con torch.
+function Resolve-VoicePython {
+    if ($PAQUETE) { return (Join-Path $repo "services/host/.venv/Scripts/python.exe") }
+    return (Join-Path $repo "scripts/.venv-voice/Scripts/python.exe")
+}
+
 function Resolve-VoiceScript {
     $vscript = $env:DAIMON_VOICE_SCRIPT
     if (-not $vscript) {
@@ -500,8 +540,23 @@ function Resolve-VoiceScript {
 # ---------------------------------------------------------------------------
 # Rutas esperadas de binarios y modelos
 # ---------------------------------------------------------------------------
+# Una variable del archivo que start-llm.ps1 lee para el `llm` (llm_config_file del bash). Ahí deja la app el
+# motor y el modelo elegidos en Cerebro → Modelos; sin mirarlo se los daba por faltantes. El archivo le gana al
+# entorno, como en start-llm.ps1.
+function Get-LlmSetting {
+    param([string]$Clave)
+    $config = $env:DAIMON_LOCAL_MODEL_CONFIG
+    if (-not $config) { $config = Join-Path $repo ".daimon-runtime/local-model.env" }
+    $codigo = Get-CodeModelConfig
+    if ((Test-NucleoOn) -and $codigo -and (Test-Path $codigo)) { $config = $codigo }
+    $valor = Get-FileValue $config $Clave
+    if (-not $valor) { $valor = [Environment]::GetEnvironmentVariable($Clave) }
+    return $valor
+}
+
 function Resolve-LlamaBin {
-    if ($env:DAIMON_LLAMA_BIN) { return $env:DAIMON_LLAMA_BIN }
+    $elegido = Get-LlmSetting "DAIMON_LLAMA_BIN"
+    if ($elegido) { return $elegido }
     $cmd = Get-Command llama-server -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
     $candidatos = @(
@@ -550,7 +605,7 @@ function Get-ServiceProblem {
                 return "falta llama-server (busqué PATH, ~/.local/src/llama.cpp/build/bin, ~/llama.cpp/build/bin; instalá scripts/install-llama.sh o seteá DAIMON_LLAMA_BIN)"
             }
             $modelDir = Get-ModelDir
-            $gguf = $env:DAIMON_LLM_GGUF
+            $gguf = Get-LlmSetting "DAIMON_LLM_GGUF"
             if (-not $gguf) { $gguf = Join-Path $modelDir "gemma-4-E4B-it-Q4_0.gguf" }
             if (-not (Test-Path $gguf)) {
                 return "falta el GGUF $gguf (seteá DAIMON_LLM_GGUF o bajalo a $modelDir)"
@@ -596,14 +651,13 @@ function Get-ServiceProblem {
             }
         }
         "voice" {
-            $py = Join-Path $repo "scripts/.venv-voice/Scripts/python.exe"
+            $py = Resolve-VoicePython
             if (-not (Test-Path $py)) {
                 return "falta $py (corré scripts/start-voice.ps1 una vez)"
             }
         }
         "whisper" {
-            $bin = $env:DAIMON_WHISPER_BIN
-            if (-not $bin) { $bin = Join-Path $repo "tools/whisper/Release/whisper-server.exe" }
+            $bin = Resolve-WhisperBin
             $modelo = Resolve-WhisperModel
             if (-not (Test-Path $bin) -or -not (Test-Path $modelo)) {
                 return "falta el binario ($bin) o el modelo ($modelo) — el dictado queda sin transcriptor"
@@ -737,23 +791,23 @@ function Get-PatternOf {
         "host"    { return 'daimon_host\.server' }
         "rag"     { return 'rag\.headless' }
         "voice"   { return 'local_voice_server' }
-        "whisper" { return 'whisper-server(\.exe)?.*--port 8001' }
+        "whisper" { return 'whisper-server(\.exe)?.*--port' }
         "shell"   { return 'apps[\\/]shell.*preview|@daimon/shell.*preview' }
     }
     return ""
 }
 
-# ¿Esta línea de comando es del servicio? Igual que is_service_cmd del bash: el modelo y el núcleo
-# de Daimon son los de SU puerto. El patrón de `llm` también calza con el auxiliar (arranca igual,
+# ¿Esta línea de comando es del servicio? Igual que is_service_cmd del bash: el modelo, el núcleo y el
+# oído de Daimon son los de SU puerto. El patrón de `llm` también calza con el auxiliar (arranca igual,
 # en otro puerto) y con cualquier otro llama-server suelto, que no son de este servicio.
 function Test-ServiceCommand {
     param([string]$Svc, [string]$Linea, [int]$Port)
     $patron = Get-PatternOf $Svc
     if (-not $patron -or -not $Linea) { return $false }
     if ($Linea -notmatch $patron) { return $false }
-    if ($Svc -ne "llm" -and $Svc -ne "nucleo") { return $true }
+    if (@("llm", "nucleo", "whisper") -notcontains $Svc) { return $true }
     # El envoltorio start-*.ps1 todavía no tiene puerto y sí es nuestro.
-    if ($Linea -notmatch 'llama-server') { return $true }
+    if ($Linea -notmatch 'llama-server|whisper-server') { return $true }
     return [bool]($Linea -match ('--port\s+"?' + $Port + '"?(\s|$)'))
 }
 
@@ -987,6 +1041,12 @@ function Start-One {
                 if (-not $vars.ContainsKey("DAIMON_SPORES_MANIFEST")) {
                     $vars["DAIMON_SPORES_MANIFEST"] = Join-Path $repo "services/host-rs/spores_manifest.json"
                 }
+                if (-not $vars.ContainsKey("DAIMON_ROOT") -and -not $env:DAIMON_ROOT) { $vars["DAIMON_ROOT"] = $repo }
+                # La misma carpeta que el host: ahí vive la identidad del relevo (`relay/identity.json`).
+                if (-not $vars.ContainsKey("DAIMON_DATA_DIR")) {
+                    $datos = Resolve-DataDir
+                    if ($datos) { $vars["DAIMON_DATA_DIR"] = $datos }
+                }
                 # host-rs lee su URL una vez: para seguir un cambio de modelo local
                 # habla con la puerta cruda del host (`local` = el activo).
                 if (-not $vars.ContainsKey("DAIMON_LLM_URL") -and -not $env:DAIMON_LLM_URL) {
@@ -1028,6 +1088,11 @@ function Start-One {
                 $vars["DAIMON_OLLAMA_URL"] = Get-OllamaUrl
                 $ollamaModel = Resolve-OllamaModel
                 if ($ollamaModel) { $vars["DAIMON_OLLAMA_MODEL"] = $ollamaModel }
+                # Sin el núcleo, el host le pide al modelo elegido por su nombre (local-model.env), igual que el bash.
+                if ($vars["DAIMON_LLM_PROVIDER"] -eq "llama-server") {
+                    $alias = Get-LocalConfigValue "DAIMON_LLM_ALIAS"
+                    if ($alias) { $vars["DAIMON_LLM_MODEL"] = $alias }
+                }
                 # Con el núcleo: el chat a Gemma E2B y las corridas de código a Mellum, igual que el bash.
                 if (Test-NucleoOn) {
                     $vars["DAIMON_LLM_BASE_URL"] = "http://127.0.0.1:" + (Get-PortOf "nucleo") + "/v1"
@@ -1125,25 +1190,34 @@ function Start-One {
                 # CUDA según lo instalado). Los scripts de package.json usan
                 # prefijos `VAR=1` de POSIX, que cmd.exe no entiende: por eso no
                 # se ejecuta el script npm, se invoca el server directo.
-                $py = Join-Path $repo "scripts/.venv-voice/Scripts/python.exe"
+                $py = Resolve-VoicePython
                 $server = Join-Path $repo "scripts/local_voice_server.py"
-                $ok = Start-Background "voice" $py @(('"' + $server + '"')) (Join-Path $repo "scripts") @{ DAIMON_VOICE_PORT = [string]$port }
+                $vars = @{ DAIMON_VOICE_PORT = [string]$port }
+                if ($PAQUETE) { $vars["DAIMON_TTS_DEVICE"] = "cpu" }
+                $ok = Start-Background "voice" $py @(('"' + $server + '"')) (Join-Path $repo "scripts") $vars
             }
             "whisper" {
                 # whisper.cpp en CPU. El shell manda WAV 16k mono con language=es
                 # al /inference. -sns suprime los tokens de no-habla ("[MÚSICA]",
                 # "[BLANK_AUDIO]") que se colaban al chat.
-                $bin = $env:DAIMON_WHISPER_BIN
-                if (-not $bin) { $bin = Join-Path $repo "tools/whisper/Release/whisper-server.exe" }
+                $bin = Resolve-WhisperBin
                 $modelo = Resolve-WhisperModel
                 $idioma = $env:DAIMON_WHISPER_LANG
                 if (-not $idioma) { $idioma = "es" }
                 $hilos = $env:DAIMON_WHISPER_THREADS
                 if (-not $hilos) { $hilos = "6" }
-                $ok = Start-Background "whisper" $bin @(
+                $opciones = @(
                     "-m", ('"' + $modelo + '"'), "--host", "127.0.0.1",
                     "--port", [string]$port, "-l", $idioma, "-t", $hilos, "-sns"
-                ) (Split-Path -Parent $bin) @{}
+                )
+                # De portero y no de tijera, con los márgenes medidos en el bash.
+                $detector = Resolve-WhisperVad
+                if ($detector) {
+                    $opciones += @("--vad", "-vm", ('"' + $detector + '"'), "-vp", "1500", "-vsd", "2000")
+                } else {
+                    Write-Host "  oído (Whisper): sin detector de voz — el ruido y la música pueden volverse palabras"
+                }
+                $ok = Start-Background "whisper" $bin $opciones (Split-Path -Parent $bin) @{}
             }
             "shell" {
                 # `preview` NO compila: sirve apps/shell/dist tal cual. Sin build
@@ -1368,7 +1442,7 @@ function Get-HostRsStaleSource {
             -not $_.FullName.StartsWith($target) -and
             $_.LastWriteTimeUtc -gt $hecho
         } | Select-Object -First 1
-    if ($nuevo) { return [IO.Path]::GetRelativePath($repo, $nuevo.FullName).Replace("\", "/") }
+    if ($nuevo) { return $nuevo.FullName.Substring($repo.Length + 1).Replace("\", "/") }
     return $null
 }
 
@@ -1617,6 +1691,7 @@ function Invoke-Logs {
 # y las variables del perfil del usuario; ahora es un paso del orquestador y
 # solo corre en up/restart para no ralentizar status, logs o pids.
 function Initialize-StartEnvironment {
+    if ($PAQUETE) { return }
     $secrets = Join-Path $PSScriptRoot ".daimon-secrets.ps1"
     if (Test-Path $secrets) {
         . $secrets

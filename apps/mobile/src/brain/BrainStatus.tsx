@@ -5,12 +5,14 @@ import {
   cloudLine,
   cpuValue,
   gpuValue,
-  localValue,
+  hearingLine,
+  localLine,
   ramValue,
   SERVICE_LABEL,
   SYSTEM_HEALTH_POLL_MS,
   type PhoneStatus,
   type SystemHealth,
+  type WhisperState,
 } from "@daimon/core";
 import {
   IconCloud,
@@ -24,7 +26,7 @@ import {
   type Icon,
 } from "@tabler/icons-react-native";
 
-import { fetchStatus, fetchSystemHealthOfPc } from "../bots/client";
+import { fetchStatus, fetchSystemHealthOfPc, sensesClient } from "../bots/client";
 import { createPoller } from "./poller";
 import { colors, ICON_STROKE } from "../theme";
 import { T } from "../components/ui";
@@ -94,25 +96,42 @@ function HealthLines() {
       <Line icon={IconCpu} label="CPU" value={cpuValue(data)} />
       <Line icon={IconStack2} label="RAM" value={ramValue(data)} />
       <Line icon={IconCpu2} label="GPU" value={gpuValue(data)} />
-      {(data.gpu_name || data.gpu_reason) && (
+      {data.gpu_name && (
         <T style={styles.sub} numberOfLines={1}>
-          {data.gpu_name || data.gpu_reason}
+          {data.gpu_name}
         </T>
       )}
     </>
   );
 }
 
+interface Connected extends PhoneStatus {
+  /** Sólo se pide si el oído no contesta: dice si se cayó o si falta instalarlo. */
+  whisper: WhisperState | null;
+}
+
+async function fetchConnected(): Promise<Connected> {
+  const status = await fetchStatus();
+  if (status.stt === "up") return { ...status, whisper: null };
+  const whisper = await sensesClient.whisper().catch((cause: unknown) => {
+    console.warn("Daimon: no se pudo leer el oído de la PC:", cause);
+    return null;
+  });
+  return { ...status, whisper };
+}
+
 function ConnectedLines() {
-  const { data, error } = usePolling<PhoneStatus>(fetchStatus, CONNECTED_POLL_MS);
+  const { data, error } = usePolling<Connected>(fetchConnected, CONNECTED_POLL_MS);
   if (!data) return <Line label="Host" value={error ? "sin respuesta" : "…"} />;
+  const local = localLine(data.local, data.chat_route);
   const cloud = cloudLine(data.cloud);
+  const hearing = hearingLine(data.stt, data.whisper);
   return (
     <>
-      <Line dot={data.local.status} icon={IconDeviceLaptop} label="Local" value={localValue(data.local.status, data.local.model)} />
+      <Line dot={local.dot} icon={IconDeviceLaptop} label="Local" value={local.value} />
       <Line dot={cloud.dot} icon={IconCloud} label="Nube" value={cloud.value} />
       <Line dot={data.voice} icon={IconVolume} label="Voz" value={SERVICE_LABEL[data.voice]} />
-      <Line dot={data.stt} icon={IconMicrophone} label="Whisper" value={SERVICE_LABEL[data.stt]} />
+      <Line dot={hearing.dot} icon={IconMicrophone} label="Whisper" value={hearing.value} />
       {data.chat_route && <Line dot="off" icon={IconMessage} label="Chat" value={CHAT_ROUTE_SHORT[data.chat_route]} />}
     </>
   );

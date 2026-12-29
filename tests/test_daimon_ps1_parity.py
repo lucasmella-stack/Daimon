@@ -414,3 +414,60 @@ def test_el_puerto_del_modelo_llega_a_quien_lo_sirve_y_a_quien_lo_usa() -> None:
     texto = PS1.read_text(encoding="utf-8")
     assert '"DAIMON_LLM_PORT" = [string]$port' in texto
     assert "127.0.0.1:8000" not in texto
+
+
+# --- la app instalada en Windows ------------------------------------------------
+
+
+@pytest.fixture
+def instalada(tmp_path: Path) -> Path:
+    """La carpeta de la app como queda después de abrirla y elegir un modelo desde Cerebro → Modelos."""
+    (tmp_path / "scripts").mkdir()
+    texto = PS1.read_text(encoding="utf-8-sig").split("\n# Despacho\n", 1)[0]
+    (tmp_path / "scripts/daimon.ps1").write_text(texto, encoding="utf-8-sig")
+    (tmp_path / "PAQUETE").touch()
+    (tmp_path / "services/host").mkdir(parents=True)
+    (tmp_path / "services/host/.env").write_text(
+        "DAIMON_LLM_PORT=18000\nDAIMON_WHISPER_PORT=18001\nDAIMON_WHISPER_BIN=/app/oido/whisper-server.exe\n", encoding="utf-8"
+    )
+    (tmp_path / ".daimon-runtime").mkdir()
+    (tmp_path / ".daimon-runtime/local-model.env").write_text(
+        "DAIMON_LLAMA_BIN=/m/motor/bin/llama-server.exe\nDAIMON_LLM_GGUF=/m/qwen.gguf\n", encoding="utf-8"
+    )
+    return tmp_path
+
+
+def _en(carpeta: Path, llamada: str) -> str:
+    pwsh = shutil.which("pwsh")
+    if not pwsh:
+        pytest.skip("sin PowerShell")
+    limpio = {k: v for k, v in os.environ.items() if not k.startswith("DAIMON_")}
+    hecho = subprocess.run(
+        [pwsh, "-NoProfile", "-NonInteractive", "-Command", f". '{carpeta}/scripts/daimon.ps1'; {llamada}"],
+        env={**limpio, "HOME": str(carpeta / "casa")}, capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    assert not hecho.stderr, hecho.stderr
+    return hecho.stdout.strip().replace("\\", "/")
+
+
+def test_la_app_instalada_no_busca_la_pantalla_ni_el_entorno_de_voz_del_clon(instalada: Path) -> None:
+    assert "shell" not in _en(instalada, "(Get-Services) -join ' '").split()
+    assert _en(instalada, "Resolve-VoicePython") == f"{instalada}/services/host/.venv/Scripts/python.exe"
+    (instalada / "PAQUETE").unlink()
+    assert "shell" in _en(instalada, "(Get-Services) -join ' '").split()
+    assert _en(instalada, "Resolve-VoicePython") == f"{instalada}/scripts/.venv-voice/Scripts/python.exe"
+
+
+def test_el_modelo_y_el_oido_salen_de_donde_los_deja_la_app(instalada: Path) -> None:
+    assert _en(instalada, "Resolve-LlamaBin") == "/m/motor/bin/llama-server.exe"
+    assert "/m/qwen.gguf" in _en(instalada, "Get-LlmSetting DAIMON_LLM_GGUF")
+    assert _en(instalada, "Resolve-WhisperBin") == "/app/oido/whisper-server.exe"
+    assert _en(instalada, "Resolve-WhisperModel") == f"{instalada}/casa/models/daimon/whisper/ggml-small.bin"
+
+
+def test_reconoce_su_oido_por_el_puerto_y_no_el_de_otro_daimon(instalada: Path) -> None:
+    linea = r"C:\app\whisper-server.exe -m x --host 127.0.0.1 --port {} -l es"
+    for puerto, propio in (("18001", "True"), ("8001", "False")):
+        orden = f"Test-ServiceCommand whisper '{linea.format(puerto)}' (Get-PortOf whisper)"
+        assert _en(instalada, orden) == propio, puerto
+

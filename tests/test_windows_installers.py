@@ -264,3 +264,13 @@ def test_sin_sintaxis_exclusiva_de_powershell_7(ruta: Path) -> None:
     assert not re.search(r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?\?\.", codigo), (
         f"{ruta.name}: el operador ?. no existe en PowerShell 5.1"
     )
+
+
+def test_el_instalador_del_motor_acepta_lo_que_le_pide_la_app() -> None:
+    """Un parametro que el script no tiene corta la bajada con un error de PowerShell."""
+    pedido = (ROOT / "services/host/daimon_host/usar_modelo.py").read_text(encoding="utf-8")
+    llamada = re.search(r"powershell\(.*?\)\n", pedido, re.S)
+    assert llamada, "no encontre donde la app corre install-llama.ps1"
+    opciones = set(re.findall(r'"-(\w+)"', llamada.group(0)))
+    parametros = set(re.findall(r"\$(\w+)", _texto(LLAMA).split("\nparam(", 1)[1].split("\n)", 1)[0]))
+    assert opciones == {"Tag", "Destination"} and opciones <= parametros

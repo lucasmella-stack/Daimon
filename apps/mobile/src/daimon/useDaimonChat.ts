@@ -10,18 +10,16 @@ import {
   type ChatView,
 } from "@daimon/core";
 
-import { chatsClient } from "../bots/client";
+import { chatsClient, fetchModelOfPc } from "../bots/client";
 import type { ModelChoice } from "../components/ModelPicker";
 import { followTurn, NEW_TRACE, traceTurn, wasCut } from "./followTurn";
 import { readTurnContext } from "./systemPrompt";
-import { repeat } from "./repeat";
+import { repeat } from "../relay/repeat";
 
 /** Qué charla se estaba mirando: la pestaña Daimon vuelve ahí. */
 const REMEMBER_KEY = "daimon.mobile.chat";
 /** Con qué modelo contesta Daimon en el teléfono: uno para todas las charlas, como en el escritorio. */
 const MODEL_KEY = "daimon.mobile.chat.model";
-/** Hasta que se elija otro: Daimon-O, el local. */
-const DEFAULT_CHOICE: ModelChoice = { model: "local", effort: "" };
 /** Con el host contestando un turno que no lanzó este teléfono, cada cuánto se relee. */
 const BUSY_POLL_MS = 3000;
 
@@ -59,7 +57,7 @@ export interface DaimonChat {
   stop: () => Promise<void>;
   /** El 👍 de una respuesta: `true` si quedó guardada en la memoria. */
   remember: (message: ChatMessageRecord) => Promise<boolean>;
-  /** El modelo con que contesta y lo que ofrece el selector (`null` mientras no se sabe). */
+  /** El modelo con que contesta, o el de la PC si acá no se eligió, y lo que ofrece el selector (`null` mientras no se sabe). */
   choice: ModelChoice | null;
   catalog: BotModelCatalog | null;
   setChoice: (next: ModelChoice) => void;
@@ -86,26 +84,34 @@ export function useDaimonChat(): DaimonChat {
   const [error, setError] = useState<string | null>(null);
   const activeRef = useRef<string | null>(null);
   const [choice, setChoiceState] = useState<ModelChoice | null>(null);
+  const chosenHere = useRef(false);
   const [catalog, setCatalog] = useState<BotModelCatalog | null>(null);
 
   const refreshCatalog = useCallback(() => {
     chatsClient
       .fetchModels()
-      .then(setCatalog)
+      .then(async (found) => {
+        setCatalog(found);
+        if (chosenHere.current) return;
+        const model = await fetchModelOfPc(found);
+        if (!chosenHere.current) setChoiceState({ model, effort: "" });
+      })
       .catch((e: unknown) => warn("no se pudieron cargar los modelos", e));
   }, []);
 
   useEffect(() => {
-    refreshCatalog();
     AsyncStorage.getItem(MODEL_KEY)
-      .then((saved) => setChoiceState(saved ? (JSON.parse(saved) as ModelChoice) : DEFAULT_CHOICE))
-      .catch((e: unknown) => {
-        warn("no se pudo leer el modelo elegido", e);
-        setChoiceState(DEFAULT_CHOICE);
-      });
+      .then((saved) => {
+        if (!saved) return;
+        setChoiceState(JSON.parse(saved) as ModelChoice);
+        chosenHere.current = true;
+      })
+      .catch((e: unknown) => warn("no se pudo leer el modelo elegido", e))
+      .finally(refreshCatalog);
   }, [refreshCatalog]);
 
   const setChoice = useCallback((next: ModelChoice) => {
+    chosenHere.current = true;
     setChoiceState(next);
     void AsyncStorage.setItem(MODEL_KEY, JSON.stringify(next)).catch((e: unknown) => warn("no se pudo guardar el modelo", e));
   }, []);

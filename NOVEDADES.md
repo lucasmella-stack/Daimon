@@ -1,5 +1,16 @@
 # Novedades
 
+## Próxima
+
+En la app del móvil:
+
+- **Con poca señal, un mensaje o «Detener» ya no hacen cola.** Las pantallas preguntaban de nuevo sin esperar la respuesta
+  anterior y tapaban la conexión. Y Cerebro quedaba en «…» para siempre.
+- **Arranca con el modelo que usa tu PC.** Recién emparejado pedía el modelo local aunque no lo tuvieras, y contestaba que
+  no había ninguno encendido.
+- Cerebro dice «apagado» o «sin instalar» cuando algo no se usa. Antes decía «caído», en rojo.
+- Si un módulo no se puede prender, dice por qué.
+
 ## 0.1.1-beta.5
 
 - **La Charla contesta.** En la app instalada le hablaba directo al modelo de tu PC: con la nube o con Claude elegidos no

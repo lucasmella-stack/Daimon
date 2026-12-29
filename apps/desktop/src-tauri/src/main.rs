@@ -25,6 +25,9 @@ mod linux_layers;
 #[cfg(target_os = "linux")]
 mod linux_size;
 mod open_in;
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod paquete;
 mod python_helper;
 mod screen;
 mod shortcuts;
@@ -283,6 +286,9 @@ mod ports_tests {
 fn main() {
     #[cfg(target_os = "linux")]
     linux_env_defaults();
+    // Antes de armar la app: `ports_plugin` lee los puertos del entorno.
+    #[cfg(windows)]
+    paquete::open();
     // Antes de crear ninguna ventana: la geometría de la captura y la estela depende de esto.
     #[cfg(windows)]
     declare_dpi_awareness();

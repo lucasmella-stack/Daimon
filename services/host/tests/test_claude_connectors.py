@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import stat
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
@@ -136,6 +139,21 @@ def test_un_programa_arranca_en_el_repo_de_la_persona_y_no_en_la_copia_del_agent
     args, _ = _claude_connectors(env, repo)
 
     assert _servers(args)["shadcn"] == {"command": "/usr/bin/env", "args": ["-C", str(repo), "npx", "shadcn", "mcp"]}
+
+
+def test_en_windows_tambien_arranca_en_el_repo_y_sin_las_claves_de_los_demas(monkeypatch, repo):
+    # Windows no tiene `env`: el conector arrancaba con una orden que ahí no existe.
+    monkeypatch.setattr(connectors, "is_windows", lambda: True)
+    placing = connectors.Secrets()
+    placing.hide("la-clave-de-otro")
+    show = "import os; print(os.getcwd()); print('DAIMON_CONECTOR_0' in os.environ, 'PATH' in os.environ)"
+
+    placed = placing.place({"command": Path(sys.executable).name, "args": ["-c", show]}, repo)
+    path = os.pathsep.join([str(Path(sys.executable).parent), os.environ["PATH"]])
+    environment = {**os.environ, "PATH": path, "DAIMON_CONECTOR_0": "la-clave-de-otro"}
+    done = subprocess.run([placed["command"], *placed["args"]], env=environment, capture_output=True, text=True)
+
+    assert done.stdout.splitlines() == [str(repo), "False True"], done.stderr
 
 
 def test_si_cambia_lo_que_corre_vuelve_a_estar_apagado(env, repo):

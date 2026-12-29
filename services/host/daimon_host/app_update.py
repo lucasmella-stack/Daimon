@@ -2,7 +2,8 @@
 
 Mira la última versión publicada en GitHub, y al pedirlo la baja, comprueba que sea la publicada y se la
 pasa a Ubuntu, que pide la contraseña en su propia ventana. Después `daimon reabrir`, ya de la versión
-nueva, cierra la ventana vieja y abre la otra. Al mirar no viaja nada de la persona ni de su compu.
+nueva, cierra la ventana vieja y abre la otra. En Windows todo eso lo hace el instalador, sin contraseña.
+Al mirar no viaja nada de la persona ni de su compu.
 
 Un Daimon corrido desde el clon no se ofrece: se actualiza con git y se compila.
 """
@@ -25,11 +26,13 @@ import httpx
 from fastapi import APIRouter, HTTPException
 
 from .paths import DAIMON_ROOT, data_dir
+from .procesos import is_windows, start_detached
 
 logger = logging.getLogger(__name__)
 
 REPO_URL = "https://github.com/lucasmella-stack/Daimon"
 PACKAGE = "daimon-amd64.deb"
+WINDOWS_PACKAGE = "daimon-windows-x64.exe"
 LAUNCHER = "/usr/bin/daimon"
 CHECK_EVERY_SECS = 30 * 60.0
 #: Sin red (la compu recién prendida) se vuelve a mirar antes.
@@ -73,6 +76,16 @@ def installed_version(root: Path = DAIMON_ROOT) -> str | None:
     except (OSError, IndexError):
         logger.warning("actualizar: la app instalada no dice su versión")
         return None
+
+
+def _windows_launcher() -> tuple[str, str] | None:
+    """`wsl.exe` y el nombre de este Linux, si Daimon corre adentro de Windows; `None` si no.
+
+    Ahí Ubuntu no tiene con qué pedir la contraseña, y Windows deja entrar como administrador sin ella.
+    """
+    distro = os.environ.get("WSL_DISTRO_NAME", "")
+    wsl = shutil.which("wsl.exe") or "/mnt/c/Windows/System32/wsl.exe"
+    return (wsl, distro) if distro and os.path.isfile(wsl) else None
 
 
 def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -201,6 +214,9 @@ class AppUpdater:
     def _relaunch(self) -> None:
         """Abre la versión nueva, que apaga este host. Si vuelve de acá, no se abrió."""
         self._set("reabriendo")
+        if is_windows():
+            time.sleep(REOPEN_SECS)
+            raise UpdateError("El instalador no terminó. Cerrá Daimon y bajá la versión nueva de daimon.soy.")
         try:
             self._reopen()
             time.sleep(REOPEN_SECS)
@@ -212,14 +228,15 @@ class AppUpdater:
         base = f"{REPO_URL}/releases/download/v{version}"
         shutil.rmtree(self._folder, ignore_errors=True)
         self._folder.mkdir(parents=True, mode=0o700)
-        target = self._folder / PACKAGE
+        name = WINDOWS_PACKAGE if is_windows() else PACKAGE
+        target = self._folder / name
         with self._client() as client:
             sums = client.get(f"{base}/SHA256SUMS", follow_redirects=True).raise_for_status().text
-            expected = next((line.split()[0] for line in sums.splitlines() if line.split()[1:] == [PACKAGE]), None)
+            expected = next((line.split()[0] for line in sums.splitlines() if line.split()[1:] == [name]), None)
             if expected is None:
                 raise UpdateError("La versión nueva todavía se está publicando. Probá en un rato.")
             digest, done = hashlib.sha256(), 0
-            with client.stream("GET", f"{base}/{PACKAGE}", follow_redirects=True) as answer, target.open("wb") as out:
+            with client.stream("GET", f"{base}/{name}", follow_redirects=True) as answer, target.open("wb") as out:
                 answer.raise_for_status()
                 total = int(answer.headers.get("content-length") or 0)
                 for chunk in answer.iter_bytes(1024 * 1024):
@@ -237,13 +254,22 @@ class AppUpdater:
         """`True` si quedó instalada; `False` si la persona cerró la ventana de la contraseña."""
         if self._busy():
             raise UpdateError("Empezó una tarea mientras se bajaba. Cuando termine, actualizá.")
+        if is_windows():
+            # El instalador apaga este host, reemplaza el programa y abre la versión nueva.
+            start_detached([str(package), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], cwd=package.parent)
+            return True
         by_hand = f"sudo apt install '{package}' && setsid -f daimon reabrir"
-        if shutil.which("pkexec") is None:
+        install = ["/usr/bin/apt-get", "-y", "-o", "DPkg::Lock::Timeout=120", "install", str(package)]
+        in_windows = _windows_launcher()
+        if in_windows:
+            wsl, distro = in_windows
+            install = [wsl, "-d", distro, "-u", "root", "--", *install]
+        elif shutil.which("pkexec"):
+            install = ["pkexec", *install]
+        else:
             self._command = by_hand
             raise UpdateError("Falta tu contraseña: te dejé el comando en la Terminal, dale Enter.")
-        done = self._run([
-            "pkexec", "/usr/bin/apt-get", "-y", "-o", "DPkg::Lock::Timeout=120", "install", str(package)
-        ])  # fmt: skip
+        done = self._run(install)
         if done.returncode == 0:
             return True
         if done.returncode == _CANCELLED:

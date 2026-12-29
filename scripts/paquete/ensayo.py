@@ -1,0 +1,400 @@
+"""Usa la app instalada como la usaría una persona, en Linux o en Windows, y dice qué anda.
+
+    ensayo.py <carpeta del programa> [paso ...]
+
+La app tiene que estar abierta. Le habla por las mismas puertas que la ventana: la voz dice una frase y el
+oído la escribe, chatea con una nube de mentira que vive acá, programa en un repo, le pone un horario a un
+bot, y baja y usa un modelo local. Deja lo que probó en la carpeta de la persona: es para una compu descartable.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+WINDOWS = os.name == "nt"
+#: La página de la ventana: es quien pide, y el host sólo le contesta a ella.
+ORIGIN = "http://tauri.localhost" if WINDOWS else "tauri://localhost"
+PHRASE = "Hola, soy Daimon y vivo en tu computadora."
+MODEL = "qwen3-1.7b"
+
+
+class App:
+    def __init__(self, program: Path) -> None:
+        lines = (
+            (program / "services/host/.env").read_text(encoding="utf-8").splitlines()
+        )
+        env = dict(line.split("=", 1) for line in lines if "=" in line)
+        self.program = program
+        self.port = {
+            key[7:-5]: int(value)
+            for key, value in env.items()
+            if re.fullmatch(r"DAIMON_\w+_PORT", key)
+        }
+
+    def ask(
+        self,
+        method: str,
+        path: str,
+        body: object = None,
+        *,
+        port: str = "HOST",
+        timeout: float = 60,
+        raw=False,
+    ):
+        data = (
+            body
+            if isinstance(body, bytes)
+            else None
+            if body is None
+            else json.dumps(body).encode()
+        )
+        kind = "application/json"
+        if isinstance(body, bytes):
+            kind = "multipart/form-data; boundary=corte"
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.port[port]}{path}",
+            data,
+            {"Origin": ORIGIN, "Content-Type": kind},
+            method=method,
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as answer:
+                content = answer.read()
+        except urllib.error.HTTPError as error:
+            raise AssertionError(
+                f"{method} {path}: {error.code} {error.read()[:300].decode(errors='replace')}"
+            ) from None
+        return content if raw else json.loads(content or b"null")
+
+
+def until(condition, seconds: float, what: str):
+    limit, last = time.monotonic() + seconds, ""
+    while time.monotonic() < limit:
+        try:
+            if value := condition():
+                return value
+        except Exception as error:  # noqa: BLE001 - mientras prende, puede fallar de cualquier forma
+            last = f" ({type(error).__name__}: {error})"
+        time.sleep(0.5)
+    raise AssertionError(f"en {seconds:.0f} s no llegó {what}{last}"[:900])
+
+
+class Cloud(BaseHTTPRequestHandler):
+    """Un proveedor con el formato de OpenAI: saluda, y si le dan herramientas escribe un archivo y corre un comando."""
+
+    def log_message(self, *_args) -> None:
+        pass
+
+    def _send(self, body: bytes, kind: str = "application/json") -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self) -> None:
+        self._send(
+            json.dumps(
+                {"object": "list", "data": [{"id": "nube", "object": "model"}]}
+            ).encode()
+        )
+
+    def do_POST(self) -> None:
+        asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        done = sum(message.get("role") == "tool" for message in asked["messages"])
+        tools = {tool["function"]["name"] for tool in asked.get("tools") or []}
+        steps = [
+            ("file_write", {"path": "saludo.txt", "content": "hola\n"}),
+            ("run_command", {"command": "git status --short"}),
+        ]
+        message: dict = {
+            "role": "assistant",
+            "content": "Hola, contesta la nube de mentira.",
+        }
+        if done < len(steps) and steps[done][0] in tools:
+            name, arguments = steps[done]
+            call = {
+                "id": f"p{done}",
+                "type": "function",
+                "function": {"name": name, "arguments": json.dumps(arguments)},
+            }
+            message = {"role": "assistant", "content": None, "tool_calls": [call]}
+        end = "tool_calls" if "tool_calls" in message else "stop"
+        base = {"id": "x", "model": "nube"}
+        if not asked.get("stream"):
+            usage = {"prompt_tokens": 5, "completion_tokens": 5, "total_tokens": 10}
+            choice = {"index": 0, "message": message, "finish_reason": end}
+            return self._send(
+                json.dumps(
+                    {
+                        **base,
+                        "object": "chat.completion",
+                        "choices": [choice],
+                        "usage": usage,
+                    }
+                ).encode()
+            )
+        delta = {
+            **message,
+            "tool_calls": [
+                {"index": 0, **call} for call in message.get("tool_calls", [])
+            ],
+        }
+        chunks = [
+            {"index": 0, "delta": delta, "finish_reason": None},
+            {"index": 0, "delta": {}, "finish_reason": end},
+        ]
+        events = [
+            json.dumps({**base, "object": "chat.completion.chunk", "choices": [choice]})
+            for choice in chunks
+        ]
+        return self._send(
+            "".join(f"data: {event}\n\n" for event in [*events, "[DONE]"]).encode(),
+            "text/event-stream",
+        )
+
+
+def abre(app: App) -> str:
+    until(lambda: app.ask("GET", "/v1/chats") is not None, 180, "el motor")
+    return ""
+
+
+def servicios(app: App) -> str:
+    launcher = ["bash", "scripts/daimon"]
+    if WINDOWS:
+        launcher = [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/daimon.ps1",
+        ]
+    done = subprocess.run(
+        [*launcher, "status"],
+        cwd=app.program,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        check=False,
+    )
+    return "\n" + (done.stdout + done.stderr).strip()
+
+
+def voz(app: App) -> str:
+    until(lambda: app.ask("GET", "/v1/health", port="VOICE"), 60, "la voz")
+    app.wav = app.ask(
+        "POST",
+        "/v1/tts",
+        {"text": PHRASE, "voice_id": "marvin-piper"},
+        port="VOICE",
+        raw=True,
+    )
+    assert app.wav[:4] == b"RIFF" and len(app.wav) > 40_000, (
+        f"{len(app.wav)} bytes: {app.wav[:200]!r}"
+    )
+    return f"{len(app.wav) // 1024} KB"
+
+
+def oido(app: App) -> str:
+    app.ask("POST", "/v1/senses/whisper/base/install?activate=true")
+
+    until(
+        lambda: app.ask("GET", "/v1/senses/whisper").get("running") == "base",
+        180,
+        "el oído",
+    )
+    part = 'Content-Disposition: form-data; name="{}"'
+    body = b"".join([
+        f"--corte\r\n{part.format('language')}\r\n\r\nes\r\n".encode(),
+        f"--corte\r\n{part.format('file')}; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n".encode(),
+        app.wav,
+        b"\r\n--corte--\r\n",
+    ])  # fmt: skip
+    heard = until(
+        lambda: app.ask("POST", "/inference", body, port="WHISPER"),
+        60,
+        "la transcripción",
+    )["text"].strip()
+    assert "computadora" in heard.lower(), f"entendió «{heard}»"
+    return f"entendió «{heard}»"
+
+
+def nube(app: App) -> str:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Cloud)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/v1"
+    connection = app.ask("POST", "/v1/provider-connections", {
+        "provider": "custom", "label": "Nube de prueba", "base_url": url, "default_model": "nube", "api_key": "clave-de-mentira",
+    })["id"]  # fmt: skip
+    app.ask("POST", f"/v1/provider-connections/{connection}/activate", {})
+    app.ask("PUT", "/v1/policy", {"mode": "cloud_always"})
+    started = time.monotonic()
+    said = chat(app, "hola, contame algo de vos", "cloud_always")
+    assert "nube de mentira" in said, said[:300]
+    return f"contestó en {time.monotonic() - started:.1f} s"
+
+
+def chat(app: App, text: str, mode: str) -> str:
+    raw = app.ask("POST", "/v1/chat/completions", {
+        "messages": [{"role": "user", "content": text}], "stream": True, "routing_mode": mode,
+        "session_id": str(uuid.uuid4()), "remember": False,
+    }, timeout=240, raw=True)  # fmt: skip
+    said = ""
+    for line in raw.decode("utf-8").splitlines():
+        if line.startswith("data: {"):
+            event = json.loads(line[6:])
+            for choice in event.get("choices") or []:
+                said += (choice.get("delta") or {}).get("content") or ""
+    return said
+
+
+def codigo(app: App) -> str:
+    folder = Path.home() / "Proyectos" / f"tienda-{uuid.uuid4().hex[:6]}"
+    folder.mkdir(parents=True)
+    (folder / "stock.txt").write_text("remeras: 12\n", encoding="utf-8")
+    git = [
+        shutil.which("git") or str(app.program / "git/cmd/git.exe"),
+        "-C",
+        str(folder),
+        "-c",
+        "user.name=ensayo",
+        "-c",
+        "user.email=ensayo@example.com",
+    ]
+    for order in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "inicio"]):
+        subprocess.run([*git, *order], check=True)
+    started = time.monotonic()
+    created = app.ask("POST", "/v1/agent-kernel/coding-runs", {
+        "objective": "agregá un saludo", "workspace": str(folder), "run_mode": "auto", "short": True, "model_ref": "cloud",
+        "idempotency_key": uuid.uuid4().hex,
+    })  # fmt: skip
+    run = created["run"]["id"]
+
+    def finished():
+        state = app.ask("GET", f"/v1/agent-kernel/runs/{run}")
+        return (
+            state
+            if state["status"]
+            in ("completed", "failed", "cancelled", "awaiting_approval")
+            else None
+        )
+
+    state = until(finished, 120, "la corrida")
+    failed = [task.get("error") for task in state["tasks"] if task.get("error")]
+    assert state["status"] == "completed", f"{state['status']}: {failed}"
+    diff = app.ask("GET", f"/v1/agent-kernel/coding-runs/{run}/diff")
+    assert "saludo.txt" in json.dumps(diff), json.dumps(diff)[:600]
+    return f"escribió y corrió un comando en {time.monotonic() - started:.1f} s"
+
+
+def horario(app: App) -> str:
+    code = "from daimon_host.bots.schedule import *; import datetime as d; now = d.datetime.now(d.UTC); print(describe_schedule(parse_schedule('todos los días a las 9', now=now, tz='Europe/Madrid')))"
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=app.program / "services/host",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr[-400:]
+    return done.stdout.strip()
+
+
+def modelo(app: App) -> str:
+    started = time.monotonic()
+    app.ask("POST", f"/v1/models/{MODEL}/download?use=true")
+
+    def in_use() -> bool:
+        report = app.ask("GET", "/v1/models/catalog")
+        app.switch = report.get("switch")
+        return report.get("active") == MODEL
+
+    try:
+        until(in_use, 600, "el modelo en uso")
+    except AssertionError as error:
+        raise AssertionError(f"{error}; {getattr(app, 'switch', None)}") from None
+    ready = time.monotonic() - started
+    until(lambda: app.ask("GET", "/health", port="LLM"), 120, "el motor del modelo")
+    app.ask("PUT", "/v1/policy", {"mode": "local_always"})
+    started = time.monotonic()
+    said = chat(
+        app, "Decime en una frase cuál es la capital de Francia.", "local_always"
+    )
+    assert "par" in said.lower(), f"dijo «{said[:300]}»"
+    return f"listo en {ready:.0f} s; contestó en {time.monotonic() - started:.1f} s: «{said.strip()[:90]}»"
+
+
+def ventana(app: App) -> str:
+    """Lo mismo que `nube`, pero escrito en la ventana de verdad. WebView2 se deja manejar; WebKitGTK, no."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as play:
+        browser = until(
+            lambda: play.chromium.connect_over_cdp(
+                "http://127.0.0.1:9222", timeout=5_000
+            ),
+            60,
+            "la ventana",
+        )
+        page = next(
+            page for page in browser.contexts[0].pages if "window=" not in page.url
+        )
+        try:
+            enter = page.get_by_role("button", name="Continuar sin cuenta")
+            box = page.get_by_placeholder("Escribí un mensaje...")
+            enter.or_(box).first.wait_for(timeout=60_000)
+            if enter.is_visible():
+                enter.click()
+            if not box.is_visible():
+                page.get_by_role("button", name="Chat", exact=True).first.click()
+            box.fill("hola desde la ventana")
+            box.press("Enter")
+            page.get_by_text("nube de mentira").first.wait_for(timeout=30_000)
+        finally:
+            page.screenshot(path=os.environ.get("ENSAYO_CAPTURA", "ventana.png"))
+        return page.url
+
+
+STEPS = {
+    step.__name__: step
+    for step in (abre, servicios, voz, oido, nube, codigo, horario, modelo)
+}
+if WINDOWS:
+    STEPS["ventana"] = ventana
+
+
+def main() -> int:
+    app = App(Path(sys.argv[1]))
+    chosen = [STEPS[name] for name in sys.argv[2:]] or list(STEPS.values())
+    failed = 0
+    for step in chosen:
+        started = time.monotonic()
+        try:
+            mark, detail = "bien", step(app)
+        except Exception as error:  # noqa: BLE001 - se prueban todos y se dice cuáles fallaron
+            failed += 1
+            mark, detail = "FALLA", f"{type(error).__name__}: {error}"
+        print(
+            f"{mark:5}  {step.__name__:10} {time.monotonic() - started:6.1f} s  {detail}",
+            flush=True,
+        )
+    return min(failed, 1)
+
+
+if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
+    raise SystemExit(main())

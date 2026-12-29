@@ -27,6 +27,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 from collections.abc import Callable
@@ -37,6 +38,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from ..paths import data_dir
+from ..procesos import is_windows
 from .claude_connector_tools import list_tools, reason
 
 logger = logging.getLogger(__name__)
@@ -279,7 +281,9 @@ def set_tool(connector: ClaudeConnector, tool: str, enabled: bool) -> None:
 
 
 def _shell_environment() -> dict[str, str]:
-    """Las variables de la terminal de la persona: abierto desde el menú, el host no las trae."""
+    """Las variables de la terminal de la persona: en Linux, abierto desde el menú, el host no las trae."""
+    if is_windows():
+        return dict(os.environ)
     shell = os.environ.get("SHELL") or "/bin/bash"
     try:
         done = subprocess.run(  # noqa: S603 — la consola de la persona, con un comando fijo
@@ -295,6 +299,16 @@ def _shell_environment() -> dict[str, str]:
         return {}
     pairs = (item.split("=", 1) for item in done.stdout.decode("utf-8", "replace").split("\0") if "=" in item)
     return {name: value for name, value in pairs}
+
+
+#: Lo que en Linux hace `env -C … -u …`, con el Python de Daimon. `which` encuentra también los `.cmd` (`npx`).
+_PLACE = """
+import os, shutil, subprocess, sys
+start, names, command, *args = sys.argv[1:]
+if start: os.chdir(start)
+for name in names.split(","): os.environ.pop(name, None)
+sys.exit(subprocess.call([shutil.which(command) or command, *args]))
+"""
 
 
 class Variables:
@@ -386,6 +400,8 @@ class Secrets:
         `start` es el repo de la persona: Claude corre en la copia, donde escribe el agente.
         """
         placed = dict(definition)
+        if is_windows():
+            return self._place_on_windows(placed, start)
         if placed.get("command"):
             args = placed.get("args")
             placed["args"] = [
@@ -400,6 +416,18 @@ class Secrets:
             others = [name for name in self.values if f"${{{name}}}" not in helper]
             steps = [f"cd {shlex.quote(str(start))}"] if start else []
             placed["headersHelper"] = " && ".join([*steps, *([f"unset {' '.join(others)}"] if others else []), helper])
+        return placed
+
+    def _place_on_windows(self, placed: dict[str, Any], start: Path | None) -> dict[str, Any]:
+        if placed.get("command"):
+            args = placed.get("args")
+            command = [str(placed["command"]), *(args if isinstance(args, list) else [])]
+            placed["args"] = ["-c", _PLACE, str(start or ""), ",".join(self.values), *command]
+            placed["command"] = sys.executable
+        helper = placed.get("headersHelper")
+        if isinstance(helper, str):
+            others = [f'set "{name}="' for name in self.values if f"${{{name}}}" not in helper]
+            placed["headersHelper"] = " && ".join([*([f'cd /d "{start}"'] if start else []), *others, helper])
         return placed
 
 

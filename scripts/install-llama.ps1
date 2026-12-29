@@ -15,7 +15,8 @@
 # win-x64 (hay tags fuente sin assets).
 #
 # Idempotente: si esa version ya esta instalada no descarga nada. -Force
-# reinstala.
+# reinstala. -Destination lo deja en otra carpeta: asi lo pide la app instalada,
+# que guarda el motor junto a los modelos.
 #
 # Uso:
 #   pwsh -NoProfile -File scripts/install-llama.ps1
@@ -26,6 +27,7 @@
 
 param(
     [string]$Tag = "latest",
+    [string]$Destination = "",
     [switch]$Force
 )
 
@@ -42,6 +44,7 @@ $ProgressPreference = "SilentlyContinue"
 $Repositorio = "ggml-org/llama.cpp"
 $ApiBase = "https://api.github.com/repos/$Repositorio"
 $Destino = Join-Path $HOME ".local/src/llama.cpp/build/bin"
+if ($Destination) { $Destino = $Destination }
 $Exe = Join-Path $Destino "llama-server.exe"
 $Marcador = Join-Path $Destino ".daimon-version"
 

@@ -42,6 +42,8 @@ def _isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("DAIMON_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(app_update, "REOPEN_SECS", 0.05)
     monkeypatch.setattr(app_update.shutil, "which", lambda _name: "/usr/bin/pkexec")
+    monkeypatch.setattr(app_update, "is_windows", lambda: False)
+    monkeypatch.delenv("WSL_DISTRO_NAME", raising=False)
 
 
 def _updater(github: GitHub, code: int = 0, current: str | None = "0.1.1-beta.1", busy: bool = False):
@@ -95,6 +97,35 @@ def test_un_clic_la_baja_la_comprueba_la_instala_y_reabre():
     # En la app real el host ya no llega hasta acá: lo apaga la versión nueva.
     assert "ya está instalada" in _settle(updater)["error"] and reopened == [True]
     assert calls[0][:2] == ["pkexec", "/usr/bin/apt-get"] and calls[0][-1].endswith("/actualizacion/daimon-amd64.deb")
+
+
+def test_en_windows_baja_el_instalador_y_el_hace_el_resto(monkeypatch, tmp_path):
+    launched: list[list[str]] = []
+    monkeypatch.setattr(app_update, "is_windows", lambda: True)
+    monkeypatch.setattr(app_update, "start_detached", lambda args, cwd: launched.append(args))
+    github = GitHub(sums=f"{SUM}  daimon-windows-x64.exe\n0  daimon-amd64.deb\n")
+    updater, calls, reopened = _updater(github)
+    updater.status()
+    updater.start()
+
+    # Si el instalador no llega a apagar este host, se dice qué hacer.
+    assert "El instalador no terminó" in _settle(updater)["error"]
+    assert launched[0][0] == str(tmp_path / "actualizacion" / "daimon-windows-x64.exe") and "/SILENT" in launched[0]
+    assert github.asked[-1].endswith("/daimon-windows-x64.exe") and calls == [] and reopened == []
+
+
+def test_adentro_de_windows_no_hay_quien_pida_la_contrasena_y_se_instala_igual(monkeypatch, tmp_path):
+    wsl = tmp_path / "wsl.exe"
+    wsl.touch()
+    monkeypatch.setenv("WSL_DISTRO_NAME", "Ubuntu-24.04")
+    monkeypatch.setattr(app_update.shutil, "which", lambda name: str(wsl) if name == "wsl.exe" else None)
+    updater, calls, reopened = _updater(GitHub())
+    updater.status()
+    updater.start()
+
+    assert "ya está instalada" in _settle(updater)["error"] and reopened == [True]
+    assert calls[0][:7] == [str(wsl), "-d", "Ubuntu-24.04", "-u", "root", "--", "/usr/bin/apt-get"]
+    assert calls[0][-1].endswith("/actualizacion/daimon-amd64.deb")
 
 
 def test_si_lo_bajado_no_es_lo_publicado_no_se_instala():

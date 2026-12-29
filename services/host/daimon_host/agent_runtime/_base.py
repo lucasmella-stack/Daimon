@@ -11,9 +11,6 @@ recibe `AgentTaskExecutor`. Es la raíz de la cadena de herencia
 from __future__ import annotations
 
 import asyncio
-import contextlib
-import os
-import signal
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,6 +19,7 @@ from typing import Any
 from ..agent_context import AgentContextStore
 from ..app_state import AppState
 from ..chat_support import _MISMEM
+from ..procesos import kill_tree
 
 
 @dataclass(frozen=True)
@@ -60,11 +58,7 @@ async def _default_cli_runner(args: list[str], cwd: Path, env: dict[str, str], t
     try:
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
     except (TimeoutError, asyncio.CancelledError):
-        if os.name == "nt":
-            process.kill()
-        else:
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(process.pid, signal.SIGKILL)
+        kill_tree(process.pid)
         await process.wait()
         raise
     return (
@@ -129,11 +123,7 @@ async def _default_cli_line_runner(
         _, stderr = await asyncio.wait_for(asyncio.gather(read_lines(), read_errors()), timeout=timeout)
         await asyncio.wait_for(process.wait(), timeout=10)
     except (TimeoutError, asyncio.CancelledError):
-        if os.name == "nt":
-            process.kill()
-        else:
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(process.pid, signal.SIGKILL)
+        kill_tree(process.pid)
         await process.wait()
         raise
     return process.returncode or 0, stderr
