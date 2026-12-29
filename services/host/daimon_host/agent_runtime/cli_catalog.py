@@ -20,6 +20,7 @@ from typing import Any
 
 from ..agents.redact import redact
 from ..child_env import sanitized_child_environment
+from ..procesos import is_windows
 
 CliRunner = Callable[[list[str], Path, dict[str, str], float], Awaitable[tuple[int, str, str]]]
 
@@ -29,12 +30,13 @@ PROBE_TIMEOUT_SECS = 90.0
 
 @dataclass(frozen=True)
 class CliInfo:
-    """Un CLI: su binario, el comando oficial que lo instala y la llamada mínima que lo prueba."""
+    """Un CLI: su binario, el comando oficial que lo instala (en Windows, otro) y la llamada mínima que lo prueba."""
 
     id: str
     name: str
     binary: str
     install: str
+    install_windows: str
     probe: tuple[str, ...]
     #: Los modelos que se le pueden pedir, como `(lo que entiende el programa, nombre a la vista)`.
     models: tuple[tuple[str, str], ...] = ()
@@ -54,6 +56,7 @@ CLI_CATALOG: tuple[CliInfo, ...] = (
         "Claude Code",
         "claude",
         "curl -fsSL https://claude.ai/install.sh | bash",
+        "irm https://claude.ai/install.ps1 | iex",
         # Con el modelo más liviano y sin los conectores de la cuenta: la prueba sólo quiere saber si
         # contesta, y así no gasta de más ni tarda en cargar lo que no va a usar.
         (
@@ -79,6 +82,7 @@ CLI_CATALOG: tuple[CliInfo, ...] = (
         "Codex",
         "codex",
         "npm install -g --prefix ~/.local @openai/codex",
+        "npm install -g @openai/codex",
         ("codex", "exec", "--ephemeral", "--skip-git-repo-check", "--color", "never", _PROBE_PROMPT),
     ),
     CliInfo(
@@ -86,6 +90,7 @@ CLI_CATALOG: tuple[CliInfo, ...] = (
         "opencode",
         "opencode",
         "curl -fsSL https://opencode.ai/install | bash",
+        "npm install -g opencode-ai",
         ("opencode", "run", "--pure", "--agent", "plan", _PROBE_PROMPT),
     ),
     CliInfo(
@@ -95,6 +100,7 @@ CLI_CATALOG: tuple[CliInfo, ...] = (
         "Gemini (Antigravity)",
         "agy",
         "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        "irm https://antigravity.google/cli/install.ps1 | iex",
         ("agy", "-p", _PROBE_PROMPT, "--output-format", "json", "--model", "gemini-4-neon", "--effort", "low"),
         # Las familias de `agy models` (13/12); el esfuerzo va aparte (`--effort`), probado.
         models=(("gemini-4-neon", "Neon"), ("gemini-4-carbon", "Carbon"), ("gemini-4-hydrogen", "Hydrogen")),
@@ -105,6 +111,7 @@ CLI_CATALOG: tuple[CliInfo, ...] = (
         "Qwen Code",
         "qwen",
         "npm install -g --prefix ~/.local @qwen-code/qwen-code",
+        "npm install -g @qwen-code/qwen-code",
         ("qwen", "-p", _PROBE_PROMPT),
     ),
 )
@@ -114,7 +121,10 @@ _TEAM_ALIASES: dict[str, str] = {"opencode-qwen": "opencode"}
 
 #: Dónde instalan estos CLIs fuera del PATH con el que arranca el host (lanzado desde el escritorio,
 #: no lee `.bashrc`).
-_USER_BIN_DIRS = (".local/bin", ".opencode/bin", ".npm-global/bin", ".bun/bin", ".cargo/bin")
+_USER_BIN_DIRS = (
+    ".local/bin", ".opencode/bin", ".npm-global/bin", ".bun/bin", ".cargo/bin",
+    "AppData/Roaming/npm", "AppData/Local/agy/bin",
+)  # fmt: skip
 
 
 def ensure_user_bins_on_path() -> None:
@@ -210,7 +220,7 @@ def cli_status() -> list[dict[str, Any]]:
             "name": cli.name,
             "binary": cli.binary,
             "installed": shutil.which(cli.binary) is not None,
-            "install": cli.install,
+            "install": cli.install_windows if is_windows() else cli.install,
             "models": [{"id": model, "label": label} for model, label in _models_of(cli)],
             "efforts": list(cli.efforts),
         }

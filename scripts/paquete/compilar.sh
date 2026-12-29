@@ -3,10 +3,9 @@
 set -euo pipefail
 export CARGO_BUILD_JOBS="$NUCLEOS" CARGO_TARGET_DIR=/cache/target CARGO_HOME=/cache/cargo UV_CACHE_DIR=/cache/uv \
   UV_PYTHON_INSTALL_DIR=/cache/python UV_LINK_MODE=copy
-# El oído: whisper.cpp fijado a un commit.
-WHISPER_COMMIT=233fe1fc9b48a09e361d3594520838ca266537fe
-PIPER="piper-tts==1.4.2"
-PYTHON=3.12
+# Lo fijado (versiones, puertos, qué parte del repo va) es lo mismo que en Windows.
+. /fuente/scripts/paquete/fijado.env
+export "${!VITE_@}"
 
 SRC=/trabajo/fuente
 RAIZ=/trabajo/raiz
@@ -22,11 +21,7 @@ VERSION="$(python3 -c 'import json; print(json.load(open("apps/desktop/src-tauri
 paso "la ventana"
 pnpm install --frozen-lockfile --store-dir /cache/pnpm --filter '@daimon/desktop...' --filter '@daimon/shell...' > /trabajo/pnpm.log \
   || { tail -n 30 /trabajo/pnpm.log; exit 1; }
-# Los puertos de la app instalada (deb/daimon): si están ocupados, la ventana recibe otros al abrir.
-export VITE_DAIMON_PROFILE=workbench VITE_HOST_URL=http://127.0.0.1:18180 VITE_DAIMON_PYTHON_URL=http://127.0.0.1:18082 \
-  VITE_LOCAL_TTS_URL=http://127.0.0.1:17869 VITE_WHISPER_URL=http://127.0.0.1:18001 VITE_LLM_BASE_URL=http://127.0.0.1:18000/v1
-# Identidad propia: ni la ventana ni lo que guarda se mezclan con un Daimon corrido desde el clon.
-(cd apps/desktop && pnpm tauri build --no-bundle --config '{"identifier":"soy.daimon.app"}')
+(cd apps/desktop && pnpm tauri build --no-bundle --config "{\"identifier\":\"$IDENTIDAD\"}")
 install -m 755 "$CARGO_TARGET_DIR/release/daimon-desktop" "$APP/bin/"
 
 paso "el host de Rust"
@@ -38,13 +33,14 @@ paso "el oído"
 if [ ! -d /cache/whisper/.git ]; then git init -q /cache/whisper; fi
 git -C /cache/whisper fetch -q --depth 1 https://github.com/ggml-org/whisper.cpp "$WHISPER_COMMIT"
 git -C /cache/whisper checkout -q --force FETCH_HEAD
-# Una variante por generación de procesador: elige la mejor al arrancar y también anda en uno viejo.
-cmake -S /cache/whisper -B /cache/whisper-build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_BACKEND_DL=ON \
-  -DGGML_CPU_ALL_VARIANTS=ON -DWHISPER_BUILD_TESTS=OFF -DCMAKE_INSTALL_RPATH='$ORIGIN' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON > /dev/null
+# shellcheck disable=SC2086 # son varias opciones
+cmake -S /cache/whisper -B /cache/whisper-build -DCMAKE_BUILD_TYPE=Release $WHISPER_OPCIONES \
+  -DCMAKE_INSTALL_RPATH='$ORIGIN' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON > /dev/null
 cmake --build /cache/whisper-build -j "$NUCLEOS" > /trabajo/whisper.log || { tail -n 30 /trabajo/whisper.log; exit 1; }
 install -m 755 /cache/whisper-build/bin/whisper-server "$APP/oido/"
 find /cache/whisper-build \( -name 'lib*.so' -o -name 'lib*.so.*' \) -exec cp -Pn {} "$APP/oido/" \;
 find "$APP/oido" -type f -exec strip {} +
+install -m 644 "/cache/whisper/$DETECTOR" "$APP/oido/detector.bin"
 
 paso "Python"
 uv python install -q "$PYTHON"
@@ -60,8 +56,7 @@ find "$APP/python" -depth -type d -name tests -path '*site-packages*' -exec rm -
 find "$APP/python" -name '*.a' -delete
 
 paso "el programa"
-for parte in scripts corpora package.json LICENSE voice-packs services/bot-computer services/host/daimon_host \
-  services/host/pyproject.toml services/host/monkeygrab.pin services/host/monkeygrab-lite.pin services/host-rs/spores; do
+for parte in $PARTES; do
   mkdir -p "$APP/programa/$(dirname "$parte")"
   cp -r "$SRC/$parte" "$APP/programa/$parte"
 done
@@ -73,22 +68,7 @@ find "$APP/programa/scripts" -name '*.ps1' -delete
   "$APP/python/lib" "$APP/programa/services/host/daimon_host" || true
 # Con el Python ya recortado: que arranque el host y que cada voz hable. Si el recorte se llevó algo, se corta acá.
 (cd "$APP/programa/services/host" && PYTHONDONTWRITEBYTECODE=1 DAIMON_DATA_DIR=/trabajo/datos DAIMON_CONFIG_DIR=/trabajo/config \
-  "$APP/python/bin/python3" - "$APP/voice-packs" <<'PY'
-import sys
-from pathlib import Path
-
-import daimon_host.server  # noqa: F401
-import playwright.async_api  # noqa: F401
-from piper import PiperVoice
-
-models = sorted(Path(sys.argv[1]).glob("*/*.onnx"))
-assert models, "el paquete no trae ninguna voz"
-for model in models:
-    spoken = sum(len(chunk.audio_int16_bytes) for chunk in PiperVoice.load(model).synthesize("Hola, soy Daimon."))
-    assert spoken > 10_000, f"{model.parent.name} no habla"
-print("voces que hablan:", len(models))
-PY
-)
+  "$APP/python/bin/python3" "$SRC/scripts/paquete/comprobar.py" "$APP/voice-packs")
 echo "$VERSION $COMMIT" > "$APP/VERSION"
 
 paso "el paquete"

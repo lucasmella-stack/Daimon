@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from daimon_host.agent_kernel import AgentKernelStore
 from daimon_host.agent_kernel.routes import build_agent_kernel_router
+from daimon_host.agent_runtime import cli_catalog
 from daimon_host.agent_runtime.cli_catalog import CLI_MODEL, cli_status, ensure_user_bins_on_path, probe_cli
 
 
@@ -288,3 +289,22 @@ def test_los_tokens_y_contrasenas_del_entorno_no_llegan_al_cli(home, monkeypatch
 
     assert not {"GITHUB_TOKEN", "HF_TOKEN", "AWS_SECRET_ACCESS_KEY", "DB_PASSWORD", "PGPASSWORD"} & set(seen)
     assert seen["LANG"] == "es_AR.UTF-8"
+
+
+def test_en_windows_las_ordenes_para_instalar_son_las_de_windows(home, monkeypatch):
+    """El botón «Instalar» dejaba `curl … | bash` escrito en una PowerShell (29/12)."""
+    monkeypatch.setattr(cli_catalog, "is_windows", lambda: True)
+    installs = {row["id"]: row["install"] for row in cli_status() if "install" in row}
+
+    assert installs["claude-code"] == "irm https://claude.ai/install.ps1 | iex"
+    assert installs["codex"] == "npm install -g @openai/codex"
+    assert not [order for order in installs.values() if "bash" in order or "~/" in order]
+
+
+def test_encuentra_los_programas_donde_windows_los_deja(home):
+    _fake_bin(home / "AppData" / "Roaming" / "npm", "codex")
+    _fake_bin(home / "AppData" / "Local" / "agy" / "bin", "agy")
+
+    rows = {row["id"]: row for row in cli_status()}
+
+    assert rows["codex"]["installed"] is True and rows["antigravity"]["installed"] is True

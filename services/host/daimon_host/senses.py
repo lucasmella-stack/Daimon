@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .paths import DAIMON_ROOT, DAIMON_RUNTIME, data_dir
+from .procesos import command_lines, launcher, quiet
 
 # Los modelos multilingües de whisper.cpp (huggingface.co/ggerganov/whisper.cpp).
 WHISPER_MODELS: dict[str, dict[str, object]] = {
@@ -83,18 +84,7 @@ def chosen_model() -> str:
 
 def running_file(proc: Path = Path("/proc")) -> str | None:
     """El archivo de modelo del `whisper-server` vivo (su `-m`); None si no corre."""
-    try:
-        entries = [entry for entry in proc.iterdir() if entry.name.isdigit()]
-    except OSError:
-        return None
-    for entry in entries:
-        try:
-            argv = (entry / "cmdline").read_bytes().split(b"\0")
-        except OSError:
-            continue  # el proceso murió entre listar y leer
-        args = [arg.decode("utf-8", "replace") for arg in argv if arg]
-        if not args or Path(args[0]).name != "whisper-server":
-            continue
+    for args in command_lines("whisper-server", proc):
         for flag, value in zip(args, args[1:], strict=False):
             if flag in ("-m", "--model"):
                 return Path(value).name
@@ -181,12 +171,14 @@ def _restart_whisper() -> None:
     DAIMON_RUNTIME.mkdir(parents=True, exist_ok=True)
     with (DAIMON_RUNTIME / "whisper-restart.log").open("w", encoding="utf-8") as log:
         subprocess.run(  # noqa: S603 - comando fijo, sin entrada de la persona
-            ["bash", str(DAIMON_ROOT / "scripts" / "daimon"), "restart-one", "whisper"],  # noqa: S607
+            launcher("restart-one", "whisper", root=DAIMON_ROOT),
+            stdin=subprocess.DEVNULL,
             stdout=log,
             stderr=subprocess.STDOUT,
             env=env,
             timeout=180,
             check=True,
+            **quiet(),
         )
 
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env pwsh
+﻿#!/usr/bin/env pwsh
 # El núcleo local de Daimon: Gemma E2B (daimon-charla), GLM-OCR (daimon-ocr) y Qwen3-VL (daimon-vista) en el PROCESADOR,
 # detrás de un llama-server en modo enrutador. Es el par de scripts/start-nucleo.sh (ver ahí el
 # porqué y lo medido) y sólo se arranca con DAIMON_LOCAL_NUCLEO=1.

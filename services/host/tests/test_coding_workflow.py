@@ -803,15 +803,15 @@ def test_external_roots_from_env_defaults_to_home_when_unset(monkeypatch):
     assert external_roots_from_env() == (Path.home(),)
 
 
-def test_external_roots_from_env_narrows_to_the_configured_colon_separated_paths(monkeypatch, tmp_path):
+def test_external_roots_from_env_narrows_to_the_configured_paths(monkeypatch, tmp_path):
     allowed_a = tmp_path / "proyectos"
     allowed_b = tmp_path / "otros"
-    monkeypatch.setenv("DAIMON_EXTERNAL_ROOTS", f"{allowed_a}:{allowed_b}")
+    monkeypatch.setenv("DAIMON_EXTERNAL_ROOTS", f"{allowed_a}{os.pathsep}{allowed_b}")
     assert external_roots_from_env() == (allowed_a, allowed_b)
 
 
 def test_external_roots_from_env_drops_relative_entries_and_falls_back_to_home_if_none_remain(monkeypatch):
-    monkeypatch.setenv("DAIMON_EXTERNAL_ROOTS", "repos/demo:otra/relativa")
+    monkeypatch.setenv("DAIMON_EXTERNAL_ROOTS", f"repos/demo{os.pathsep}otra/relativa")
     assert external_roots_from_env() == (Path.home(),)
 
 

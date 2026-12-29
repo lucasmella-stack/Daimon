@@ -11,7 +11,7 @@ import { colors, ICON_STROKE, radius } from "../theme";
 import { HelpButton, HelpText } from "./HelpHint";
 import { LiveScreen } from "./LiveScreen";
 import { T } from "./ui";
-import { repeat } from "../daimon/repeat";
+import { repeat } from "../relay/repeat";
 
 /** Con el cartel a la vista, cada cuánto se mira si la tomaron o la devolvieron desde la PC. */
 const POLL_MS = 5000;

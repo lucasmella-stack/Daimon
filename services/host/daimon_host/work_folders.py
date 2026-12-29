@@ -11,11 +11,15 @@ ni de proyecto. Una carpeta vacía es un proyecto que empieza.
 
 from __future__ import annotations
 
+import contextlib
 import itertools
+import os
 import re
 import subprocess
 import unicodedata
 from pathlib import Path
+
+from .procesos import is_windows
 
 #: Los nombres de siempre, por si `user-dirs.dirs` no está o dice otra cosa.
 _DEFAULT_DIRS = (
@@ -113,10 +117,40 @@ CODE_SUFFIXES = frozenset(
 _MAX_ENTRIES = 2_000
 
 
+#: Escritorio, Documentos, Imágenes, Música, Videos y Descargas, como los llama el registro de Windows.
+_SHELL_FOLDERS = (
+    "Desktop",
+    "Personal",
+    "My Pictures",
+    "My Music",
+    "My Video",
+    "{374DE290-123F-4565-9164-39C4925E467B}",
+)
+
+
+def _windows_dirs() -> list[Path]:
+    """Dónde están de verdad en Windows: con OneDrive, el escritorio y los documentos no cuelgan de la carpeta de la persona."""
+    import winreg
+
+    found = []
+    with winreg.OpenKey(  # type: ignore[attr-defined]
+        winreg.HKEY_CURRENT_USER,  # type: ignore[attr-defined]
+        r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
+    ) as key:
+        for name in _SHELL_FOLDERS:
+            with contextlib.suppress(FileNotFoundError):  # nunca se movió: vale la de siempre
+                found.append(Path(os.path.expandvars(winreg.QueryValueEx(key, name)[0])))  # type: ignore[attr-defined]
+    return found
+
+
 def personal_dirs(home: Path | None = None) -> frozenset[Path]:
-    """La carpeta de la persona y las suyas de siempre (las de `user-dirs.dirs` y las por defecto)."""
+    """La carpeta de la persona y las suyas de siempre (las que dice el sistema y las por defecto)."""
     base = (home or Path.home()).resolve()
     dirs = {base, *(base / name for name in _DEFAULT_DIRS)}
+    if home is None and is_windows():
+        moved = _windows_dirs()
+        names = {path.name.lower() for path in moved}
+        return frozenset(path.resolve() for path in (*(d for d in dirs if d.name.lower() not in names), *moved))
     try:
         text = (base / ".config" / "user-dirs.dirs").read_text(encoding="utf-8")
     except OSError:
@@ -178,11 +212,30 @@ _NAMED_WORD = re.compile(
     r"([a-z]+)\b"
 )
 _NAMED_PATH = re.compile(r"(?<![\w/])(~?/[^\s,;:!?¿¡\"'()]+)")
+#: `C:\Users\Ana María\x.txt`: desde el disco hasta donde no puede seguir una ruta (los espacios sí pueden).
+_WINDOWS_PATH = re.compile(r"""(?<![\w/\\])(?:[A-Za-z]:[\\/]|~\\)[^"'«»`<>|*?\r\n]*""")
 
 
 def _plain(text: str) -> str:
     decomposed = unicodedata.normalize("NFD", text.lower())
     return "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
+
+
+def windows_path(text: str) -> Path | None:
+    """La ruta de Windows escrita en `text`: lo más largo que exista desde el disco, y si nada existe, hasta el espacio."""
+    match = _WINDOWS_PATH.search(text)
+    if match is None:
+        return None
+    words = match[0].split(" ")
+    options = [Path(" ".join(words[:end]).rstrip(".,;:!)")).expanduser() for end in range(len(words), 0, -1)]
+    return next((path for path in options if path.exists()), options[-1])
+
+
+def own_folder(name: str, personal: frozenset[Path], base: Path) -> Path | None:
+    """La carpeta de siempre que la persona llama así, esté su nombre en castellano o en inglés."""
+    by_name = {_plain(path.name): path for path in personal if path != base and path.is_dir()}
+    names = next((names for names in _SAME_FOLDER if name in names), ())
+    return next((by_name[other] for other in names if other in by_name), None)
 
 
 def named_folder(text: str, personal: frozenset[Path], *, home: Path | None = None) -> Path | None:
@@ -195,19 +248,16 @@ def named_folder(text: str, personal: frozenset[Path], *, home: Path | None = No
     Nunca la carpeta de la persona entera.
     """
     base = (home or Path.home()).resolve()
-    for written in _NAMED_PATH.findall(text):
-        path = Path(written.rstrip(".")).expanduser() if not written.startswith("~") else base / written[2:].rstrip(".")
+    written = [
+        base / w[2:].rstrip(".") if w.startswith("~") else Path(w.rstrip(".")) for w in _NAMED_PATH.findall(text)
+    ]
+    if is_windows() and (on_windows := windows_path(text)):
+        written = [on_windows]
+    for path in written:
         # La ruta de un archivo («resumí ~/Descargas/factura.pdf») nombra la carpeta donde está.
         # Nunca la raíz: «/ayuda» no es un archivo de `/`.
-        folder = path if path.is_dir() else path.parent
-        if folder.is_dir() and folder.resolve() not in (base, Path(folder.anchor)):
-            return folder.resolve()
-    by_name = {_plain(path.name): path for path in personal if path != base and path.is_dir()}
-    for word in _NAMED_WORD.findall(_plain(text)):
-        for names in _SAME_FOLDER:
-            if word not in names:
-                continue
-            for name in names:
-                if name in by_name:
-                    return by_name[name]
-    return None
+        folder = (path if path.is_dir() else path.parent).resolve()
+        if folder.is_dir() and folder not in (base, Path(folder.anchor)):
+            return folder
+    folders = (own_folder(word, personal, base) for word in _NAMED_WORD.findall(_plain(text)))
+    return next((folder for folder in folders if folder), None)

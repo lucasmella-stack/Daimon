@@ -8,7 +8,10 @@ import {
   fetchPhoneStatus,
   fetchSystemHealth,
   gpuValue,
+  hearingLine,
+  localLine,
   localValue,
+  modelOfPc,
   ramValue,
   SERVICE_LABEL,
   sessionsByRepo,
@@ -16,6 +19,7 @@ import {
   type CodeSession,
   type PhoneStatus,
   type SystemHealth,
+  type WhisperState,
 } from "@daimon/core";
 
 const STATUS: PhoneStatus = {
@@ -61,6 +65,35 @@ describe("los textos del estado del Cerebro (escritorio y teléfono)", () => {
     expect(cloudLine({ configured: false, provider: null, model: null })).toEqual({ dot: "off", value: "sin nube" });
     expect(CHAT_ROUTE_SHORT[STATUS.chat_route!]).toBe("local, pregunta");
     expect(SERVICE_LABEL[STATUS.stt]).toBe("caído");
+  });
+
+  // El móvil decía «caído» en rojo a quien sólo usa la nube y nunca instaló nada en la PC.
+  it("lo que no se usa no es una falla: el local si contesta siempre la nube, y el oído sin instalar", () => {
+    const local = { status: "down" as const, model: "gemma4-e4b" };
+    expect(localLine(local, "cloud_always")).toEqual({ dot: "off", value: "apagado" });
+    expect(localLine(local, "ask")).toEqual({ dot: "down", value: "caído" });
+    expect(localLine({ ...local, status: "up" }, "cloud_always")).toEqual({ dot: "up", value: "Gemma 4 E4B" });
+
+    const whisper = (installed: boolean): WhisperState => ({
+      chosen: "small",
+      running: null,
+      running_file: null,
+      restarting: false,
+      restart_error: null,
+      models: [{ id: "small", label: "Small", size_mb: 488, installed, download: null }],
+    });
+    expect(hearingLine("down", whisper(false))).toEqual({ dot: "off", value: "sin instalar" });
+    expect(hearingLine("down", whisper(true))).toEqual({ dot: "down", value: "caído" });
+    expect(hearingLine("down", null)).toEqual({ dot: "down", value: "caído" });
+    expect(hearingLine("up", null)).toEqual({ dot: "up", value: "listo" });
+  });
+
+  it("sin nada elegido en el teléfono, el modelo con que contesta la PC", () => {
+    const catalog = { local: { ref: "local", model: "gemma4-e4b", provider: null, variants: [] }, cloud: [], cloud_default: "connection:c1/flash" };
+    expect(modelOfPc("cloud_always", catalog)).toBe("connection:c1/flash");
+    expect(modelOfPc("ask", catalog)).toBe("local");
+    expect(modelOfPc(null, catalog)).toBe("local");
+    expect(modelOfPc("cloud_always", { ...catalog, cloud_default: null })).toBe("local");
   });
 
   it("se piden a /v1/phone/status y /v1/system/health con la llave del teléfono", async () => {

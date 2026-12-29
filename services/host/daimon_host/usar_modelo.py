@@ -33,11 +33,15 @@ from .daimon_o import engine_envs, locate, write_envs
 from .datos import is_linked_worktree
 from .model_catalog import CatalogModel, catalog_model, gguf_index, models_root
 from .paths import DAIMON_ROOT
+from .procesos import alive, is_windows, launcher, powershell, quiet, swap
+from .procesos import start_detached as start_process
 
 NUCLEO_KEY = "DAIMON_LOCAL_NUCLEO"
 PROVIDER_KEY = "DAIMON_LLM_PROVIDER"
 #: Lo que se reinicia: los dos motores y el host, que lee con quién habla al arrancar.
 SERVICES = "llm,nucleo,host"
+#: La versión de llama.cpp en Windows: la misma que baja `scripts/daimon-o` en Linux.
+ENGINE_TAG = "b12721"
 
 #: Los modelos de un solo motor: qué archivo es cada cosa y con qué números arrancan. Los de
 #: Gemma 4 E4B son los medidos en la máquina de referencia (GTX 1650, 16/10); Qwen3 es estimado.
@@ -86,12 +90,13 @@ class Layout:
         return self.runtime / "run" / "usar-modelo.json"
 
     @property
-    def launcher(self) -> Path:
-        return self.root / "scripts" / "daimon"
+    def engine(self) -> Path:
+        """Dónde queda el motor que baja Daimon."""
+        return self.models / "motor" / "bin" / ("llama-server.exe" if is_windows() else "llama-server")
 
     @property
     def engine_installer(self) -> Path:
-        return self.root / "scripts" / "daimon-o"
+        return self.root / "scripts" / ("install-llama.ps1" if is_windows() else "daimon-o")
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -136,7 +141,7 @@ def set_env_value(path: Path, key: str, value: str) -> str | None:
         shutil.copymode(path, temporary)
     else:
         temporary.chmod(0o600)
-    os.replace(temporary, path)
+    swap(temporary, path)
     return previous
 
 
@@ -181,7 +186,7 @@ def has_local_model(layout: Layout | None = None) -> bool:
 def find_engine(layout: Layout) -> Path:
     """El llama-server con que arrancar un modelo: el que instaló `daimon-o`, el que ya se usa, o
     el del sistema."""
-    candidates = [layout.models / "motor" / "bin" / "llama-server"]
+    candidates = [layout.engine]
     current = read_env(layout.plain_config).get("DAIMON_LLAMA_BIN")
     if current:
         candidates.append(Path(current))
@@ -191,7 +196,7 @@ def find_engine(layout: Layout) -> Path:
     for candidate in candidates:
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return candidate
-    if sys.platform == "linux" and layout.engine_installer.is_file():
+    if (sys.platform == "linux" or is_windows()) and layout.engine_installer.is_file():
         # Todavía no está, pero `switch` lo baja antes de arrancar el modelo: queda en el primer lugar.
         return candidates[0]
     raise UseError("Falta el motor (llama-server). Instalalo con: scripts/daimon-o instalar")
@@ -201,12 +206,16 @@ def install_engine(layout: Layout) -> int:
     """Baja llama-server si falta. Con uno instalado no hace nada. Devuelve 0 si hay motor."""
     if find_engine(layout).is_file():
         return 0
+    installer = str(layout.engine_installer)
+    command = ["bash", installer, "motor"]
+    if is_windows():
+        command = powershell(installer, "-Tag", ENGINE_TAG, "-Destination", str(layout.engine.parent))
     log = layout.runtime / "run" / "usar-modelo.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8") as out:
         return subprocess.run(  # noqa: S603 — el instalador del propio repo
-            ["bash", str(layout.engine_installer), "motor"], cwd=layout.root, stdout=out, stderr=subprocess.STDOUT,
-            env={**os.environ, "DAIMON_MODELS_ROOT": str(layout.models)}, stdin=subprocess.DEVNULL, check=False,
+            command, cwd=layout.root, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, check=False,
+            env={**os.environ, "DAIMON_MODELS_ROOT": str(layout.models)}, **quiet(),
         ).returncode  # fmt: skip
 
 
@@ -352,22 +361,11 @@ def read_status(layout: Layout | None = None) -> dict | None:
         status = json.loads(layout.status_file.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
-    if status.get("state") == "cambiando" and not _alive(status.get("pid")):
+    pid = status.get("pid")
+    if status.get("state") == "cambiando" and not (isinstance(pid, int) and alive(pid)):
         # El proceso que cambiaba murió sin avisar: no se queda «cambiando» para siempre.
         status |= {"state": "error", "error": "El cambio de modelo se cortó a la mitad. Volvé a intentarlo."}
     return status
-
-
-def _alive(pid: object) -> bool:
-    if not isinstance(pid, int) or pid <= 0:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 def _write_status(layout: Layout, **fields: object) -> None:
@@ -376,7 +374,7 @@ def _write_status(layout: Layout, **fields: object) -> None:
     temporary.write_text(
         json.dumps({"pid": os.getpid(), "at": time.time(), **fields}, ensure_ascii=False), encoding="utf-8"
     )
-    os.replace(temporary, layout.status_file)
+    swap(temporary, layout.status_file)
 
 
 def _launcher(layout: Layout, action: str) -> int:
@@ -393,8 +391,8 @@ def _launcher(layout: Layout, action: str) -> int:
         out.write(f"\n== {action} {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
         out.flush()
         return subprocess.run(  # noqa: S603 — el lanzador del propio repo
-            ["bash", str(layout.launcher), action], cwd=layout.root, env=env, stdout=out, stderr=subprocess.STDOUT,
-            stdin=subprocess.DEVNULL, check=False,
+            launcher(action, root=layout.root), cwd=layout.root, env=env, stdout=out, stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL, check=False, **quiet(),
         ).returncode  # fmt: skip
 
 
@@ -446,8 +444,6 @@ def start_detached(model_id: str, layout: Layout | None = None) -> None:
             uso, o hay otro cambio en curso.
     """
     layout = layout or Layout()
-    if sys.platform == "win32":
-        raise UseError("Cambiar de modelo desde la app todavía no anda en Windows.")
     if is_linked_worktree(layout.root):
         # El host de una rama comparte los motores de la máquina con la instalación: su lanzador
         # los apagaría. El modelo se cambia desde la instalación, no desde una prueba.
@@ -460,14 +456,10 @@ def start_detached(model_id: str, layout: Layout | None = None) -> None:
         raise UseError("Ese modelo ya es el que está en uso.")
     log = layout.runtime / "run" / "usar-modelo.log"
     log.parent.mkdir(parents=True, exist_ok=True)
-    with log.open("a", encoding="utf-8") as out:
-        process = subprocess.Popen(  # noqa: S603 — este mismo módulo
-            [sys.executable, "-m", "daimon_host.usar_modelo", "cambiar", model_id],
-            cwd=layout.root / "services" / "host", stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-            start_new_session=True,
-        )  # fmt: skip
+    order = [sys.executable, "-m", "daimon_host.usar_modelo", "cambiar", model_id]
+    pid = start_process(order, cwd=layout.root / "services" / "host", log=log)
     # A la vista antes de que el proceso llegue a escribirlo: la app ya lo muestra cambiando.
-    _write_status_as(layout, process.pid, state="cambiando", to=model_id, **{"from": active_model(layout)})
+    _write_status_as(layout, pid, state="cambiando", to=model_id, **{"from": active_model(layout)})
 
 
 def _write_status_as(layout: Layout, pid: int, **fields: object) -> None:

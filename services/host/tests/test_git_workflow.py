@@ -408,3 +408,26 @@ def test_la_instantanea_no_relee_lo_que_no_cambio(tmp_path: Path) -> None:
         env={**os.environ, "GIT_INDEX_FILE": str(index)}, capture_output=True, text=True, check=True,
     )  # fmt: skip
     assert done.stdout == ""
+
+
+def test_commit_worktree_works_for_someone_who_never_told_git_their_name(tmp_path: Path, monkeypatch) -> None:
+    """Una compu nueva: git se niega a hacer el commit y aceptar un cambio fallaba (Windows, 29/12)."""
+    folder = tmp_path / "proyecto"
+    folder.mkdir()
+    git(folder, "init", "-q", "-b", "main")
+    (folder / "a.txt").write_text("uno\n")
+    nobody = tmp_path / "gitconfig"
+    nobody.write_text("[user]\n\tuseConfigOnly = true\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(nobody))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for name in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"):
+        monkeypatch.delenv(name, raising=False)
+
+    commit_worktree(folder, "feat: uno")
+    assert git(folder, "log", "-1", "--format=%s|%an") == "feat: uno|Daimon"
+
+    git(folder, "config", "user.name", "Ana")
+    git(folder, "config", "user.email", "ana@example.test")
+    (folder / "a.txt").write_text("dos\n")
+    commit_worktree(folder, "feat: dos")
+    assert git(folder, "log", "-1", "--format=%s|%an") == "feat: dos|Ana"

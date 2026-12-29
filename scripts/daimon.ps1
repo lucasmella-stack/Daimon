@@ -33,6 +33,12 @@
 # `down`, y Get-NetTCPConnection no existe, así que se cae a `netstat -ano`).
 
 $ErrorActionPreference = "Stop"
+# Con PowerShell 7 instalado, el 5.1 puede heredar los módulos del otro y no encontrar los suyos (`Get-FileHash`).
+if ($PSVersionTable.PSEdition -eq "Desktop") { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
+# Los módulos que usa, y ninguno más: por un programa que no está (`nvidia-smi`, `llama-server`) PowerShell abre todos
+# los instalados, a ver si alguno trae ese comando. Donde nadie la usó nunca, eran 20 segundos en cada arranque.
+Import-Module Microsoft.PowerShell.Management, Microsoft.PowerShell.Utility, NetTCPIP, CimCmdlets -ErrorAction SilentlyContinue
+$PSModuleAutoLoadingPreference = "None"
 
 $repo = Split-Path -Parent $PSScriptRoot
 $run = $env:DAIMON_RUN_DIR
@@ -40,6 +46,25 @@ if (-not $run) { $run = Join-Path $repo ".daimon-runtime/run" }
 if (-not (Test-Path $run)) { New-Item -ItemType Directory -Force -Path $run | Out-Null }
 
 $envFile = Join-Path $repo "services/host/.env"
+# La app instalada (scripts/paquete): trae su pantalla y su voz adentro, y no hay código que compilar.
+$PAQUETE = Test-Path (Join-Path $repo "PAQUETE")
+if ($PAQUETE) {
+    # Al final del PATH: si la persona ya tiene git, se usa el suyo. Junto al oído están las bibliotecas de
+    # Visual C++, que un Windows recién instalado no trae y el motor del modelo también necesita.
+    $env:PATH = @($env:PATH, (Join-Path $repo "git/cmd"), (Join-Path $repo "tools/whisper/Release")) -join [IO.Path]::PathSeparator
+}
+# Sin esto, en Windows Python lee y escribe los archivos en la codificación vieja del sistema y no en UTF-8.
+$env:PYTHONUTF8 = "1"
+# Y sin esto se lee mal lo que contesta: una carpeta «María José» llegaba como «MarÃ­a JosÃ©».
+try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { Write-Verbose "sin consola" }
+
+# Lo que contesta un programa, sin sus quejas. Con «Stop», PowerShell 5.1 corta a la primera línea que un programa
+# escribe por la salida de errores, aunque esté tapada.
+function Get-ProgramOutput {
+    param([string]$Exe, [string[]]$Argumentos)
+    $ErrorActionPreference = "Continue"
+    return @(& $Exe @Argumentos 2>$null)
+}
 
 # Para relanzar los .ps1 de cada servicio con el mismo motor que nos invocó
 # (powershell.exe en 5.1, pwsh en 7). Usar "pwsh" a secas rompería en una
@@ -150,10 +175,15 @@ function Get-EnvPort {
 # dígitos. Se usa para DAIMON_MONKEYGRAB_ROOT antes de arrancar `rag`.
 function Get-EnvValue {
     param([string]$Clave)
-    if (-not (Test-Path $envFile)) { return "" }
+    return (Get-FileValue $envFile $Clave)
+}
+
+function Get-FileValue {
+    param([string]$Archivo, [string]$Clave)
+    if (-not (Test-Path $Archivo)) { return "" }
     $patron = '^[ \t]*' + [regex]::Escape($Clave) + '[ \t]*=[ \t]*["'']?([^"'']*)["'']?[ \t]*$'
     $valor = ""
-    foreach ($linea in @(Get-Content -Path $envFile -Encoding UTF8 -ErrorAction SilentlyContinue)) {
+    foreach ($linea in @(Get-Content -Path $Archivo -Encoding UTF8 -ErrorAction SilentlyContinue)) {
         if ($linea -match $patron) { $valor = $matches[1] }
     }
     return $valor
@@ -191,6 +221,7 @@ function Get-PortOf {
 function Get-Services {
     $base = $BASE_SERVICES
     if ((Get-ScopedEnv "DAIMON_LOCAL_TEAM" "0") -eq "1") { $base = $TEAM_SERVICES }
+    if ($PAQUETE) { $base = @($base | Where-Object { $_ -ne "shell" }) }
     $lista = @()
     foreach ($svc in $base) {
         if ($svc -eq "rag") { $lista += $EMBED_SERVICE }
@@ -249,7 +280,7 @@ function Get-RagProfile {
     $vram = -1
     if ($nvidia) {
         try {
-            $salida = @(& $nvidia.Source --query-gpu=memory.free --format=csv,noheader,nounits 2>$null)
+            $salida = @(Get-ProgramOutput $nvidia.Source @("--query-gpu=memory.free", "--format=csv,noheader,nounits"))
             if ($salida.Count -gt 0) {
                 $digitos = ([string]$salida[0]) -replace '[^0-9]', ''
                 if ($digitos) { $vram = [int]$digitos }
@@ -288,7 +319,7 @@ function Get-RagPinPath {
 # El modelo de Whisper elegido en Cerebro → Modelos (.daimon-runtime/whisper.env,
 # escrito por el host). Si el entorno ya trae DAIMON_WHISPER_MODEL, el archivo
 # no lo pisa. Default en Windows: tools/whisper/ggml-base.bin, la ruta que ya
-# usaba scripts/start-daimon-prod.ps1.
+# usaba scripts/start-daimon-prod.ps1; en la app instalada, el que baja la propia app.
 function Resolve-WhisperModel {
     $modelo = $env:DAIMON_WHISPER_MODEL
     if (-not $modelo) {
@@ -302,8 +333,27 @@ function Resolve-WhisperModel {
             }
         }
     }
+    if (-not $modelo -and $PAQUETE) { $modelo = Join-Path $HOME "models/daimon/whisper/ggml-small.bin" }
     if (-not $modelo) { $modelo = Join-Path $repo "tools/whisper/ggml-base.bin" }
     return $modelo
+}
+
+function Resolve-WhisperBin {
+    return (Get-ScopedEnv "DAIMON_WHISPER_BIN" (Join-Path $repo "tools/whisper/Release/whisper-server.exe"))
+}
+
+# El detector de voz (Silero), igual que resolve_whisper_vad del bash: sin él, Whisper convierte música,
+# teclas y silencio en frases.
+function Resolve-WhisperVad {
+    $lugares = @(
+        # La app instalada lo trae junto a su Whisper.
+        (Join-Path (Split-Path -Parent (Resolve-WhisperBin)) "detector.bin"),
+        (Join-Path $HOME "models/daimon/whisper/ggml-silero-v6.2.0.bin"),
+        (Join-Path $HOME ".local/src/whisper.cpp/models/for-tests-silero-v6.2.0-ggml.bin")
+    )
+    if ($env:DAIMON_WHISPER_VAD_MODEL) { $lugares = @($env:DAIMON_WHISPER_VAD_MODEL) }
+    foreach ($lugar in $lugares) { if (Test-Path $lugar) { return $lugar } }
+    return ""
 }
 
 # Igual que resolve_voice_script del bash: el entorno manda; si no, lo
@@ -430,6 +480,7 @@ function Get-OllamaPort {
 }
 
 function Get-OllamaLoaded {
+    if ((Get-OllamaUrl) -match '//(127\.0\.0\.1|localhost)' -and -not (Test-Listening (Get-OllamaPort))) { return @() }
     try {
         $ps = Invoke-RestMethod -TimeoutSec 3 -Uri ((Get-OllamaUrl) + "/api/ps")
         return @($ps.models | ForEach-Object { $_.name })
@@ -480,6 +531,12 @@ function Test-OllamaReady {
     return $true
 }
 
+# La app instalada habla con Piper, que viene en el Python del host; un clon usa su propio entorno, con torch.
+function Resolve-VoicePython {
+    if ($PAQUETE) { return (Join-Path $repo "services/host/.venv/Scripts/python.exe") }
+    return (Join-Path $repo "scripts/.venv-voice/Scripts/python.exe")
+}
+
 function Resolve-VoiceScript {
     $vscript = $env:DAIMON_VOICE_SCRIPT
     if (-not $vscript) {
@@ -500,8 +557,24 @@ function Resolve-VoiceScript {
 # ---------------------------------------------------------------------------
 # Rutas esperadas de binarios y modelos
 # ---------------------------------------------------------------------------
+# Una variable del archivo que start-llm.ps1 lee para el `llm` (llm_config_file del bash). Ahí deja la app el
+# motor y el modelo elegidos en Cerebro → Modelos; sin mirarlo se los daba por faltantes. El archivo le gana al
+# entorno, como en start-llm.ps1.
+function Get-LlmSetting {
+    param([string]$Clave)
+    $config = $env:DAIMON_LOCAL_MODEL_CONFIG
+    if (-not $config) { $config = Join-Path $repo ".daimon-runtime/local-model.env" }
+    $codigo = Get-CodeModelConfig
+    if ((Test-NucleoOn) -and $codigo -and (Test-Path $codigo)) { $config = $codigo }
+    $valor = Get-FileValue $config $Clave
+    if (-not $valor) { $valor = [Environment]::GetEnvironmentVariable($Clave) }
+    if ($valor) { $valor = $valor.Replace('${HOME}', $HOME).Replace('$HOME', $HOME) }
+    return $valor
+}
+
 function Resolve-LlamaBin {
-    if ($env:DAIMON_LLAMA_BIN) { return $env:DAIMON_LLAMA_BIN }
+    $elegido = Get-LlmSetting "DAIMON_LLAMA_BIN"
+    if ($elegido) { return $elegido }
     $cmd = Get-Command llama-server -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
     $candidatos = @(
@@ -550,7 +623,7 @@ function Get-ServiceProblem {
                 return "falta llama-server (busqué PATH, ~/.local/src/llama.cpp/build/bin, ~/llama.cpp/build/bin; instalá scripts/install-llama.sh o seteá DAIMON_LLAMA_BIN)"
             }
             $modelDir = Get-ModelDir
-            $gguf = $env:DAIMON_LLM_GGUF
+            $gguf = Get-LlmSetting "DAIMON_LLM_GGUF"
             if (-not $gguf) { $gguf = Join-Path $modelDir "gemma-4-E4B-it-Q4_0.gguf" }
             if (-not (Test-Path $gguf)) {
                 return "falta el GGUF $gguf (seteá DAIMON_LLM_GGUF o bajalo a $modelDir)"
@@ -596,14 +669,13 @@ function Get-ServiceProblem {
             }
         }
         "voice" {
-            $py = Join-Path $repo "scripts/.venv-voice/Scripts/python.exe"
+            $py = Resolve-VoicePython
             if (-not (Test-Path $py)) {
                 return "falta $py (corré scripts/start-voice.ps1 una vez)"
             }
         }
         "whisper" {
-            $bin = $env:DAIMON_WHISPER_BIN
-            if (-not $bin) { $bin = Join-Path $repo "tools/whisper/Release/whisper-server.exe" }
+            $bin = Resolve-WhisperBin
             $modelo = Resolve-WhisperModel
             if (-not (Test-Path $bin) -or -not (Test-Path $modelo)) {
                 return "falta el binario ($bin) o el modelo ($modelo) — el dictado queda sin transcriptor"
@@ -625,30 +697,14 @@ function Get-ServiceProblem {
 # ---------------------------------------------------------------------------
 # Puertos y procesos
 # ---------------------------------------------------------------------------
-# Get-NetTCPConnection es lo correcto en Windows, pero no existe en PowerShell
+# De quién es un puerto lo dice Get-NetTCPConnection, que no existe en PowerShell
 # sobre Linux (donde igual queremos poder correr `status`) ni en algunos
 # Windows recortados: ahí se cae a `netstat -ano`. El parseo no depende del
 # idioma del sistema: un socket que escucha tiene la dirección remota vacía
 # (0.0.0.0:0 / 0.0.0.0:* / [::]:0 / *:*).
-function Test-TcpConnect {
-    param([int]$Port)
-    $cliente = $null
-    try {
-        $cliente = New-Object System.Net.Sockets.TcpClient
-        $espera = $cliente.BeginConnect("127.0.0.1", $Port, $null, $null)
-        if (-not $espera.AsyncWaitHandle.WaitOne(300)) { return $false }
-        $cliente.EndConnect($espera)
-        return $true
-    } catch {
-        return $false
-    } finally {
-        if ($cliente) { $cliente.Close() }
-    }
-}
-
 function Get-NetstatLines {
     try {
-        return @(& netstat -ano 2>$null)
+        return @(Get-ProgramOutput "netstat" @("-ano"))
     } catch {
         return @()
     }
@@ -682,29 +738,18 @@ function Find-NetstatListener {
     return $false
 }
 
+# Milisegundos. Get-NetTCPConnection tarda segundos en cargar y con el puerto cerrado da error; conectarse a un
+# puerto cerrado, en Windows, son dos segundos. `status` llegó a tardar 49.
 function Test-Listening {
     param([int]$Port)
     if ($Port -le 0) { return $false }
-    if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
-        try {
-            $conexion = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Stop |
-                Select-Object -First 1
-            if ($conexion) { return $true }
-            return $false
-        } catch {
-            # Sin permisos o cmdlet roto: se intenta netstat antes de mentir.
-        }
-    }
-    $lineas = Get-NetstatLines
-    if ($lineas.Count -eq 0) { return (Test-TcpConnect $Port) }
-    $resultado = Find-NetstatListener -Port $Port
-    if ($resultado -is [bool]) { return $resultado }
-    return $true
+    $red = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties()
+    return (@($red.GetActiveTcpListeners() | Where-Object { $_.Port -eq $Port }).Count -gt 0)
 }
 
 function Get-OwnerPid {
     param([int]$Port)
-    if ($Port -le 0) { return $null }
+    if (-not (Test-Listening $Port)) { return $null }
     if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
         try {
             $conexion = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Stop |
@@ -712,7 +757,7 @@ function Get-OwnerPid {
             if ($conexion) { return [int]$conexion.OwningProcess }
             return $null
         } catch {
-            # Igual que en Test-Listening: se intenta netstat.
+            # Sin permisos o cmdlet roto: se intenta netstat.
         }
     }
     if ((Get-NetstatLines).Count -eq 0) { return $null }
@@ -737,23 +782,23 @@ function Get-PatternOf {
         "host"    { return 'daimon_host\.server' }
         "rag"     { return 'rag\.headless' }
         "voice"   { return 'local_voice_server' }
-        "whisper" { return 'whisper-server(\.exe)?.*--port 8001' }
+        "whisper" { return 'whisper-server(\.exe)?.*--port' }
         "shell"   { return 'apps[\\/]shell.*preview|@daimon/shell.*preview' }
     }
     return ""
 }
 
-# ¿Esta línea de comando es del servicio? Igual que is_service_cmd del bash: el modelo y el núcleo
-# de Daimon son los de SU puerto. El patrón de `llm` también calza con el auxiliar (arranca igual,
+# ¿Esta línea de comando es del servicio? Igual que is_service_cmd del bash: el modelo, el núcleo y el
+# oído de Daimon son los de SU puerto. El patrón de `llm` también calza con el auxiliar (arranca igual,
 # en otro puerto) y con cualquier otro llama-server suelto, que no son de este servicio.
 function Test-ServiceCommand {
     param([string]$Svc, [string]$Linea, [int]$Port)
     $patron = Get-PatternOf $Svc
     if (-not $patron -or -not $Linea) { return $false }
     if ($Linea -notmatch $patron) { return $false }
-    if ($Svc -ne "llm" -and $Svc -ne "nucleo") { return $true }
+    if (@("llm", "nucleo", "whisper") -notcontains $Svc) { return $true }
     # El envoltorio start-*.ps1 todavía no tiene puerto y sí es nuestro.
-    if ($Linea -notmatch 'llama-server') { return $true }
+    if ($Linea -notmatch 'llama-server|whisper-server') { return $true }
     return [bool]($Linea -match ('--port\s+"?' + $Port + '"?(\s|$)'))
 }
 
@@ -814,10 +859,14 @@ function Invoke-DataDir {
     if ($explicito) { $env:DAIMON_DATA_DIR = $explicito }
     $salida = @()
     $codigo = 1
+    $ErrorActionPreference = "Continue"  # como en Get-ProgramOutput: acá las quejas se guardan
     Push-Location (Join-Path $repo "services/host")
     try {
-        $salida = @(& $Python -m daimon_host.datos @Argumentos 2> $Registro)
+        $todo = @(& $Python -m daimon_host.datos @Argumentos 2>&1)
         $codigo = $LASTEXITCODE
+        $salida = @($todo | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] })
+        $avisos = @($todo | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | ForEach-Object { $_.ToString() })
+        [IO.File]::WriteAllLines($Registro, [string[]]$avisos)
     } catch {
         $codigo = 1
     } finally {
@@ -871,8 +920,10 @@ function Start-Background {
         }
     }
     $proceso = $null
+    $opcionales = @{}
+    if ($ArgumentList) { $opcionales["ArgumentList"] = $ArgumentList }  # 5.1 no acepta la lista vacía
     try {
-        $proceso = Start-Process -FilePath $FilePath -ArgumentList $ArgumentList `
+        $proceso = Start-Process -FilePath $FilePath @opcionales `
             -WorkingDirectory $WorkingDirectory -WindowStyle Hidden `
             -RedirectStandardOutput $salida -RedirectStandardError $errores -PassThru
     } catch {
@@ -910,8 +961,8 @@ function Start-One {
     if ($Svc -eq "llm" -and (Resolve-LlmProvider) -eq "ollama") {
         # Nunca los dos, pero `up` no mata: un llama-server vivo puede ser de una
         # prueba o de alguien a mano. Se avisa con el comando que lo para.
-        $viejos = @(Get-ServicePids "llm")
-        if ($viejos.Count -gt 0) {
+        $viejos = Get-ServicePids "llm"
+        if ($viejos) {
             Write-Host ("  AVISO: sigue vivo un llama-server (PID " + ($viejos -join " ") + ") y el modelo local es de Ollama:")
             Write-Host '         para pararlo: $env:DAIMON_SERVICES="llm"; $env:DAIMON_LLM_PROVIDER="llama-server"; scripts/daimon.ps1 down'
         }
@@ -987,6 +1038,12 @@ function Start-One {
                 if (-not $vars.ContainsKey("DAIMON_SPORES_MANIFEST")) {
                     $vars["DAIMON_SPORES_MANIFEST"] = Join-Path $repo "services/host-rs/spores_manifest.json"
                 }
+                if (-not $vars.ContainsKey("DAIMON_ROOT") -and -not $env:DAIMON_ROOT) { $vars["DAIMON_ROOT"] = $repo }
+                # La misma carpeta que el host: ahí vive la identidad del relevo (`relay/identity.json`).
+                if (-not $vars.ContainsKey("DAIMON_DATA_DIR")) {
+                    $datos = Resolve-DataDir
+                    if ($datos) { $vars["DAIMON_DATA_DIR"] = $datos }
+                }
                 # host-rs lee su URL una vez: para seguir un cambio de modelo local
                 # habla con la puerta cruda del host (`local` = el activo).
                 if (-not $vars.ContainsKey("DAIMON_LLM_URL") -and -not $env:DAIMON_LLM_URL) {
@@ -1028,6 +1085,11 @@ function Start-One {
                 $vars["DAIMON_OLLAMA_URL"] = Get-OllamaUrl
                 $ollamaModel = Resolve-OllamaModel
                 if ($ollamaModel) { $vars["DAIMON_OLLAMA_MODEL"] = $ollamaModel }
+                # Sin el núcleo, el host le pide al modelo elegido por su nombre (local-model.env), igual que el bash.
+                if ($vars["DAIMON_LLM_PROVIDER"] -eq "llama-server") {
+                    $alias = Get-LocalConfigValue "DAIMON_LLM_ALIAS"
+                    if ($alias) { $vars["DAIMON_LLM_MODEL"] = $alias }
+                }
                 # Con el núcleo: el chat a Gemma E2B y las corridas de código a Mellum, igual que el bash.
                 if (Test-NucleoOn) {
                     $vars["DAIMON_LLM_BASE_URL"] = "http://127.0.0.1:" + (Get-PortOf "nucleo") + "/v1"
@@ -1125,25 +1187,34 @@ function Start-One {
                 # CUDA según lo instalado). Los scripts de package.json usan
                 # prefijos `VAR=1` de POSIX, que cmd.exe no entiende: por eso no
                 # se ejecuta el script npm, se invoca el server directo.
-                $py = Join-Path $repo "scripts/.venv-voice/Scripts/python.exe"
+                $py = Resolve-VoicePython
                 $server = Join-Path $repo "scripts/local_voice_server.py"
-                $ok = Start-Background "voice" $py @(('"' + $server + '"')) (Join-Path $repo "scripts") @{ DAIMON_VOICE_PORT = [string]$port }
+                $vars = @{ DAIMON_VOICE_PORT = [string]$port }
+                if ($PAQUETE) { $vars["DAIMON_TTS_DEVICE"] = "cpu" }
+                $ok = Start-Background "voice" $py @(('"' + $server + '"')) (Join-Path $repo "scripts") $vars
             }
             "whisper" {
                 # whisper.cpp en CPU. El shell manda WAV 16k mono con language=es
                 # al /inference. -sns suprime los tokens de no-habla ("[MÚSICA]",
                 # "[BLANK_AUDIO]") que se colaban al chat.
-                $bin = $env:DAIMON_WHISPER_BIN
-                if (-not $bin) { $bin = Join-Path $repo "tools/whisper/Release/whisper-server.exe" }
+                $bin = Resolve-WhisperBin
                 $modelo = Resolve-WhisperModel
                 $idioma = $env:DAIMON_WHISPER_LANG
                 if (-not $idioma) { $idioma = "es" }
                 $hilos = $env:DAIMON_WHISPER_THREADS
                 if (-not $hilos) { $hilos = "6" }
-                $ok = Start-Background "whisper" $bin @(
+                $opciones = @(
                     "-m", ('"' + $modelo + '"'), "--host", "127.0.0.1",
                     "--port", [string]$port, "-l", $idioma, "-t", $hilos, "-sns"
-                ) (Split-Path -Parent $bin) @{}
+                )
+                # De portero y no de tijera, con los márgenes medidos en el bash.
+                $detector = Resolve-WhisperVad
+                if ($detector) {
+                    $opciones += @("--vad", "-vm", ('"' + $detector + '"'), "-vp", "1500", "-vsd", "2000")
+                } else {
+                    Write-Host "  oído (Whisper): sin detector de voz — el ruido y la música pueden volverse palabras"
+                }
+                $ok = Start-Background "whisper" $bin $opciones (Split-Path -Parent $bin) @{}
             }
             "shell" {
                 # `preview` NO compila: sirve apps/shell/dist tal cual. Sin build
@@ -1312,6 +1383,12 @@ function Test-OwnService {
     return (Test-ServiceCommand $Svc $linea (Get-PortOf $Svc))
 }
 
+function Invoke-Taskkill {
+    param([int]$Proceso)
+    $ErrorActionPreference = "Continue"  # se queja por la salida de errores si un hijo ya se había ido
+    & taskkill /T /F /PID $Proceso 2>&1 | ForEach-Object { Write-Host ("    " + $_) }
+}
+
 function Invoke-Down {
     Write-Host "Parando Daimon…"
     # Ollama no se para (no es de Daimon), pero lo que cargó el chat sale de memoria.
@@ -1328,7 +1405,7 @@ function Invoke-Down {
                 continue
             }
             try {
-                & taskkill /T /F /PID $dueno 2>&1 | ForEach-Object { Write-Host ("    " + $_) }
+                Invoke-Taskkill $dueno
                 if ($LASTEXITCODE -eq 0) {
                     Write-Host "  $(Get-Label $svc) parado (PID $dueno)"
                 } else {
@@ -1368,7 +1445,7 @@ function Get-HostRsStaleSource {
             -not $_.FullName.StartsWith($target) -and
             $_.LastWriteTimeUtc -gt $hecho
         } | Select-Object -First 1
-    if ($nuevo) { return [IO.Path]::GetRelativePath($repo, $nuevo.FullName).Replace("\", "/") }
+    if ($nuevo) { return $nuevo.FullName.Substring($repo.Length + 1).Replace("\", "/") }
     return $null
 }
 
@@ -1480,7 +1557,7 @@ function Invoke-Status {
     Write-Host ("  modelo de oído: " + (Resolve-WhisperModel))
     # Con el shell en manos de un proceso ajeno, la URL señalaría la web de
     # otro proyecto: no imprimirla.
-    if (-not $shellAjeno -and (Test-Listening (Get-PortOf "shell"))) {
+    if (-not $shellAjeno -and -not $PAQUETE -and (Test-Listening (Get-PortOf "shell"))) {
         Write-Host ""
         Write-Host ("  la app: http://127.0.0.1:" + (Get-PortOf "shell") + "/")
     }
@@ -1530,7 +1607,7 @@ function Stop-OneService {
         return 1
     }
     try {
-        & taskkill /T /F /PID $dueno 2>&1 | ForEach-Object { Write-Host ("    " + $_) }
+        Invoke-Taskkill $dueno
     } catch {
         Write-Host "  ${label}: no pude matar el PID $dueno — $($_.Exception.Message)"
     }
@@ -1617,6 +1694,7 @@ function Invoke-Logs {
 # y las variables del perfil del usuario; ahora es un paso del orquestador y
 # solo corre en up/restart para no ralentizar status, logs o pids.
 function Initialize-StartEnvironment {
+    if ($PAQUETE) { return }
     $secrets = Join-Path $PSScriptRoot ".daimon-secrets.ps1"
     if (Test-Path $secrets) {
         . $secrets
@@ -1638,7 +1716,7 @@ function Initialize-StartEnvironment {
         $mismemScript = Join-Path $PSScriptRoot "mismem_env.py"
         if (Test-Path $mismemScript) {
             $lineas = @()
-            try { $lineas = @(& $python $mismemScript 2>$null) } catch { $lineas = @() }
+            try { $lineas = @(Get-ProgramOutput $python @($mismemScript)) } catch { $lineas = @() }
             if ($lineas.Count -ge 2 -and $lineas[1]) {
                 $env:DAIMON_MISMEM_URL = [string]$lineas[0]
                 $env:DAIMON_MISMEM_AUTH = [string]$lineas[1]

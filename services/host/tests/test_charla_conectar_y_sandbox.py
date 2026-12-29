@@ -15,7 +15,7 @@ from daimon_host.backends import ChatMessage
 from daimon_host.chat_pipeline import _run_matching_tool
 from daimon_host.provider_connect_tool import ProviderConnector
 from daimon_host.provider_connections import ProviderConnectionStore
-from daimon_host.tools import ToolRegistry
+from daimon_host.tools import ToolRegistry, connect_provider
 from daimon_host.tools.connect_provider import build_connect_tool
 
 KEY = "sk-groq-prueba-0123456789abcdef"
@@ -183,3 +183,34 @@ def test_al_conectar_dice_una_frase_corta_sin_codigo_ni_lista(tmp_path: Path) ->
     said = messages[0].content
     assert saved["id"] not in said and "llama-3.3-70b" not in said
     assert "1 modelo" in said and "Cerebro → Modelos" in said
+
+
+def test_charla_busca_la_clave_en_la_carpeta_aunque_su_nombre_este_en_ingles(tmp_path: Path) -> None:
+    # Un sistema en inglés, o cualquier Windows: en el disco la carpeta es `Documents`.
+    home = tmp_path / "home"
+    (home / "Documents").mkdir(parents=True)
+    (home / "Documents" / "apikeygroq.txt").write_text(f"{KEY}\n", encoding="utf-8")
+    registry, store = _registry(tmp_path, [], home=home)
+
+    _messages, trace = _turn(registry, "conectate a groq, la clave está en documentos en un archivo de texto")
+
+    assert trace and trace[0]["result"]["ok"], trace
+    (saved,) = store.list()
+    assert store.api_key(saved["id"]) == KEY
+
+
+def test_charla_en_windows_lee_la_ruta_con_disco_y_espacios(tmp_path: Path, monkeypatch) -> None:
+    key_file = tmp_path / "María José" / "clave groq.txt"
+    key_file.parent.mkdir()
+    key_file.write_text(f"{KEY}\n", encoding="utf-8")
+    monkeypatch.setattr(connect_provider, "is_windows", lambda: True)
+    monkeypatch.setattr(connect_provider, "windows_path", lambda text: key_file if "C:\\" in text else None)
+    registry, store = _registry(tmp_path, [])
+
+    _messages, trace = _turn(registry, r"conectate a groq con C:\Users\María José\clave groq.txt")
+    assert trace and trace[0]["result"]["ok"], trace
+    (saved,) = store.list()
+    assert store.api_key(saved["id"]) == KEY
+
+    messages, _trace = _turn(registry, "conectate a groq")
+    assert r"C:\Users\vos\clave.txt" in messages[0].content

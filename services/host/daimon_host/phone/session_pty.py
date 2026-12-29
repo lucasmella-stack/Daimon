@@ -14,13 +14,11 @@ escriba algo ni a que alguien abra otra.
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import logging
 import os
 import signal
 import struct
 import subprocess
-import termios
 import threading
 import time
 import uuid
@@ -30,6 +28,12 @@ from pathlib import Path
 from ..agents.memory_guard import limit_mb_from_env, tree_pids, tree_rss_bytes
 from ..child_env import sanitized_child_environment
 
+try:
+    import fcntl
+    import termios
+except ImportError:  # Windows no las tiene: `PtyManager.open` lo dice, y el host arranca igual
+    fcntl = termios = None  # type: ignore[assignment]
+
 logger = logging.getLogger(__name__)
 
 #: Lo que se guarda de la salida para quien se reconecta (lo más nuevo).
@@ -38,7 +42,7 @@ _READ = 64 * 1024
 
 
 class PtyLimit(RuntimeError):
-    """Ya hay demasiadas consolas abiertas en esa sesión."""
+    """No se puede abrir otra consola en esa sesión; el mensaje es para la persona."""
 
 
 @dataclass(frozen=True)
@@ -254,6 +258,8 @@ class PtyManager:
                 self._watcher.start()
 
     def open(self, session_id: str, root: Path, *, cols: int, rows: int) -> PtyTerminal:
+        if termios is None:
+            raise PtyLimit("La terminal desde el móvil todavía no anda con Daimon en Windows. En la compu sí.")
         self.reap()
         self._ensure_watcher()
         with self._lock:

@@ -31,6 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .procesos import swap
 from .tools.awesome import _http_embed
 
 logger = logging.getLogger(__name__)
@@ -186,7 +187,7 @@ class DocsCache:
                 # biblioteca sin extracto para siempre.
                 tmp = stored.with_suffix(".tmp.npy")
                 np.save(tmp, vectors)
-                tmp.replace(stored)
+                swap(tmp, stored)
             self._machete_vectors[library] = (digest, vectors)
             return vectors
 

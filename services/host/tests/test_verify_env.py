@@ -111,6 +111,24 @@ def test_los_comandos_usan_el_entorno_sin_sincronizar_ni_ir_a_la_red(tmp_path):
     assert "python -m pytest" in env.note
 
 
+def test_en_windows_el_entorno_queda_al_alcance(tmp_path, monkeypatch):
+    # Con el separador de Linux, el PATH quedaba en un solo pedazo: ni `python -m pytest` ni git ni nada.
+    monkeypatch.setattr(verify_env, "is_windows", lambda: True)
+    monkeypatch.setattr("os.pathsep", ";")
+    root = tmp_path / "wt"
+    root.mkdir()
+    (root / "requirements.txt").write_text("rich\n", encoding="utf-8")
+    (root / "package.json").write_text("{}", encoding="utf-8")
+    runner = FakeRunner()
+
+    env = prepare(root, tmp_path / "envs", runner)
+
+    programs = Path(env.env["VIRTUAL_ENV"]) / "Scripts"
+    assert env.env["PATH"].split(";")[:2] == [str(programs), str(root / "node_modules" / ".bin")]
+    install = next(call["argv"] for call in runner.calls if "install" in call["argv"] and "--python" in call["argv"])
+    assert install[install.index("--python") + 1] == str(programs / "python.exe")
+
+
 def test_si_la_instalación_falla_lo_dice_con_el_motivo_y_no_se_hace_pasar_por_listo(tmp_path):
     root = tmp_path / "wt"
     root.mkdir()

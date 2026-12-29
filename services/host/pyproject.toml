@@ -14,6 +14,10 @@ dependencies = [
     "pydantic>=2.7",
     "pypdf>=5",
     "python-multipart>=0.0.9",
+    # Windows no trae las zonas horarias: sin esto un bot no puede programar nada.
+    "tzdata>=2025.2; sys_platform == 'win32'",
+    # Y a la de la PC le da otro nombre: sin esto los bots y la hora de la charla quedan en UTC.
+    "tzlocal>=5.3; sys_platform == 'win32'",
     "uvicorn>=0.30",
     "websockets>=14",
 ]

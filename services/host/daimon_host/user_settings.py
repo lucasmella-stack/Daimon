@@ -20,6 +20,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from .config import default_config_path
+from .procesos import swap
 
 #: Las claves compartidas, con el tipo JSON que se acepta para cada una (spec §2).
 SHARED_KEYS: dict[str, tuple[type, ...]] = {
@@ -112,7 +113,7 @@ class UserSettingsStore:
             # A un temporal y después se reemplaza: un corte no deja el archivo a medias.
             temporary = self.path.with_suffix(".json.tmp")
             temporary.write_text(payload, encoding="utf-8")
-            os.replace(temporary, self.path)
+            swap(temporary, self.path)
             return document
 
 

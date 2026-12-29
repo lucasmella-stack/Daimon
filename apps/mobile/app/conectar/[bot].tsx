@@ -15,7 +15,7 @@ import { Retry } from "../../src/components/Retry";
 import { SearchField } from "../../src/components/SearchField";
 import { T } from "../../src/components/ui";
 import { colors, ICON_STROKE, radius } from "../../src/theme";
-import { repeat } from "../../src/daimon/repeat";
+import { repeat } from "../../src/relay/repeat";
 
 /** Mientras se inicia sesión en el navegador, cada cuánto se mira si ya quedó. */
 const POLL_MS = 3000;

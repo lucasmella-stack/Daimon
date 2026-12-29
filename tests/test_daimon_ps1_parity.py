@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import socket
 import subprocess
 from pathlib import Path
 
@@ -178,7 +179,9 @@ def test_start_llm_ps1_pasa_los_mismos_flags() -> None:
     # .ps1 tiene que sumarlo también o Windows sirve un modelo distinto.
     receta = {"--model", "--parallel", "--kv-unified", "--slot-save-path"}
     assert receta <= flags_bash, "start-llm.sh dejó de usar la receta validada"
-    faltantes = sorted(flags_bash - flags_ps1)
+    # La plantilla va por el entorno: como argumento, PowerShell 5.1 le saca las comillas.
+    assert "--chat-template-kwargs" not in flags_ps1 and "$env:LLAMA_ARG_CHAT_TEMPLATE_KWARGS" in ps1
+    faltantes = sorted(flags_bash - flags_ps1 - {"--chat-template-kwargs"})
     assert not faltantes, f"start-llm.ps1 no pasa estos flags de start-llm.sh: {faltantes}"
     assert "-ctk" in ps1 and "-ctv" in ps1 and "-fa" in ps1, (
         "la caché q8_0 y flash-attention son parte de la receta"
@@ -203,6 +206,16 @@ def test_sin_sintaxis_exclusiva_de_powershell_7() -> None:
         assert not re.search(r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?\?\.", codigo), (
             f"{archivo.name}: el operador ?. no existe en PowerShell 5.1"
         )
+
+
+@pytest.mark.parametrize("nombre", ["daimon.ps1", "install-llama.ps1", "start-llm.ps1", "start-nucleo.ps1"])
+def test_un_aviso_de_un_programa_no_corta_el_lanzador(nombre: str) -> None:
+    """Con «Stop», PowerShell 5.1 corta a la primera línea que un programa escribe por la salida de errores, si está
+    redirigida. Preparar los datos avisa por ahí: en Windows el host no arrancaba, y PowerShell 7 no lo muestra."""
+    codigo = (ROOT / "scripts" / nombre).read_text(encoding="utf-8-sig")
+    for funcion in re.split(r"(?m)^function ", codigo):
+        if re.search(r"(?m)^[^#\n]*&\s+[$\w][^\n]*\s2>", funcion):
+            assert '$ErrorActionPreference = "Continue"' in funcion, f"{nombre}: {funcion.splitlines()[0]}"
 
 
 def test_puerto_manda_el_entorno_del_proceso_y_luego_el_env_file() -> None:
@@ -414,3 +427,84 @@ def test_el_puerto_del_modelo_llega_a_quien_lo_sirve_y_a_quien_lo_usa() -> None:
     texto = PS1.read_text(encoding="utf-8")
     assert '"DAIMON_LLM_PORT" = [string]$port' in texto
     assert "127.0.0.1:8000" not in texto
+
+
+# --- la app instalada en Windows ------------------------------------------------
+
+
+@pytest.fixture
+def instalada(tmp_path: Path) -> Path:
+    """La carpeta de la app como queda después de abrirla y elegir un modelo desde Cerebro → Modelos."""
+    (tmp_path / "scripts").mkdir()
+    texto = PS1.read_text(encoding="utf-8-sig").split("\n# Despacho\n", 1)[0]
+    (tmp_path / "scripts/daimon.ps1").write_text(texto, encoding="utf-8-sig")
+    (tmp_path / "PAQUETE").touch()
+    (tmp_path / "services/host").mkdir(parents=True)
+    (tmp_path / "services/host/.env").write_text(
+        "DAIMON_LLM_PORT=18000\nDAIMON_WHISPER_PORT=18001\nDAIMON_WHISPER_BIN=/app/oido/whisper-server.exe\n", encoding="utf-8"
+    )
+    (tmp_path / ".daimon-runtime").mkdir()
+    (tmp_path / ".daimon-runtime/local-model.env").write_text(
+        "DAIMON_LLAMA_BIN=/m/motor/bin/llama-server.exe\nDAIMON_LLM_GGUF=/m/qwen.gguf\n", encoding="utf-8"
+    )
+    return tmp_path
+
+
+def _en(carpeta: Path, llamada: str) -> str:
+    pwsh = shutil.which("pwsh")
+    if not pwsh:
+        pytest.skip("sin PowerShell")
+    limpio = {k: v for k, v in os.environ.items() if not k.startswith("DAIMON_")}
+    hecho = subprocess.run(
+        [pwsh, "-NoProfile", "-NonInteractive", "-Command", f". '{carpeta}/scripts/daimon.ps1'; {llamada}"],
+        env={**limpio, "HOME": str(carpeta / "casa")}, capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    assert not hecho.stderr, hecho.stderr
+    return hecho.stdout.strip().replace("\\", "/")
+
+
+def test_la_app_instalada_no_busca_la_pantalla_ni_el_entorno_de_voz_del_clon(instalada: Path) -> None:
+    assert "shell" not in _en(instalada, "(Get-Services) -join ' '").split()
+    assert _en(instalada, "Resolve-VoicePython") == f"{instalada}/services/host/.venv/Scripts/python.exe"
+    (instalada / "PAQUETE").unlink()
+    assert "shell" in _en(instalada, "(Get-Services) -join ' '").split()
+    assert _en(instalada, "Resolve-VoicePython") == f"{instalada}/scripts/.venv-voice/Scripts/python.exe"
+
+
+def test_el_modelo_y_el_oido_salen_de_donde_los_deja_la_app(instalada: Path) -> None:
+    assert _en(instalada, "Resolve-LlamaBin") == "/m/motor/bin/llama-server.exe"
+    assert "/m/qwen.gguf" in _en(instalada, "Get-LlmSetting DAIMON_LLM_GGUF")
+    assert _en(instalada, "Resolve-WhisperBin") == "/app/oido/whisper-server.exe"
+    assert _en(instalada, "Resolve-WhisperModel") == f"{instalada}/casa/models/daimon/whisper/ggml-small.bin"
+    # start-llm.ps1 completa el `$HOME` de ese archivo: sin hacerlo acá, `status` da por faltante un modelo que anda.
+    (instalada / ".daimon-runtime/local-model.env").write_text('DAIMON_LLM_GGUF="$HOME/qwen.gguf"\n', encoding="utf-8")
+    assert _en(instalada, "Get-LlmSetting DAIMON_LLM_GGUF") == f"{instalada}/casa/qwen.gguf"
+
+
+def test_un_puerto_cerrado_se_sabe_sin_consultas_lentas(instalada: Path) -> None:
+    """En Windows la consulta del dueño tarda segundos y da error si no hay nadie: `status` llegó a tardar 49."""
+    lentas = "function Get-NetTCPConnection { Write-Host lenta; throw 'nadie' }; function netstat { Write-Host lenta };"
+    with socket.create_server(("127.0.0.1", 0)) as abierto:
+        puerto = abierto.getsockname()[1]
+        assert _en(instalada, f"{lentas} Test-Listening {puerto}") == "True"
+        assert "lenta" in _en(instalada, f"{lentas} Get-OwnerPid {puerto}")
+    assert _en(instalada, f"{lentas} Test-Listening {puerto}; Get-OwnerPid {puerto}") == "False"
+    # Ollama casi nunca está, y se le preguntaba en cada arranque.
+    pedido = "function Invoke-RestMethod { Write-Host pregunta };"
+    assert _en(instalada, f"{pedido} $env:DAIMON_OLLAMA_URL='http://127.0.0.1:{puerto}'; Get-OllamaLoaded") == ""
+    assert _en(instalada, f"{pedido} $env:DAIMON_OLLAMA_URL='http://otra-compu:{puerto}'; Get-OllamaLoaded") == "pregunta"
+
+
+@pytest.mark.parametrize(("vivos", "avisa"), [("", False), ("4321", True)])
+def test_con_ollama_solo_avisa_de_un_motor_que_existe(instalada: Path, vivos: str, avisa: bool) -> None:
+    falsos = f"function Get-ServicePids {{ $p = @({vivos}); return ,$p }}; function Test-OllamaReady {{ return $true }};"
+    dicho = _en(instalada, f"{falsos} $env:DAIMON_LLM_PROVIDER='ollama'; Start-One llm")
+    assert ("AVISO" in dicho) is avisa, dicho
+
+
+def test_reconoce_su_oido_por_el_puerto_y_no_el_de_otro_daimon(instalada: Path) -> None:
+    linea = r"C:\app\whisper-server.exe -m x --host 127.0.0.1 --port {} -l es"
+    for puerto, propio in (("18001", "True"), ("8001", "False")):
+        orden = f"Test-ServiceCommand whisper '{linea.format(puerto)}' (Get-PortOf whisper)"
+        assert _en(instalada, orden) == propio, puerto
+

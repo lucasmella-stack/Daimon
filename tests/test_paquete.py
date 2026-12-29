@@ -37,7 +37,8 @@ class App:
             path.write_text("v1", encoding="utf-8")
         (program / "scripts").mkdir()
         (program / "scripts/daimon").write_text(f'echo "$*" >> "{self.calls}"\necho "$DAIMON_PIPER_MODELS_DIR" > "{self.home}/voces.txt"\npwd > "{self.home}/carpeta.txt"\n', encoding="utf-8")
-        shutil.copy(ROOT / "scripts/setup-workbench.py", program / "scripts")
+        for name in ("setup-workbench.py", "entorno-paquete.py"):
+            shutil.copy(ROOT / "scripts" / name, program / "scripts")
         (self.app / "bin").mkdir()
         window = self.app / "bin/daimon-desktop"
         window.write_text(f'#!/bin/sh\necho "ventana host=$DAIMON_HOST_PORT voz=$DAIMON_VOICE_PORT" >> "{self.calls}"\n')

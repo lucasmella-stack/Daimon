@@ -41,6 +41,7 @@ from pathlib import Path
 
 from ..config import default_config_path
 from ..paths import DAIMON_ROOT
+from ..procesos import is_windows
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +121,14 @@ def secret_files_in(root: Path) -> list[Path]:
     return found
 
 
+def _windows_paths(config: Path) -> list[Path]:
+    """La sesión de la ventana y la de GitHub, donde las guarda Windows."""
+    if not is_windows():
+        return []
+    local = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    return [*(local / window for window in WINDOW_PROFILES), config / "GitHub CLI"]
+
+
 def secret_paths() -> list[Path]:
     """Lo que el agente no tiene por qué ver: claves, sesiones, llaves y datos de la persona."""
     home = Path.home()
@@ -133,6 +142,7 @@ def secret_paths() -> list[Path]:
         home / ".local" / "share" / "daimon",  # cuentas locales
         *(home / ".local" / "share" / window for window in WINDOW_PROFILES),
         home / ".config" / "gh",  # la sesión de GitHub
+        *_windows_paths(config),
         home / ".ssh",
         home / ".gnupg",
         home / ".aws",

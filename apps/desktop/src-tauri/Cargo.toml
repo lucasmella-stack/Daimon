@@ -1,6 +1,6 @@
 [package]
 name = "daimon-desktop"
-version = "0.1.1-beta.5"
+version = "0.1.1-beta.6"
 edition = "2021"
 description = "Daimon native desktop wrapper with a global summon hotkey."
 
@@ -22,10 +22,10 @@ serde_json = "1"
 [target.'cfg(windows)'.dependencies]
 # `Win32_System_Threading` es para `AttachThreadInput` (ver `screen::take_keyboard`).
 # `Win32_System_LibraryLoader` es para `GetModuleHandleW` al crear las capas de la estela.
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_HiDpi", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_System_LibraryLoader"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_HiDpi", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_System_LibraryLoader"] }
 # El permiso de micrófono de WebView2 se engancha con COM (ver win_webview.rs). Misma versión
 # que ya trae wry/tauri, para no duplicar el árbol.
-webview2-com = "0.38"
+webview2-com = "0.39"
 # Captura de pantalla nativa de Windows: GDI entrega píxeles BGRA y acá se escalan y se
 # comprimen a JPEG (ver win_capture.rs). Sin `default-features`: sólo hace falta el códec.
 image = { version = "0.25", default-features = false, features = ["jpeg"] }

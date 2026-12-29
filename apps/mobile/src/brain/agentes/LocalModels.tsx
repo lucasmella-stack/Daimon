@@ -21,7 +21,7 @@ import { ModelLogo } from "../../components/ModelLogo";
 import { T } from "../../components/ui";
 import { colors, ICON_STROKE, radius } from "../../theme";
 import { GroupLabel, InfoText } from "./parts";
-import { repeat } from "../../daimon/repeat";
+import { repeat } from "../../relay/repeat";
 
 /** El color va en el punto, nunca en el texto (como el escritorio). */
 const FIT_DOT: Record<ModelFit, string> = { entra: "#10b981", "entra justo": "#f59e0b", "no entra": "#94a3b8" };

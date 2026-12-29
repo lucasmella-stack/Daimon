@@ -20,6 +20,7 @@ from ..child_env import sanitized_child_environment
 from ..coding_workflow import external_roots_from_env
 from ..paths import DAIMON_ROOT
 from ..schemas import FileWriteRequest, TerminalRequest
+from ..text_files import write_text
 from ..tools import ToolError
 from ..ws_auth import authorize_websocket
 
@@ -114,7 +115,7 @@ def build_editor_router(state: AppState) -> APIRouter:
             raise HTTPException(status_code=403, detail="Acceso denegado: Path traversal") from None
         try:
             resolved.parent.mkdir(parents=True, exist_ok=True)
-            resolved.write_text(req.content, encoding="utf-8")
+            write_text(resolved, req.content)
             return {"ok": True}
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Error guardando archivo: {str(e)}") from e

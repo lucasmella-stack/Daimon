@@ -25,7 +25,7 @@ import { SelectKey } from "../components/controls";
 import { T } from "../components/ui";
 import { colors, radius } from "../theme";
 import { GroupLabel } from "./agentes/parts";
-import { repeat } from "../daimon/repeat";
+import { repeat } from "../relay/repeat";
 
 
 /** Mientras el oído baja o reinicia, se vuelve a pedir seguido. */

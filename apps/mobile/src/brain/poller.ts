@@ -1,6 +1,6 @@
 import { replyOrder } from "@daimon/core";
 
-import { LOST_MS } from "../daimon/repeat";
+import { LOST_MS } from "../relay/repeat";
 
 export interface Poller {
   /** Pide enseguida y después cada tanto; si ya andaba, sólo pide enseguida. */

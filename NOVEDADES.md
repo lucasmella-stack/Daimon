@@ -1,5 +1,26 @@
 # Novedades
 
+## Próxima
+
+En la app del móvil:
+
+- **Con poca señal, un mensaje o «Detener» ya no hacen cola.** Las pantallas preguntaban de nuevo sin esperar la respuesta
+  anterior y tapaban la conexión. Y Cerebro quedaba en «…» para siempre.
+- **Arranca con el modelo que usa tu PC.** Recién emparejado pedía el modelo local aunque no lo tuvieras, y contestaba que
+  no había ninguno encendido.
+- Cerebro dice «apagado» o «sin instalar» cuando algo no se usa. Antes decía «caído», en rojo.
+- Si un módulo no se puede prender, dice por qué.
+
+## 0.1.1-beta.6
+
+- **Daimon para Windows.** Un instalador de un clic para Windows 10 y 11, sin permiso de administrador, que después se
+  actualiza con el mismo botón. Es la primera versión: qué falta y qué cambia ahí, en la
+  [guía](docs/guides/beta.md#en-windows).
+- **Y con WSL, también de un clic.** Pone WSL, Ubuntu y Daimon si no los tenés, o usa el Ubuntu que ya usás. Ahí el botón
+  de actualizar ya no pide contraseña ni deja un comando para pegar.
+- **El ruido ya no se vuelve palabras.** Al dictar con música, teclas o silencio de fondo aparecían frases que nadie dijo:
+  a la app instalada le faltaba el detector de voz.
+
 ## 0.1.1-beta.5
 
 - **La Charla contesta.** En la app instalada le hablaba directo al modelo de tu PC: con la nube o con Claude elegidos no

@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 # Compatibilidad legacy. Antes de migrar a Windows, la receta vivía aquí:
 # un arranque con switches -Skip* por servicio y un directorio de pids propio
 # en .daimon-runtime/prod. Ahora el dueño es daimon.ps1, que arranca desde
