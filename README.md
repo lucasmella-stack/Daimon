@@ -198,7 +198,7 @@ corpora         los módulos de conocimiento      voice-packs        las voces
 
 ## Contribuir
 
-Hay [tareas para empezar](https://github.com/lucasmella-stack/Daimon/contribute), y [CONTRIBUTING.md](CONTRIBUTING.md) dice
+Hay [tareas para empezar](https://github.com/lucasmella-stack/Daimon/labels/good%20first%20issue), y [CONTRIBUTING.md](CONTRIBUTING.md) dice
 cómo levantar Daimon para tocarlo y mandar tu cambio. Un reporte claro también ayuda. Un problema de seguridad va
 [en privado](SECURITY.md), no en un issue. Acá [nos tratamos bien](CODE_OF_CONDUCT.md).
 

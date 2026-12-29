@@ -56,7 +56,7 @@ Cómo se habla todo eso está en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Mandar tu cambio
 
-1. Elegí [una tarea para empezar](https://github.com/lucasmella-stack/Daimon/contribute) y avisá ahí que la tomás. Si es una
+1. Elegí [una tarea para empezar](https://github.com/lucasmella-stack/Daimon/labels/good%20first%20issue) y avisá ahí que la tomás. Si es una
    idea tuya y es más que un arreglo chico, abrí un issue antes y lo conversamos: evita trabajo que no va a entrar.
 2. Una rama por cambio (`fix/…`, `feat/…`, `docs/…`) y una PR por tema.
 3. Corré lo de [AGENTS.md → Probar](AGENTS.md#probar) sobre lo que tocaste. En la PR corre todo cuando Lucas le da permiso:
