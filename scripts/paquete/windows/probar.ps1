@@ -7,8 +7,7 @@ param([Parameter(Mandatory)][string]$Instalador, [string]$Usuario)
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
-$repo = (Resolve-Path (Join-Path $PSScriptRoot "../../..")).Path
-$prueba = (New-Item -ItemType Directory -Force (Join-Path $repo "prueba")).FullName
+. (Join-Path $PSScriptRoot "probar-comun.ps1")
 $Instalador = (Resolve-Path $Instalador).Path
 $esAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole("Administrators")
 
@@ -58,32 +57,11 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
 
 $P = "$env:LOCALAPPDATA\daimon-app\programa"
 $python = "$P\services\host\.venv\Scripts\python.exe"
-$script:fallas = 0
 
-function Paso([string]$Que) { Write-Host "`n==> [$(Get-Date -Format HH:mm:ss)] $Que" }
-function Ver([string]$Que, [bool]$Bien, [string]$Detalle = "") {
-    if (-not $Bien) { $script:fallas++ }
-    Write-Host ("{0,-6} {1}  {2}" -f $(if ($Bien) { "bien" } else { "FALLA" }), $Que, $Detalle)
-}
-function Correr([string]$Exe, [string]$Con) {
-    # Sin `-Wait`: ese espera también a lo que el instalador deja abierto, o sea a Daimon.
-    $reloj = [Diagnostics.Stopwatch]::StartNew()
-    $proceso = Start-Process $Exe $Con -PassThru
-    $null = $proceso.Handle
-    if (-not $proceso.WaitForExit(600000)) { throw "$Exe no termina" }
-    "{0} en {1:N0} s" -f $proceso.ExitCode, $reloj.Elapsed.TotalSeconds
-}
 function Ensayar([string]$Titulo, [string[]]$Pasos) {
     $env:ENSAYO_CAPTURA = "$prueba\ventana-$Titulo.png"
     & $python -X utf8 "$repo\scripts\paquete\ensayo.py" $P @Pasos 2>&1 | Out-Host
     if ($LASTEXITCODE) { $script:fallas++ }
-}
-function Foto([string]$Nombre) {
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    $marco = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $foto = [Drawing.Bitmap]::new($marco.Width, $marco.Height)
-    [Drawing.Graphics]::FromImage($foto).CopyFromScreen($marco.Location, [Drawing.Point]::Empty, $marco.Size)
-    $foto.Save("$prueba\$Nombre.png")
 }
 function Get-Vivos { @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$P\*" }) }
 function Guardar-Registros([string]$Nombre) {
@@ -135,11 +113,7 @@ Ver "sus datos quedan" (Test-Path "$env:LOCALAPPDATA\daimon-app\datos")
 "queda: $((Get-ChildItem $P -ErrorAction Ignore).Name -join ', ')"
 "accesos directos: $((Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs", ([Environment]::GetFolderPath('Desktop')) -Filter "Daimon*").Name -join ', ')"
 
-if ($esAdmin) {
-    Paso "el antivirus de Windows"
-    & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File $Instalador -DisableRemediation | Out-Host
-    "salida $LASTEXITCODE (0: limpio)"
-}
+if ($esAdmin) { Mirar-Virus $Instalador }
 
 Paso "fallas: $script:fallas"
 exit [int]($script:fallas -gt 0)

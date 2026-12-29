@@ -74,6 +74,7 @@ function Test-NvidiaGpu {
     $cmd = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
     if (-not $cmd) { $cmd = Get-Command nvidia-smi -ErrorAction SilentlyContinue }
     if (-not $cmd) { return $false }
+    $ErrorActionPreference = "Continue"
     try {
         $salida = @(& $cmd.Source -L 2>$null)
         return (($salida -join "`n") -match "(?i)gpu")
@@ -169,6 +170,8 @@ function Show-Version {
     Write-Host ""
     Write-Host "==> $Binario --version"
     $ejecutado = $true
+    # La version la escribe por la salida de errores, y con 'Stop' PowerShell 5.1 corta ahi.
+    $ErrorActionPreference = "Continue"
     try {
         $salida = @(& $Binario --version 2>&1)
     } catch {

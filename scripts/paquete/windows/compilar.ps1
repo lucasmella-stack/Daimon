@@ -23,6 +23,20 @@ $LARGO = 260 - "C:\Users\12345678901234567890\AppData\Local\daimon-app\programa\
 
 function Paso([string]$Que) { Write-Host "==> [$(Get-Date -Format HH:mm:ss)] $Que" }
 
+# Las bibliotecas de Visual C++: un Windows recién instalado no las trae, y Microsoft deja llevarlas al lado.
+function Traer-VisualC([string]$Destino) {
+    $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+    Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\*.dll", "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.OpenMP\*.dll" |
+        Copy-Item -Destination $Destino
+}
+
+# Que un programa lea las rutas en UTF-8, que es como se las pasan. Con la página de códigos del país, en la
+# carpeta de «María José» el oído se caía y la voz no encontraba sus datos.
+function Poner-Utf8([string]$Exe) {
+    $mt = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\mt.exe" | Select-Object -Last 1
+    & $mt -nologo -manifest (Join-Path $PSScriptRoot "utf8.manifest") "-updateresource:$Exe;#1"
+}
+
 function Compilar-Ventana {
     $fijado.GetEnumerator() | Where-Object Key -like "VITE_*" | ForEach-Object { Set-Item "env:$($_.Key)" $_.Value }
     npm install -g pnpm@10 --silent
@@ -54,10 +68,8 @@ function Compilar-Oido {
         Copy-Item whisper/build/bin/Release/ggml-cpu-*.dll $oido
     }
     Copy-Item (Join-Path whisper $fijado.DETECTOR) (Join-Path $oido "detector.bin")
-    # Las bibliotecas de Visual C++: un Windows recién instalado no las trae, y Microsoft deja llevarlas al lado.
-    $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-    Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\*.dll", "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.OpenMP\*.dll" |
-        Copy-Item -Destination $oido
+    Traer-VisualC $oido
+    Poner-Utf8 (Join-Path $oido "whisper-server.exe")
     Get-ChildItem $oido | Format-Table Name, Length
 }
 
@@ -93,6 +105,8 @@ function Armar-Programa {
         ForEach-Object { Remove-Item -Recurse -Force (Join-Path $python $_) -ErrorAction Ignore }
     Get-ChildItem $python/DLLs -Include "_tkinter.pyd", "tcl*.dll", "tk*.dll" -Recurse | Remove-Item
     Get-ChildItem $python/Lib/site-packages -Directory -Recurse -Filter tests | Sort-Object { $_.FullName.Length } -Descending | Remove-Item -Recurse -Force
+    Traer-VisualC $python
+    Poner-Utf8 (Join-Path $python "python.exe")
 
     Paso "git"
     $zip = Join-Path $repo "piezas/git.zip"
@@ -106,8 +120,10 @@ function Armar-Programa {
     $env:PYTHONDONTWRITEBYTECODE = "1"
     $env:DAIMON_DATA_DIR = Join-Path $repo "piezas/datos"
     $env:DAIMON_CONFIG_DIR = Join-Path $repo "piezas/config"
-    Push-Location $arbol/services/host
-    & $python/python.exe -X utf8 $repo/scripts/paquete/comprobar.py $arbol/voice-packs
+    # Por una ruta con acentos, como la de la carpeta de mucha gente.
+    $acentos = New-Item -ItemType Junction (Join-Path $repo "piezas/María José") -Target $arbol
+    Push-Location $acentos/services/host
+    & $acentos/services/host/.venv/Scripts/python.exe -X utf8 $repo/scripts/paquete/comprobar.py $acentos/voice-packs
     Pop-Location
     & $arbol/git/cmd/git.exe --version
     Set-Content (Join-Path $arbol "VERSION") "$version $(git rev-parse --short HEAD)`n" -NoNewline
@@ -129,7 +145,9 @@ function Armar-Instalador {
         throw "el instalador de WebView2 no viene firmado por Microsoft: $($firma.Status)"
     }
     $version = (Get-Content arbol/VERSION).Split(" ")[0]
-    & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$version" "/DArbol=$repo\arbol" "/DWebView2=$webview" "/O$repo\salida" scripts/paquete/windows/daimon.iss
+    $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+    & $iscc /Qp "/DVersion=$version" "/DArbol=$repo\arbol" "/DWebView2=$webview" "/O$repo\salida" scripts/paquete/windows/daimon.iss
+    & $iscc /Qp "/DVersion=$version" "/O$repo\salida" scripts/paquete/windows/wsl.iss
     Get-ChildItem salida | ForEach-Object { "{0,8:N1} MB  {1}  {2}" -f ($_.Length / 1MB), $_.Name, (Get-FileHash $_).Hash.ToLower() }
 }
 

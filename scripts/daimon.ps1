@@ -33,6 +33,8 @@
 # `down`, y Get-NetTCPConnection no existe, así que se cae a `netstat -ano`).
 
 $ErrorActionPreference = "Stop"
+# Con PowerShell 7 instalado, el 5.1 puede heredar los módulos del otro y no encontrar los suyos (`Get-FileHash`).
+if ($PSVersionTable.PSEdition -eq "Desktop") { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
 
 $repo = Split-Path -Parent $PSScriptRoot
 $run = $env:DAIMON_RUN_DIR
@@ -49,6 +51,16 @@ if ($PAQUETE) {
 }
 # Sin esto, en Windows Python lee y escribe los archivos en la codificación vieja del sistema y no en UTF-8.
 $env:PYTHONUTF8 = "1"
+# Y sin esto se lee mal lo que contesta: una carpeta «María José» llegaba como «MarÃ­a JosÃ©».
+try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { Write-Verbose "sin consola" }
+
+# Lo que contesta un programa, sin sus quejas. Con «Stop», PowerShell 5.1 corta a la primera línea que un programa
+# escribe por la salida de errores, aunque esté tapada.
+function Get-ProgramOutput {
+    param([string]$Exe, [string[]]$Argumentos)
+    $ErrorActionPreference = "Continue"
+    return @(& $Exe @Argumentos 2>$null)
+}
 
 # Para relanzar los .ps1 de cada servicio con el mismo motor que nos invocó
 # (powershell.exe en 5.1, pwsh en 7). Usar "pwsh" a secas rompería en una
@@ -264,7 +276,7 @@ function Get-RagProfile {
     $vram = -1
     if ($nvidia) {
         try {
-            $salida = @(& $nvidia.Source --query-gpu=memory.free --format=csv,noheader,nounits 2>$null)
+            $salida = @(Get-ProgramOutput $nvidia.Source @("--query-gpu=memory.free", "--format=csv,noheader,nounits"))
             if ($salida.Count -gt 0) {
                 $digitos = ([string]$salida[0]) -replace '[^0-9]', ''
                 if ($digitos) { $vram = [int]$digitos }
@@ -464,6 +476,7 @@ function Get-OllamaPort {
 }
 
 function Get-OllamaLoaded {
+    if ((Get-OllamaUrl) -match '//(127\.0\.0\.1|localhost)' -and -not (Test-Listening (Get-OllamaPort))) { return @() }
     try {
         $ps = Invoke-RestMethod -TimeoutSec 3 -Uri ((Get-OllamaUrl) + "/api/ps")
         return @($ps.models | ForEach-Object { $_.name })
@@ -679,30 +692,14 @@ function Get-ServiceProblem {
 # ---------------------------------------------------------------------------
 # Puertos y procesos
 # ---------------------------------------------------------------------------
-# Get-NetTCPConnection es lo correcto en Windows, pero no existe en PowerShell
+# De quién es un puerto lo dice Get-NetTCPConnection, que no existe en PowerShell
 # sobre Linux (donde igual queremos poder correr `status`) ni en algunos
 # Windows recortados: ahí se cae a `netstat -ano`. El parseo no depende del
 # idioma del sistema: un socket que escucha tiene la dirección remota vacía
 # (0.0.0.0:0 / 0.0.0.0:* / [::]:0 / *:*).
-function Test-TcpConnect {
-    param([int]$Port)
-    $cliente = $null
-    try {
-        $cliente = New-Object System.Net.Sockets.TcpClient
-        $espera = $cliente.BeginConnect("127.0.0.1", $Port, $null, $null)
-        if (-not $espera.AsyncWaitHandle.WaitOne(300)) { return $false }
-        $cliente.EndConnect($espera)
-        return $true
-    } catch {
-        return $false
-    } finally {
-        if ($cliente) { $cliente.Close() }
-    }
-}
-
 function Get-NetstatLines {
     try {
-        return @(& netstat -ano 2>$null)
+        return @(Get-ProgramOutput "netstat" @("-ano"))
     } catch {
         return @()
     }
@@ -736,29 +733,18 @@ function Find-NetstatListener {
     return $false
 }
 
+# Milisegundos. Get-NetTCPConnection tarda segundos en cargar y con el puerto cerrado da error; conectarse a un
+# puerto cerrado, en Windows, son dos segundos. `status` llegó a tardar 49.
 function Test-Listening {
     param([int]$Port)
     if ($Port -le 0) { return $false }
-    if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
-        try {
-            $conexion = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Stop |
-                Select-Object -First 1
-            if ($conexion) { return $true }
-            return $false
-        } catch {
-            # Sin permisos o cmdlet roto: se intenta netstat antes de mentir.
-        }
-    }
-    $lineas = Get-NetstatLines
-    if ($lineas.Count -eq 0) { return (Test-TcpConnect $Port) }
-    $resultado = Find-NetstatListener -Port $Port
-    if ($resultado -is [bool]) { return $resultado }
-    return $true
+    $red = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties()
+    return (@($red.GetActiveTcpListeners() | Where-Object { $_.Port -eq $Port }).Count -gt 0)
 }
 
 function Get-OwnerPid {
     param([int]$Port)
-    if ($Port -le 0) { return $null }
+    if (-not (Test-Listening $Port)) { return $null }
     if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
         try {
             $conexion = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Stop |
@@ -766,7 +752,7 @@ function Get-OwnerPid {
             if ($conexion) { return [int]$conexion.OwningProcess }
             return $null
         } catch {
-            # Igual que en Test-Listening: se intenta netstat.
+            # Sin permisos o cmdlet roto: se intenta netstat.
         }
     }
     if ((Get-NetstatLines).Count -eq 0) { return $null }
@@ -868,10 +854,14 @@ function Invoke-DataDir {
     if ($explicito) { $env:DAIMON_DATA_DIR = $explicito }
     $salida = @()
     $codigo = 1
+    $ErrorActionPreference = "Continue"  # como en Get-ProgramOutput: acá las quejas se guardan
     Push-Location (Join-Path $repo "services/host")
     try {
-        $salida = @(& $Python -m daimon_host.datos @Argumentos 2> $Registro)
+        $todo = @(& $Python -m daimon_host.datos @Argumentos 2>&1)
         $codigo = $LASTEXITCODE
+        $salida = @($todo | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] })
+        $avisos = @($todo | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | ForEach-Object { $_.ToString() })
+        [IO.File]::WriteAllLines($Registro, [string[]]$avisos)
     } catch {
         $codigo = 1
     } finally {
@@ -925,8 +915,10 @@ function Start-Background {
         }
     }
     $proceso = $null
+    $opcionales = @{}
+    if ($ArgumentList) { $opcionales["ArgumentList"] = $ArgumentList }  # 5.1 no acepta la lista vacía
     try {
-        $proceso = Start-Process -FilePath $FilePath -ArgumentList $ArgumentList `
+        $proceso = Start-Process -FilePath $FilePath @opcionales `
             -WorkingDirectory $WorkingDirectory -WindowStyle Hidden `
             -RedirectStandardOutput $salida -RedirectStandardError $errores -PassThru
     } catch {
@@ -964,8 +956,8 @@ function Start-One {
     if ($Svc -eq "llm" -and (Resolve-LlmProvider) -eq "ollama") {
         # Nunca los dos, pero `up` no mata: un llama-server vivo puede ser de una
         # prueba o de alguien a mano. Se avisa con el comando que lo para.
-        $viejos = @(Get-ServicePids "llm")
-        if ($viejos.Count -gt 0) {
+        $viejos = Get-ServicePids "llm"
+        if ($viejos) {
             Write-Host ("  AVISO: sigue vivo un llama-server (PID " + ($viejos -join " ") + ") y el modelo local es de Ollama:")
             Write-Host '         para pararlo: $env:DAIMON_SERVICES="llm"; $env:DAIMON_LLM_PROVIDER="llama-server"; scripts/daimon.ps1 down'
         }
@@ -1386,6 +1378,12 @@ function Test-OwnService {
     return (Test-ServiceCommand $Svc $linea (Get-PortOf $Svc))
 }
 
+function Invoke-Taskkill {
+    param([int]$Proceso)
+    $ErrorActionPreference = "Continue"  # se queja por la salida de errores si un hijo ya se había ido
+    & taskkill /T /F /PID $Proceso 2>&1 | ForEach-Object { Write-Host ("    " + $_) }
+}
+
 function Invoke-Down {
     Write-Host "Parando Daimon…"
     # Ollama no se para (no es de Daimon), pero lo que cargó el chat sale de memoria.
@@ -1402,7 +1400,7 @@ function Invoke-Down {
                 continue
             }
             try {
-                & taskkill /T /F /PID $dueno 2>&1 | ForEach-Object { Write-Host ("    " + $_) }
+                Invoke-Taskkill $dueno
                 if ($LASTEXITCODE -eq 0) {
                     Write-Host "  $(Get-Label $svc) parado (PID $dueno)"
                 } else {
@@ -1604,7 +1602,7 @@ function Stop-OneService {
         return 1
     }
     try {
-        & taskkill /T /F /PID $dueno 2>&1 | ForEach-Object { Write-Host ("    " + $_) }
+        Invoke-Taskkill $dueno
     } catch {
         Write-Host "  ${label}: no pude matar el PID $dueno — $($_.Exception.Message)"
     }
@@ -1713,7 +1711,7 @@ function Initialize-StartEnvironment {
         $mismemScript = Join-Path $PSScriptRoot "mismem_env.py"
         if (Test-Path $mismemScript) {
             $lineas = @()
-            try { $lineas = @(& $python $mismemScript 2>$null) } catch { $lineas = @() }
+            try { $lineas = @(Get-ProgramOutput $python @($mismemScript)) } catch { $lineas = @() }
             if ($lineas.Count -ge 2 -and $lineas[1]) {
                 $env:DAIMON_MISMEM_URL = [string]$lineas[0]
                 $env:DAIMON_MISMEM_AUTH = [string]$lineas[1]
