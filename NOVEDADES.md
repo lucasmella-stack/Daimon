@@ -2,6 +2,9 @@
 
 ## Próxima
 
+- **Un agente ve el resultado de lo que acaba de corregir.** Si cambiaba un archivo de Python dos veces en el mismo segundo,
+  sus pruebas corrían la versión anterior y seguían en rojo.
+
 En la app del móvil:
 
 - **Con poca señal, un mensaje o «Detener» ya no hacen cola.** Las pantallas preguntaban de nuevo sin esperar la respuesta

@@ -1,8 +1,11 @@
-"""Guardar un archivo de la persona no le cambia los finales de línea (29/12: Daimon se instala en Windows)."""
+"""Guardar un archivo de la persona no le cambia los finales de línea (29/12: Daimon se instala en Windows), y si es de
+Python corre lo nuevo."""
 
 from __future__ import annotations
 
 import asyncio
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -47,3 +50,14 @@ def test_el_agente_no_cambia_las_lineas_que_no_toca(tmp_path: Path, tool: str, a
     said = asyncio.run(WorkspaceTools(root=tmp_path).call(tool, {"path": "notas.txt", **args}))
     assert said.startswith("ok"), said
     assert path.read_bytes() == after
+
+
+def test_dos_ediciones_en_el_mismo_segundo_corren_la_ultima(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Visto en una máquina rápida (29/12): el agente ya había arreglado el archivo y su prueba seguía en rojo."""
+    monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
+    ran = []
+    for value in (3, 2, 5, 4):
+        write_text(tmp_path / "m.py", f"value = {value}\n")
+        command = [sys.executable, "-c", "import m; print(m.value)"]
+        ran.append(subprocess.run(command, cwd=tmp_path, capture_output=True, text=True, check=True).stdout.strip())
+    assert ran == ["3", "2", "5", "4"]
