@@ -9,6 +9,7 @@ import asyncio
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -738,6 +739,26 @@ def test_el_lanzador_por_renglones_entrega_cada_uno_cuando_llega_y_mata_al_vence
     # Al vencer el tiempo el proceso no queda vivo de fondo.
     with pytest.raises(ProcessLookupError):
         os.kill(int(got[0]), 0)
+
+
+@pytest.mark.parametrize("runner", ["_default_cli_runner", "_default_cli_line_runner"])
+def test_cortar_a_un_cli_no_frena_lo_demas(monkeypatch, tmp_path, runner):
+    """En Windows cortar es correr otro programa: en el hilo de todos, nada más contestaba mientras tanto."""
+    from daimon_host.agent_runtime import _base
+
+    kill, en_el_principal = _base.kill_tree, []
+
+    def espia(pid):
+        en_el_principal.append(threading.current_thread() is threading.main_thread())
+        kill(pid)
+
+    monkeypatch.setattr(_base, "kill_tree", espia)
+    renglones = [lambda _line: None] if "line" in runner else []
+    with pytest.raises(TimeoutError):
+        asyncio.run(
+            getattr(_base, runner)([sys.executable, "-c", "import time; time.sleep(30)"], tmp_path, {}, 0.3, *renglones)
+        )
+    assert en_el_principal == [False]
 
 
 def test_contestar_leyendo_una_carpeta_personal_devuelve_la_respuesta(monkeypatch, tmp_path):

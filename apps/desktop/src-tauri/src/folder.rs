@@ -32,8 +32,7 @@ pub fn starting_dir(candidate: Option<&str>, home: Option<PathBuf>) -> Option<Pa
 #[tauri::command]
 pub async fn pick_folder(title: Option<String>, start_in: Option<String>) -> Result<Option<String>, String> {
     let mut dialog = rfd::AsyncFileDialog::new().set_title(title.unwrap_or_else(|| "Elegí una carpeta".into()));
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
-    if let Some(dir) = starting_dir(start_in.as_deref(), home.map(PathBuf::from)) {
+    if let Some(dir) = starting_dir(start_in.as_deref(), std::env::home_dir()) {
         dialog = dialog.set_directory(dir);
     }
     let started = Instant::now();

@@ -11,6 +11,9 @@ $ErrorActionPreference = "Stop"
 $Instalador = (Resolve-Path $Instalador).Path
 $esAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole("Administrators")
 
+$modulos = "$env:ProgramFiles\WindowsPowerShell\Modules"
+$losDeWindows = "$modulos;$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"
+
 if ($esAdmin) {
     # Las que instala Visual C++ y un Windows nuevo no trae: si Daimon las necesita, tiene que llevarlas él.
     foreach ($nombre in "vcruntime140", "vcruntime140_1", "msvcp140", "msvcp140_1", "msvcp140_2", "concrt140", "vcomp140") {
@@ -22,6 +25,13 @@ if ($esAdmin) {
         }
     }
     "sin Visual C++: quedan $(@(Get-ChildItem "$env:SystemRoot\System32\*140*.dll" | Where-Object Name -notlike '*clr0400*').Name -join ', ')"
+    # Y los módulos de PowerShell que trae Windows: esta máquina tiene cientos más.
+    Rename-Item $modulos "Modules.guardados"
+    New-Item -ItemType Directory $modulos | Out-Null
+    foreach ($modulo in "Microsoft.PowerShell.Operation.Validation", "PackageManagement", "Pester", "PowerShellGet", "PSReadline") {
+        Copy-Item "$modulos.guardados\$modulo" $modulos -Recurse -ErrorAction Ignore
+    }
+    [Environment]::SetEnvironmentVariable("PSModulePath", $losDeWindows, "Machine")
 }
 
 if ($Usuario) {
@@ -52,8 +62,7 @@ $env:LOCALAPPDATA = "$casa\AppData\Local"
 $env:APPDATA = "$casa\AppData\Roaming"
 $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Temp").FullName
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
-# Esta máquina trae cientos de módulos de PowerShell, y cada arranque los recorre todos: una persona no los tiene.
-$env:PSModulePath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
+$env:PSModulePath = $losDeWindows
 # Para poder escribir en la ventana desde ensayo.py.
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
 

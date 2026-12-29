@@ -82,7 +82,10 @@ def _tree(pid: int, children: dict[int, list[int]]) -> list[int]:
 
 
 def _windows_rss(pid: int) -> int:
-    import psutil  # viene con el Daimon instalado (extra `workbench`)
+    try:
+        import psutil
+    except ImportError:  # viene con el Daimon instalado (extra `workbench`); en un clon puede faltar
+        return 0
 
     used = 0
     with contextlib.suppress(psutil.Error):

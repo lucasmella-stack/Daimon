@@ -97,6 +97,13 @@ def test_encuentra_los_argumentos_de_un_programa_vivo() -> None:
         process.wait()
 
 
+def test_en_windows_sin_psutil_no_se_cae_quien_pregunta(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Un clon puede no tenerlo, y con esto se arma la pantalla del oído.
+    monkeypatch.setattr(procesos, "is_windows", lambda: True)
+    monkeypatch.setitem(sys.modules, "psutil", None)
+    assert procesos.command_lines("whisper-server") == []
+
+
 def test_en_windows_los_scripts_corren_con_el_powershell_que_ya_viene(monkeypatch: pytest.MonkeyPatch) -> None:
     root = Path("raiz")
     monkeypatch.setattr(procesos, "is_windows", lambda: True)

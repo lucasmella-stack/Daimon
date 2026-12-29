@@ -55,26 +55,48 @@ fn hidden(program: impl AsRef<std::ffi::OsStr>, root: &Path, log: &str) -> std::
     Ok(command)
 }
 
-fn prepare(root: &Path, home: &Path) -> std::io::Result<()> {
+/// Deja la carpeta lista para esta versión y devuelve la que había. De a una: con dos clics seguidos en el ícono,
+/// la segunda espera y encuentra todo hecho, en vez de escribir otros puertos y otra clave encima.
+fn prepare(root: &Path, home: &Path) -> std::io::Result<String> {
+    let _turn = {
+        let lock = lock_file(root, "preparar.lock")?;
+        lock.lock()?;
+        lock
+    };
+    let read = |name: &str| std::fs::read_to_string(root.join(name)).unwrap_or_default();
+    let before = read(READY);
+    if before == read("VERSION") {
+        return Ok(before);
+    }
     let env_file = root.join(ENV_FILE);
     if !env_file.exists() {
-        let mut first = hidden(root.join(PYTHON), root, "puertos.log")?;
-        first.arg("scripts/entorno-paquete.py").arg(env_file).arg(home);
-        finish(first.arg(root.join("tools").join("whisper").join("Release").join("whisper-server.exe")))?;
+        let whisper = root.join("tools").join("whisper").join("Release").join("whisper-server.exe");
+        finish(root, "puertos.log", |first| first.arg("scripts/entorno-paquete.py").arg(env_file).arg(home).arg(whisper))?;
     }
-    finish(hidden(root.join(PYTHON), root, "preparar.log")?.args(["scripts/setup-workbench.py", "--no-prompt"]))?;
-    std::fs::copy(root.join("VERSION"), root.join(READY)).map(|_| ())
+    finish(root, "preparar.log", |setup| setup.args(["scripts/setup-workbench.py", "--no-prompt"]))?;
+    std::fs::copy(root.join("VERSION"), root.join(READY))?;
+    Ok(before)
 }
 
-fn finish(command: &mut Command) -> std::io::Result<()> {
-    let status = command.status()?;
-    if status.success() { Ok(()) } else { Err(std::io::Error::other(status.to_string())) }
+/// Corre un paso con el Python de Daimon. Si falla, el error es lo último que dijo.
+fn finish(root: &Path, log: &str, step: impl FnOnce(&mut Command) -> &mut Command) -> std::io::Result<()> {
+    let status = step(&mut hidden(root.join(PYTHON), root, log)?).status()?;
+    if status.success() {
+        return Ok(());
+    }
+    let said = std::fs::read(root.join(RUN).join(log)).unwrap_or_default();
+    let last = String::from_utf8_lossy(&said).lines().map(str::trim).rfind(|line| !line.is_empty()).map(str::to_owned);
+    Err(std::io::Error::other(last.unwrap_or_else(|| status.to_string())))
+}
+
+fn lock_file(root: &Path, name: &str) -> std::io::Result<std::fs::File> {
+    std::fs::create_dir_all(root.join(RUN))?;
+    std::fs::File::options().create(true).append(true).open(root.join(RUN).join(name))
 }
 
 /// Prende los servicios sin esperarlos. Con otro arranque en marcha no hace nada: dos a la vez se pisan.
 fn start_services(root: &Path) -> std::io::Result<()> {
-    std::fs::create_dir_all(root.join(RUN))?;
-    let lock = std::fs::File::create(root.join(RUN).join("desktop-start.lock"))?;
+    let lock = lock_file(root, "desktop-start.lock")?;
     if matches!(lock.try_lock(), Err(std::fs::TryLockError::WouldBlock)) {
         return Ok(());
     }
@@ -93,31 +115,28 @@ pub fn open() {
     let Some(root) = std::env::current_exe().ok().and_then(|exe| installed(&exe)) else { return };
     let home = root.parent().unwrap_or(&root);
     std::env::set_var("DAIMON_PIPER_MODELS_DIR", home.join("voces"));
+    let before = prepare(&root, home).unwrap_or_else(|error| {
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title("Daimon")
+            .set_description(format!(
+                "Daimon no pudo prepararse ({error}). Abrilo de nuevo; si sigue igual, reinstalalo desde daimon.soy."
+            ))
+            .show();
+        std::process::exit(1);
+    });
     let read = |name: &str| std::fs::read_to_string(root.join(name)).unwrap_or_default();
-    let (version, before) = (read("VERSION"), read(READY));
-    if before != version {
-        if let Err(error) = prepare(&root, home) {
-            rfd::MessageDialog::new()
-                .set_level(rfd::MessageLevel::Error)
-                .set_title("Daimon")
-                .set_description(format!(
-                    "Daimon no pudo prepararse ({error}). Abrilo de nuevo; si sigue igual, reinstalalo desde daimon.soy."
-                ))
-                .show();
-            std::process::exit(1);
-        }
-    }
-    if let Err(error) = start_services(&root) {
-        eprintln!("No se pudieron prender los servicios: {error}");
-    }
     let env_file = read(ENV_FILE);
     let ports = ports(&env_file);
     for (key, port) in &ports {
         std::env::set_var(key, port);
     }
+    if let Err(error) = start_services(&root) {
+        eprintln!("No se pudieron prender los servicios: {error}");
+    }
     // Recién actualizada, la ventana no recuerda qué modelo estaba elegido: sin el motor muestra otro.
     let host = ports.iter().find(|(key, _)| *key == "DAIMON_HOST_PYTHON_PORT").and_then(|(_, port)| port.parse().ok());
-    if let (false, Some(port)) = (before.is_empty() || before == version, host) {
+    if let (false, Some(port)) = (before.is_empty() || before == read("VERSION"), host) {
         let limit = Instant::now() + Duration::from_secs(20);
         while !answers(port) && Instant::now() < limit {
             std::thread::sleep(Duration::from_millis(200));
@@ -127,6 +146,8 @@ pub fn open() {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
+    use super::prepare;
     use super::{answers, hidden, installed, ports};
     use std::io::{Read, Write};
 
@@ -141,6 +162,47 @@ mod tests {
         std::fs::write(folder.join("VERSION"), "1").unwrap();
         assert_eq!(installed(&exe).as_deref(), Some(folder.as_path()));
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// El programa instalado, con `sh` en el lugar de su Python: cada paso es un guion de mentira.
+    #[cfg(unix)]
+    fn mentira(name: &str, steps: &[(&str, &str)]) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!("daimon-{name}-{}", std::process::id()));
+        let python = root.join(super::PYTHON);
+        std::fs::create_dir_all(python.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(root.join("scripts")).unwrap();
+        std::os::unix::fs::symlink("/bin/sh", python).unwrap();
+        std::fs::write(root.join("VERSION"), "2").unwrap();
+        for (step, code) in steps {
+            std::fs::write(root.join("scripts").join(step), code).unwrap();
+        }
+        root
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn con_dos_clics_seguidos_se_prepara_una_sola_vez() {
+        let first = "echo puertos >> pasos; sleep 0.2; echo > \"$1\"";
+        let root = mentira("dos-clics", &[("entorno-paquete.py", first), ("setup-workbench.py", "echo claves >> pasos; sleep 0.2")]);
+        let mut before = std::thread::scope(|scope| {
+            let clicks = [(); 2].map(|()| scope.spawn(|| prepare(&root, &root).unwrap()));
+            clicks.map(|click| click.join().unwrap())
+        });
+        before.sort();
+        assert_eq!(before, ["", "2"], "la segunda ya la encuentra lista");
+        assert_eq!(std::fs::read_to_string(root.join("pasos")).unwrap(), "puertos\nclaves\n");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn si_no_se_puede_preparar_dice_por_que() {
+        let fails = "echo preparando; echo 'OSError: no queda lugar en el disco'; echo; exit 3";
+        let root = mentira("sin-lugar", &[("entorno-paquete.py", fails)]);
+        assert_eq!(prepare(&root, &root).unwrap_err().to_string(), "OSError: no queda lugar en el disco");
+        std::fs::write(root.join("scripts/entorno-paquete.py"), "exit 3").unwrap();
+        assert_eq!(prepare(&root, &root).unwrap_err().to_string(), "exit status: 3");
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

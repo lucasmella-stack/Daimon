@@ -256,7 +256,11 @@ class AppUpdater:
             raise UpdateError("Empezó una tarea mientras se bajaba. Cuando termine, actualizá.")
         if is_windows():
             # El instalador apaga este host, reemplaza el programa y abre la versión nueva.
-            start_detached([str(package), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], cwd=package.parent)
+            try:
+                start_detached([str(package), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], cwd=package.parent)
+            except OSError as exc:
+                logger.warning("actualizar: el instalador no arrancó (%s)", exc)
+                raise UpdateError("Windows no dejó abrir el instalador. Bajá la versión nueva de daimon.soy.") from exc
             return True
         by_hand = f"sudo apt install '{package}' && setsid -f daimon reabrir"
         install = ["/usr/bin/apt-get", "-y", "-o", "DPkg::Lock::Timeout=120", "install", str(package)]

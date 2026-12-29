@@ -3,6 +3,9 @@
 param([Parameter(Mandatory)][string]$Programa)
 
 $ErrorActionPreference = "SilentlyContinue"
+# Sólo los que usa: buscar los demás tarda (ver daimon.ps1).
+Import-Module Microsoft.PowerShell.Management, Microsoft.PowerShell.Utility, CimCmdlets
+$PSModuleAutoLoadingPreference = "None"
 $Programa = $Programa.TrimEnd("\")
 $lanzador = Join-Path $Programa "scripts\daimon.ps1"
 if (Test-Path $lanzador) {

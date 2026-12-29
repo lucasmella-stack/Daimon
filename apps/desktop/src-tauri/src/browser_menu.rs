@@ -53,16 +53,12 @@ fn remember_file(path: &Path) -> Result<Url, String> {
     Ok(url)
 }
 
-fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from)
-}
-
 /// Elegir un HTML de la compu. Devuelve su dirección `file://`, o `None` si se canceló.
 #[tauri::command]
 pub async fn browser_pick_html(webview: tauri::Webview) -> Result<Option<String>, String> {
     screen::only_from_main(webview.label())?;
     let mut dialog = rfd::AsyncFileDialog::new().set_title("Abrir archivo HTML").add_filter("HTML", &["html", "htm", "xhtml"]);
-    if let Some(dir) = folder::starting_dir(None, home()) {
+    if let Some(dir) = folder::starting_dir(None, std::env::home_dir()) {
         dialog = dialog.set_directory(dir);
     }
     match dialog.pick_file().await {
@@ -166,7 +162,7 @@ pub async fn browser_save_capture(webview: tauri::Webview, app: AppHandle) -> Re
     };
     let mut dialog = rfd::AsyncFileDialog::new().set_title("Guardar captura").set_file_name(name).add_filter("PNG", &["png"]);
     let pictures = app.path().picture_dir().ok();
-    if let Some(dir) = folder::starting_dir(pictures.as_deref().and_then(Path::to_str), home()) {
+    if let Some(dir) = folder::starting_dir(pictures.as_deref().and_then(Path::to_str), std::env::home_dir()) {
         dialog = dialog.set_directory(dir);
     }
     let Some(file) = dialog.save_file().await else { return Ok(None) };

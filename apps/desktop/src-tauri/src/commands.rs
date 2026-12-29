@@ -211,9 +211,8 @@ pub fn approval_available(webview: tauri::Webview) -> Result<(), String> {
 }
 
 pub fn leer_clave_del_entorno() -> Result<String, String> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
     let appdata = std::env::var_os("APPDATA");
-    let path = approval_key_path(appdata.as_deref(), home.as_deref().map(Path::new))
+    let path = approval_key_path(appdata.as_deref(), std::env::home_dir().as_deref())
         .ok_or_else(|| "No hay carpeta de configuración para la clave de aprobación.".to_string())?;
     read_approval_key(&path)
 }

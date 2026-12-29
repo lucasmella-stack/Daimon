@@ -27,7 +27,8 @@ Es la primera versión para Windows, y hay cosas distintas:
 
 - **Lo que corre un agente no va encerrado.** En Linux, un comando de un agente sólo escribe en su copia del proyecto y no
   ve tus claves. En Windows corre con tus mismos permisos: mirá lo que aprobás.
-- Sin probar todavía ahí: el micrófono, Alt+Z / Alt+X / Alt+C, el móvil y tu suscripción de Claude, Codex o Gemini.
+- Sin probar todavía ahí: el micrófono, Alt+Z / Alt+X / Alt+C, el móvil y tu suscripción de Claude, Codex o Gemini. Y
+  se probó en el Windows de ahora, no en Windows 10.
 
 ### Con WSL
 

@@ -532,6 +532,12 @@ def test_el_detector_se_encuentra_solo_en_la_carpeta_de_modelos(repo_falso: Path
     assert recibido[recibido.index("-vm") + 1] == str(detector)
 
 
+def test_un_detector_de_la_carpeta_actual_no_se_usa(repo_falso: Path, tmp_path: Path) -> None:
+    (tmp_path / "detector.bin").write_bytes(b"cualquier cosa")
+    hecho = _bash_con_funciones(repo_falso, f'cd "{tmp_path}"; resolve_whisper_vad', {"HOME": str(tmp_path / "casa")})
+    assert (hecho.returncode, hecho.stdout) == (0, ""), hecho
+
+
 # --- RAG ligero: perfil automático y servicio `embed` -----------
 #
 # embeddinggemma-2 es el único embedder que Daimon arranca: lo sirve el servicio
@@ -1064,6 +1070,10 @@ def test_status_sigue_reportando_suyo_el_preview_del_shell(repo_falso: Path) -> 
 
         assert "up" in linea_shell, salida
         assert "la app: http://127.0.0.1:5273/" in salida
+
+        # La instalada tiene su ventana: lo que haya en ese puerto es de un clon.
+        (repo_falso / "PAQUETE").touch()
+        assert "la app:" not in _status(repo_falso, {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"})
     finally:
         propio.kill()
 

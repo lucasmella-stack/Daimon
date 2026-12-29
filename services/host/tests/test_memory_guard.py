@@ -221,6 +221,13 @@ def test_the_scripts_of_these_tests_cannot_hurt_the_machine_that_runs_them():
     assert TECHO_DEL_SCRIPT_MB <= 1024 and f"< {TECHO_DEL_SCRIPT_MB}" in COME_MEMORIA
 
 
+def test_on_windows_without_psutil_commands_still_run(monkeypatch):
+    """It comes with the installed app; a clone may lack it, and every command failed because of that."""
+    monkeypatch.setattr(memory_guard, "is_windows", lambda: True)
+    monkeypatch.setitem(sys.modules, "psutil", None)
+    assert tree_rss_bytes(os.getpid()) == 0
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="compara las dos maneras de medir")
 def test_the_way_windows_measures_gives_the_same_as_proc():
     hijo = subprocess.Popen([sys.executable, "-c", "import time; x = b'x' * 60_000_000; time.sleep(30)"])

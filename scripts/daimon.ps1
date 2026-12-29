@@ -35,6 +35,10 @@
 $ErrorActionPreference = "Stop"
 # Con PowerShell 7 instalado, el 5.1 puede heredar los módulos del otro y no encontrar los suyos (`Get-FileHash`).
 if ($PSVersionTable.PSEdition -eq "Desktop") { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
+# Los módulos que usa, y ninguno más: por un programa que no está (`nvidia-smi`, `llama-server`) PowerShell abre todos
+# los instalados, a ver si alguno trae ese comando. Donde nadie la usó nunca, eran 20 segundos en cada arranque.
+Import-Module Microsoft.PowerShell.Management, Microsoft.PowerShell.Utility, NetTCPIP, CimCmdlets -ErrorAction SilentlyContinue
+$PSModuleAutoLoadingPreference = "None"
 
 $repo = Split-Path -Parent $PSScriptRoot
 $run = $env:DAIMON_RUN_DIR
@@ -564,6 +568,7 @@ function Get-LlmSetting {
     if ((Test-NucleoOn) -and $codigo -and (Test-Path $codigo)) { $config = $codigo }
     $valor = Get-FileValue $config $Clave
     if (-not $valor) { $valor = [Environment]::GetEnvironmentVariable($Clave) }
+    if ($valor) { $valor = $valor.Replace('${HOME}', $HOME).Replace('$HOME', $HOME) }
     return $valor
 }
 
@@ -1552,7 +1557,7 @@ function Invoke-Status {
     Write-Host ("  modelo de oído: " + (Resolve-WhisperModel))
     # Con el shell en manos de un proceso ajeno, la URL señalaría la web de
     # otro proyecto: no imprimirla.
-    if (-not $shellAjeno -and (Test-Listening (Get-PortOf "shell"))) {
+    if (-not $shellAjeno -and -not $PAQUETE -and (Test-Listening (Get-PortOf "shell"))) {
         Write-Host ""
         Write-Host ("  la app: http://127.0.0.1:" + (Get-PortOf "shell") + "/")
     }

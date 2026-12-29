@@ -131,8 +131,10 @@ def _alive_windows(pid: int) -> bool:
 def command_lines(program: str, proc: Path = Path("/proc")) -> list[list[str]]:
     """Con qué argumentos corre cada `program` vivo (el primero es el programa)."""
     if is_windows():
-        import psutil  # viene con el Daimon instalado (extra `workbench`)
-
+        try:
+            import psutil  # viene con el Daimon instalado (extra `workbench`); en un clon puede faltar
+        except ImportError:
+            return []
         found = []
         for process in psutil.process_iter(["name", "cmdline"]):
             if (process.info["name"] or "").lower() == f"{program}.exe":

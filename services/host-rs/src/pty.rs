@@ -210,10 +210,9 @@ pub(crate) struct PtyQuery {
 /// (`DAIMON_EXTERNAL_ROOTS`, separadas como el PATH: `:`, o `;` en Windows; por defecto la carpeta
 /// personal). Una entrada relativa se descarta: querría decir «cualquier lado».
 pub(crate) fn external_roots() -> Vec<PathBuf> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
     roots_from(
         &std::env::var("DAIMON_EXTERNAL_ROOTS").unwrap_or_default(),
-        home.map(PathBuf::from),
+        std::env::home_dir(),
     )
 }
 
@@ -228,11 +227,16 @@ fn roots_from(raw: &str, home: Option<PathBuf>) -> Vec<PathBuf> {
     home.filter(|home| home.is_absolute()).into_iter().collect()
 }
 
-/// `canonicalize` en Windows contesta `\\?\C:\…`: así PowerShell no abre la carpeta como la de un disco.
+/// `canonicalize` en Windows contesta `\\?\C:\…`, y `\\?\UNC\servidor\…` si es de la red: así PowerShell no abre la
+/// carpeta como la de un disco.
 fn without_prefix(folder: PathBuf) -> PathBuf {
-    match folder.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
-        Some(plain) if !plain.starts_with("UNC") => PathBuf::from(plain),
-        _ => folder,
+    let Some(plain) = folder.to_str().and_then(|text| text.strip_prefix(r"\\?\")) else {
+        return folder;
+    };
+    match plain.strip_prefix(r"UNC\") {
+        Some(share) => PathBuf::from(format!(r"\\{share}")),
+        None if plain.get(1..2) == Some(":") => PathBuf::from(plain),
+        None => folder,
     }
 }
 
@@ -567,8 +571,10 @@ mod tests {
         assert_eq!(plain(r"\\?\C:\Users\Ana"), PathBuf::from(r"C:\Users\Ana"));
         assert_eq!(
             plain(r"\\?\UNC\casa\fotos"),
-            PathBuf::from(r"\\?\UNC\casa\fotos")
+            PathBuf::from(r"\\casa\fotos")
         );
+        let volume = r"\\?\Volume{9b1f}\fotos";
+        assert_eq!(plain(volume), PathBuf::from(volume));
         assert_eq!(plain("/home/ana"), PathBuf::from("/home/ana"));
     }
 

@@ -114,6 +114,20 @@ def test_en_windows_baja_el_instalador_y_el_hace_el_resto(monkeypatch, tmp_path)
     assert github.asked[-1].endswith("/daimon-windows-x64.exe") and calls == [] and reopened == []
 
 
+def test_si_windows_no_deja_abrir_el_instalador_no_culpa_a_la_conexion(monkeypatch):
+    # El antivirus o el control de aplicaciones: la bajada ya había terminado bien.
+    def blocked(args, cwd) -> int:
+        raise OSError("[WinError 4551] Una directiva de control de aplicaciones bloqueó este archivo")
+
+    monkeypatch.setattr(app_update, "is_windows", lambda: True)
+    monkeypatch.setattr(app_update, "start_detached", blocked)
+    updater, _, _ = _updater(GitHub(sums=f"{SUM}  daimon-windows-x64.exe\n"))
+    updater.status()
+    updater.start()
+
+    assert "Windows no dejó abrir el instalador" in _settle(updater)["error"]
+
+
 def test_adentro_de_windows_no_hay_quien_pida_la_contrasena_y_se_instala_igual(monkeypatch, tmp_path):
     wsl = tmp_path / "wsl.exe"
     wsl.touch()

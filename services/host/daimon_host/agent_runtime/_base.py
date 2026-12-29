@@ -60,7 +60,7 @@ async def _default_cli_runner(args: list[str], cwd: Path, env: dict[str, str], t
     try:
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
     except (TimeoutError, asyncio.CancelledError):
-        kill_tree(process.pid)
+        await asyncio.to_thread(kill_tree, process.pid)  # en Windows es otro programa, y tarda
         await process.wait()
         raise
     return (
@@ -127,7 +127,7 @@ async def _default_cli_line_runner(
         _, stderr = await asyncio.wait_for(asyncio.gather(read_lines(), read_errors()), timeout=timeout)
         await asyncio.wait_for(process.wait(), timeout=10)
     except (TimeoutError, asyncio.CancelledError):
-        kill_tree(process.pid)
+        await asyncio.to_thread(kill_tree, process.pid)  # en Windows es otro programa, y tarda
         await process.wait()
         raise
     return process.returncode or 0, stderr

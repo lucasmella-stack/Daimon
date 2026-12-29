@@ -12,7 +12,8 @@
 # Version: -Tag fija el release (por ejemplo -Tag b11753). Por defecto es
 # "latest", igual que install-llama.sh, que tampoco fija una version: se
 # resuelve contra la API y se elige el primer release que tenga binarios
-# win-x64 (hay tags fuente sin assets).
+# win-x64 (hay tags fuente sin assets). La que pide la app ($Fijada) se baja
+# directo, sin la API y con sus huellas escritas aca.
 #
 # Idempotente: si esa version ya esta instalada no descarga nada. -Force
 # reinstala. -Destination lo deja en otra carpeta: asi lo pide la app instalada,
@@ -22,6 +23,7 @@
 #   pwsh -NoProfile -File scripts/install-llama.ps1
 #   pwsh -NoProfile -File scripts/install-llama.ps1 -Tag b11753
 #   pwsh -NoProfile -File scripts/install-llama.ps1 -Force
+#   pwsh -NoProfile -File scripts/install-llama.ps1 -Destination C:\motor   (lo que haya en esa carpeta se borra)
 #
 # Compatible con Windows PowerShell 5.1 y PowerShell 7.
 
@@ -32,6 +34,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+# Solo los modulos que usa: buscar un nvidia-smi que no esta los abria todos (ver daimon.ps1).
+Import-Module Microsoft.PowerShell.Management, Microsoft.PowerShell.Utility, Microsoft.PowerShell.Archive
+$PSModuleAutoLoadingPreference = "None"
 # Windows PowerShell 5.1 arranca con TLS 1.0 y GitHub exige 1.2+.
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -43,6 +48,22 @@ $ProgressPreference = "SilentlyContinue"
 
 $Repositorio = "ggml-org/llama.cpp"
 $ApiBase = "https://api.github.com/repos/$Repositorio"
+# La version que usa Daimon. La API de GitHub contesta 60 preguntas por hora a cada conexion: en una oficina o con
+# internet compartido decia "prohibido" y el modelo no se podia bajar.
+$Fijada = @{
+    tag_name = "b12721"
+    assets   = @(
+        @{ name = "llama-b12721-bin-win-cpu-x64.zip"; size = 25224867
+           digest = "sha256:bef517fbed4bc174c9668bc153554726fc3094635af475bf57f2956fc8003046" }
+        @{ name = "llama-b12721-bin-win-cuda-12.4-x64.zip"; size = 358622140
+           digest = "sha256:04b27eeca21dd69a44e565210590a4b9130c2875611a7f783e2164001473ab53" }
+        @{ name = "cudart-llama-bin-win-cuda-12.4-x64.zip"; size = 391443627
+           digest = "sha256:8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6" }
+    )
+}
+foreach ($asset in $Fijada.assets) {
+    $asset.browser_download_url = "https://github.com/$Repositorio/releases/download/$($Fijada.tag_name)/$($asset.name)"
+}
 $Destino = Join-Path $HOME ".local/src/llama.cpp/build/bin"
 if ($Destination) { $Destino = $Destination }
 $Exe = Join-Path $Destino "llama-server.exe"
@@ -237,7 +258,8 @@ if ($Tag -eq "latest") {
     }
 } else {
     $tagResuelto = $Tag
-    $release = Get-Json "$ApiBase/releases/tags/$Tag"
+    $release = $Fijada
+    if ($Tag -ne $Fijada.tag_name) { $release = Get-Json "$ApiBase/releases/tags/$Tag" }
     $plan = Get-Plan $release $conGpu
     if (-not $plan) {
         $nombres = @($release.assets | ForEach-Object { $_.name })
@@ -313,5 +335,7 @@ if (-not (Show-Version $Exe)) { exit 1 }
 Write-Host ""
 Write-Host "    Variante: $($plan.Variante)"
 Write-Host "    Binario:  $Exe"
-Write-Host "    El lanzador lo encuentra ahi solo (no hace falta tocar el PATH)."
-Write-Host "    Arranca el stack con: pwsh scripts/daimon.ps1 up"
+if (-not $Destination) {
+    Write-Host "    El lanzador lo encuentra ahi solo (no hace falta tocar el PATH)."
+    Write-Host "    Arranca el stack con: pwsh scripts/daimon.ps1 up"
+}

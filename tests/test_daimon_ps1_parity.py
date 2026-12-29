@@ -476,6 +476,9 @@ def test_el_modelo_y_el_oido_salen_de_donde_los_deja_la_app(instalada: Path) -> 
     assert "/m/qwen.gguf" in _en(instalada, "Get-LlmSetting DAIMON_LLM_GGUF")
     assert _en(instalada, "Resolve-WhisperBin") == "/app/oido/whisper-server.exe"
     assert _en(instalada, "Resolve-WhisperModel") == f"{instalada}/casa/models/daimon/whisper/ggml-small.bin"
+    # start-llm.ps1 completa el `$HOME` de ese archivo: sin hacerlo acá, `status` da por faltante un modelo que anda.
+    (instalada / ".daimon-runtime/local-model.env").write_text('DAIMON_LLM_GGUF="$HOME/qwen.gguf"\n', encoding="utf-8")
+    assert _en(instalada, "Get-LlmSetting DAIMON_LLM_GGUF") == f"{instalada}/casa/qwen.gguf"
 
 
 def test_un_puerto_cerrado_se_sabe_sin_consultas_lentas(instalada: Path) -> None:
