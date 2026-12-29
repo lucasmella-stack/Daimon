@@ -4,7 +4,7 @@ import { BotConnectionError, BotThreadNotFound, replyOrder, type BotMessage, typ
 import { followTurn, NEW_TRACE, traceTurn, wasCut } from "../daimon/followTurn";
 import { useBots } from "./BotsProvider";
 import { botsClient } from "./client";
-import { repeat } from "../daimon/repeat";
+import { repeat } from "../relay/repeat";
 
 /** Cada cuánto se vuelve a mirar un hilo que el host dice que sigue contestando. */
 const BUSY_POLL_MS = 2000;

@@ -6,14 +6,18 @@ binarios EXACTAMENTE donde los buscan `scripts/daimon.ps1` y
 dice "falta llama-server" con el binario instalado: por eso la ruta no se
 hardcodea aca, se lee del script que la consume.
 
-No ejecuta PowerShell ni toca la red: es estatico y corre en cualquier CI.
+No toca la red, y casi todo es estatico; lo que corre un guion se saltea sin PowerShell.
 Tambien cubre que los .ps1 viejos deleguen en el orquestador en vez de mantener
 su propia lista de procesos, y que daimon-doctor.ps1 mande la auth.
 """
 
 from __future__ import annotations
 
+import json
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -32,6 +36,8 @@ INSTALL_PROD = SCRIPTS / "install-daimon-prod.ps1"
 INSTALL_STARTUP = SCRIPTS / "install-daimon-startup.ps1"
 
 INSTALADORES = (LLAMA, WHISPER)
+
+PWSH = shutil.which("pwsh")
 
 
 def _texto(ruta: Path) -> str:
@@ -264,3 +270,83 @@ def test_sin_sintaxis_exclusiva_de_powershell_7(ruta: Path) -> None:
     assert not re.search(r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?\?\.", codigo), (
         f"{ruta.name}: el operador ?. no existe en PowerShell 5.1"
     )
+
+
+def test_el_instalador_del_motor_acepta_lo_que_le_pide_la_app() -> None:
+    """Un parametro que el script no tiene corta la bajada con un error de PowerShell."""
+    pedido = (ROOT / "services/host/daimon_host/usar_modelo.py").read_text(encoding="utf-8")
+    llamada = re.search(r"powershell\(.*?\)\n", pedido, re.S)
+    assert llamada, "no encontre donde la app corre install-llama.ps1"
+    opciones = set(re.findall(r'"-(\w+)"', llamada.group(0)))
+    parametros = set(re.findall(r"\$(\w+)", _texto(LLAMA).split("\nparam(", 1)[1].split("\n)", 1)[0]))
+    assert opciones == {"Tag", "Destination"} and opciones <= parametros
+
+
+@pytest.mark.skipif(PWSH is None, reason="sin PowerShell")
+@pytest.mark.parametrize("placa", (False, True), ids=("sin placa", "con placa"))
+def test_el_motor_de_la_app_se_baja_directo_y_con_su_huella(tmp_path: Path, placa: bool) -> None:
+    """La API de GitHub contesta 60 preguntas por hora a cada conexion: en una compartida no habia modelo local."""
+    pedido = (ROOT / "services/host/daimon_host/usar_modelo.py").read_text(encoding="utf-8")
+    version = re.search(r'^ENGINE_TAG = "(\w+)"', pedido, re.M)
+    assert version
+    tag = version.group(1)
+    if placa:
+        smi = tmp_path / "nvidia-smi"
+        smi.write_text("#!/bin/sh\necho 'GPU 0: de mentira'\n", encoding="utf-8")
+        smi.chmod(0o755)
+    falsos = (
+        "function Invoke-RestMethod { throw 'le pregunto a la API' }; "
+        "function Invoke-WebRequest { param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec) "
+        "Write-Host \"BAJA $Uri\"; Set-Content -Path $OutFile -Value 'otra cosa' }; "
+    )
+    assert PWSH
+    salida = subprocess.run(
+        [PWSH, "-NoProfile", "-Command", f"{falsos} & '{LLAMA}' -Tag {tag} -Destination '{tmp_path / 'motor'}'"],
+        capture_output=True, text=True, check=False, env={**os.environ, "PATH": f"{tmp_path}:/usr/bin-no"},
+    ).stdout  # fmt: skip
+    paquete = f"llama-{tag}-bin-win-cuda-12.4-x64.zip" if placa else f"llama-{tag}-bin-win-cpu-x64.zip"
+    bajo = re.findall(r"^BAJA (\S+)$", salida, re.M)
+    assert bajo == [f"https://github.com/ggml-org/llama.cpp/releases/download/{tag}/{paquete}"], salida
+    assert f"sha256 no coincide para {paquete}" in salida and not (tmp_path / "motor").exists()
+
+
+SIN_BUSCAR = '$PSModuleAutoLoadingPreference = "None"'
+#: Los comandos que sólo existen en Windows, y el módulo que los trae.
+SOLO_WINDOWS = {"Get-NetTCPConnection": "NetTCPIP", "Get-CimInstance": "CimCmdlets"}
+_COMANDOS = """
+$arbol = [System.Management.Automation.Language.Parser]::ParseFile('{guion}', [ref]$null, [ref]$null)
+$tipo = [System.Management.Automation.Language.FunctionDefinitionAst]
+$propias = $arbol.FindAll({{ $args[0] -is $tipo }}, $true).Name
+$tipo = [System.Management.Automation.Language.CommandAst]
+$usa = @{{}}
+foreach ($nombre in ($arbol.FindAll({{ $args[0] -is $tipo }}, $true) | ForEach-Object {{ $_.GetCommandName() }})) {{
+    if ($nombre -and $nombre -notin $propias) {{ $usa[$nombre] = [string](Get-Command $nombre -ErrorAction Ignore).ModuleName }}
+}}
+$usa | ConvertTo-Json
+"""
+
+
+@pytest.mark.skipif(PWSH is None, reason="sin PowerShell")
+@pytest.mark.parametrize("guion", (DAIMON, LLAMA, SCRIPTS / "paquete/windows/apagar.ps1"), ids=lambda ruta: ruta.name)
+def test_los_guiones_de_la_app_cargan_los_modulos_que_usan_y_no_buscan_en_los_demas(guion: Path) -> None:
+    """Buscar un `nvidia-smi` que no esta los abria todos: 20 segundos en cada arranque de Daimon."""
+    texto = _texto(guion)
+    assert SIN_BUSCAR in texto
+    cargados = re.search(r"^Import-Module ([\w., ]+?)(?: -ErrorAction \w+)?$", texto.split(SIN_BUSCAR)[0], re.M)
+    assert cargados, "sin buscarlos, los que usa los tiene que cargar antes"
+    modulos = {"Microsoft.PowerShell.Core", *cargados.group(1).split(", ")}
+    assert PWSH
+    salida = subprocess.run(
+        [PWSH, "-NoProfile", "-Command", _COMANDOS.format(guion=guion)], capture_output=True, text=True, check=True
+    ).stdout
+    usa = {nombre: modulo for nombre, modulo in json.loads(salida).items() if re.fullmatch(r"[A-Z]\w+-\w+", nombre)}
+    assert "Join-Path" in usa
+    faltan = {nombre for nombre, modulo in usa.items() if (modulo or SOLO_WINDOWS.get(nombre)) not in modulos}
+    assert not faltan, f"{guion.name} usa {sorted(faltan)} y no carga su modulo"
+
+
+@pytest.mark.parametrize("guion", sorted(SCRIPTS.rglob("*.ps1")), ids=lambda ruta: ruta.name)
+def test_un_guion_con_tildes_lleva_la_marca_que_windows_necesita(guion: Path) -> None:
+    """Sin ella la PowerShell que trae Windows lee cada tilde como dos signos, y una raya entre comillas corta el texto."""
+    crudo = guion.read_bytes()
+    assert crudo.isascii() or crudo.startswith(b"\xef\xbb\xbf")

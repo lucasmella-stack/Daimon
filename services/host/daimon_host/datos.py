@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .paths import DAIMON_ROOT, DAIMON_RUNTIME
+from .procesos import swap
 
 #: Lo que es de la persona. Cualquier otra cosa de `.daimon-runtime` es de la instalación.
 DATA_DATABASES = ("chats.db", "bots.db", "projects.db", "phone.db", "agent-kernel.db")
@@ -200,7 +201,7 @@ def _clean_env_file(env_file: Path | None, source: Path) -> list[str]:
     temporary = env_file.with_name(env_file.name + ".nuevo")
     temporary.write_text("".join(kept), encoding="utf-8")
     shutil.copymode(env_file, temporary)
-    os.replace(temporary, env_file)
+    swap(temporary, env_file)
     return removed
 
 
@@ -237,7 +238,7 @@ def migrate(source: Path, target: Path, *, env_file: Path | None = None) -> Migr
         report.rewritten = _rewrite_absolute_paths(staging, source, target)
         # Una base puede dejar a su lado `-wal`/`-shm`: van con ella, nunca se descartan.
         for entry in sorted(staging.iterdir()):
-            os.replace(entry, target / entry.name)
+            swap(entry, target / entry.name)
         staging.rmdir()
     except (OSError, sqlite3.Error, MigrationError) as exc:
         # Lo que ya se había pasado al destino vuelve atrás: o se muda todo o no se muda nada.
@@ -287,7 +288,8 @@ def acquire_host_lock(directory: Path):
         if sys.platform == "win32":
             import msvcrt
 
-            handle.seek(0)
+            # En Windows lo que uno traba otro no lo puede ni leer: se traba un byte lejos del número.
+            os.lseek(handle.fileno(), 1 << 20, os.SEEK_SET)
             msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
         else:
             import fcntl

@@ -4,6 +4,8 @@ Para quien instala Daimon por primera vez. Cómo está hecho por dentro es [ARCH
 
 ## Instalar
 
+### En Ubuntu
+
 Bajá [`daimon-amd64.deb`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-amd64.deb) y abrilo
 con doble clic, o:
 
@@ -11,22 +13,42 @@ con doble clic, o:
 sudo apt install ./daimon-amd64.deb
 ```
 
-### En Windows 11, con WSL
+### En Windows
 
-**Todavía no se probó en Windows.** En PowerShell, como administrador:
+Bajá [`daimon-windows-x64.exe`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-windows-x64.exe)
+y abrilo con doble clic. Va en tu carpeta de usuario: no pide permiso de administrador ni preguntas, y al terminar se abre
+Daimon.
+
+El instalador todavía no está firmado, así que Windows no lo conoce y avisa. **Más información → Ejecutar de todas
+formas.** Si tu Windows 11 tiene prendido el **Control inteligente de aplicaciones**, no te va a dejar abrirlo: ahí va
+[con WSL, a mano](#con-wsl).
+
+Es la primera versión para Windows, y hay cosas distintas:
+
+- **Lo que corre un agente no va encerrado.** En Linux, un comando de un agente sólo escribe en su copia del proyecto y no
+  ve tus claves. En Windows corre con tus mismos permisos: mirá lo que aprobás.
+- Sin probar todavía ahí: el micrófono, Alt+Z / Alt+X / Alt+C, el móvil y tu suscripción de Claude, Codex o Gemini. Y
+  se probó en el Windows de ahora, no en Windows 10.
+
+### Con WSL
+
+Es el Daimon de Linux adentro de tu Windows, con todo lo de Linux menos los atajos Alt+Z, Alt+X y Alt+C.
+
+Bajá [`daimon-windows-wsl.exe`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-windows-wsl.exe)
+y abrilo. Si no tenés WSL o un Ubuntu 24.04, los pone: Windows te pide permiso y puede hacer falta reiniciar; al volver,
+sigue solo. Si ya usás Ubuntu, lo pone en el tuyo, con tu usuario. Necesita 6 GB libres.
+
+A mano, en PowerShell como administrador:
 
 ```powershell
 wsl --install -d Ubuntu-24.04
 ```
 
-Abrí Ubuntu, creá tu usuario y corré ahí adentro:
+Y adentro de Ubuntu:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/lucasmella-stack/Daimon/main/scripts/paquete/probar-wsl.sh && bash probar-wsl.sh
+curl -fLO https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-amd64.deb && sudo apt install ./daimon-amd64.deb && daimon
 ```
-
-Instala Daimon, lo abre, te hace cuatro preguntas y deja un informe copiado para pegarlo en un issue. No lleva tu nombre
-ni tus charlas. Los atajos Alt+Z, Alt+X y Alt+C no andan ahí. Para volver a abrirlo: `daimon`.
 
 ## Los primeros pasos
 
@@ -72,7 +94,11 @@ Dice qué está prendido. Lo que figura como opcional puede faltar. Para ver por
 daimon logs host
 ```
 
-Vale `host`, `hostrs`, `voice`, `whisper`, `llm` y `nucleo`.
+Vale `host`, `hostrs`, `voice`, `whisper`, `llm` y `nucleo`. En Windows es lo mismo, en PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\daimon-app\programa\scripts\daimon.ps1" status
+```
 
 | Qué ves | Qué hacer |
 |---|---|
@@ -88,23 +114,32 @@ con la versión y tu sistema, sin tus charlas ni archivos. Lo que parece una cla
 ## Actualizar
 
 Cuando hay una versión nueva aparece **Actualizar Daimon** arriba de tu perfil, hasta 40 minutos después de que sale: un
-clic la baja, Ubuntu te pide la contraseña y la app se reabre. No toca tu configuración ni tus charlas. La `0.1.1-beta.1` no trae el botón: ahí bajá el `.deb` nuevo,
-instalalo encima y abrí Daimon. El móvil, igual: instalá el APK nuevo.
+clic la baja y la app se reabre. En Ubuntu te pide la contraseña; en Windows, nada. No toca tu configuración ni tus
+charlas. La `0.1.1-beta.1` no trae el botón: ahí bajá el `.deb` nuevo, instalalo encima y abrí Daimon. El móvil, igual:
+instalá el APK nuevo.
+
+Si pusiste Daimon en WSL antes de la beta.6, el botón te deja un comando para pegar. Más fácil: bajá
+[`daimon-windows-wsl.exe`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-windows-wsl.exe)
+y abrilo una vez. De ahí en más, el botón anda solo.
 
 ## Desinstalar
+
+En Ubuntu:
 
 ```bash
 sudo apt remove daimon
 ```
 
+En Windows, **Configuración → Aplicaciones → Daimon → Desinstalar**. Si es el de WSL, dice **Daimon (WSL)** y Ubuntu queda.
+
 Y borrá lo que no quieras conservar:
 
-| Carpeta | Qué tiene |
-|---|---|
-| `~/.local/share/daimon-app` | **tus charlas, proyectos, bots y claves** |
-| `~/.local/share/soy.daimon.app` | lo que guarda la ventana |
-| `~/models/daimon` | los modelos |
-| `~/.cache/daimon` | temporales |
+| En Ubuntu | En Windows | Qué tiene |
+|---|---|---|
+| `~/.local/share/daimon-app` | `%LOCALAPPDATA%\daimon-app` | **tus charlas, proyectos, bots y claves** |
+| `~/.local/share/soy.daimon.app` | `%LOCALAPPDATA%\soy.daimon.app` | lo que guarda la ventana |
+| `~/models/daimon` | `%USERPROFILE%\models\daimon` | los modelos |
+| `~/.cache/daimon` | `%USERPROFILE%\.cache\daimon` | temporales |
 
 ## Compilarlo
 

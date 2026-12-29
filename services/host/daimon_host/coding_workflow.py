@@ -213,7 +213,7 @@ class CodingCleanupRequest(BaseModel):
 def external_roots_from_env() -> tuple[Path, ...]:
     """Roots outside the Daimon install where Work-mode repos may live.
 
-    Reads `DAIMON_EXTERNAL_ROOTS` (colon-separated absolute paths); defaults
+    Reads `DAIMON_EXTERNAL_ROOTS` (absolute paths, separated like `PATH`); defaults
     to the user's HOME when unset or blank. A non-absolute entry is dropped
     rather than trusted, since a relative path here would mean "anywhere" —
     the whole point of the allowlist is a hard boundary, not a suggestion.
@@ -223,7 +223,7 @@ def external_roots_from_env() -> tuple[Path, ...]:
     raw = os.environ.get("DAIMON_EXTERNAL_ROOTS", "").strip()
     if not raw:
         return (Path.home(),)
-    stripped = (part.strip() for part in raw.split(":"))
+    stripped = (part.strip() for part in raw.split(os.pathsep))
     roots = tuple(Path(part) for part in stripped if part and Path(part).is_absolute())
     return roots or (Path.home(),)
 
@@ -340,7 +340,7 @@ class CodingWorkflowService:
     def _relative(self, path: str | Path) -> str:
         resolved = Path(path).resolve()
         try:
-            return str(resolved.relative_to(self.workspace_root))
+            return resolved.relative_to(self.workspace_root).as_posix()
         except ValueError as exc:
             # Un repo externo (modo Work) se guarda absoluto: no hay forma relativa.
             if self._is_external(resolved):

@@ -29,7 +29,7 @@ from scripts import voice_engines as ve
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE_JSON = ROOT / "package.json"
-PACKAGE_BUILD = PACKAGE_JSON.parent / "scripts" / "paquete" / "compilar.sh"
+PACKAGE_BUILD = ROOT / "scripts" / "paquete" / "fijado.env"
 VOICE_REQUIREMENTS = ROOT / "scripts" / "voice-requirements.txt"
 
 # Distribucion pip que provee el `import` de cada engine en runtime.

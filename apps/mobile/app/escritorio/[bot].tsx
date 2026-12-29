@@ -15,7 +15,7 @@ import { ScreenKeys } from "../../src/components/ScreenKeys";
 import type { ScreenHandle } from "../../src/components/ScreenView";
 import { KeyButton, T } from "../../src/components/ui";
 import { colors, ICON_STROKE, radius } from "../../src/theme";
-import { repeat } from "../../src/daimon/repeat";
+import { repeat } from "../../src/relay/repeat";
 
 const POLL_MS = 5000;
 /** Mientras se arma o arranca se mira más seguido. */

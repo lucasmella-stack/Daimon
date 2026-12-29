@@ -17,7 +17,7 @@ Los paquetes:
 
 - **`apps/shell`** — la aplicación web (React + Vite + Tailwind). La UI de todo:
   chat, editor, memoria, proyectos, ajustes.
-- **`apps/desktop`** — el envoltorio nativo Tauri 2 (0.1.1-beta.5). Empaqueta el
+- **`apps/desktop`** — el envoltorio nativo Tauri 2 (0.1.1-beta.6). Empaqueta el
   `dist` del shell y agrega las teclas globales (Alt+Z/X/C, las únicas: van por el
   portal `GlobalShortcuts`; F2 y los atajos de adentro de la app —Alt+A, Alt+H— se
   retiraron el 15/10/2026. El Rust avisa cuáles aprobó el sistema con
@@ -137,7 +137,7 @@ su servicio, no lo vuelve a arrancar. Levanta siete servicios, uno más con
   Arranca con el detector de voz Silero (`--vad`) si encuentra su modelo: en
   `~/models/daimon/whisper/ggml-silero-v6.2.0.bin`, en `DAIMON_WHISPER_VAD_MODEL`
   o el que trae whisper.cpp. Sin él, música, teclas y silencio vuelven como
-  frases; con él, vuelven vacíos. El lanzador de Windows todavía no lo pasa.
+  frases; con él, vuelven vacíos. El de la app instalada viene en el paquete (`detector.bin`, al lado del binario).
 
 Los puertos de los dos hosts **no** están hardcodeados.
 `scripts/setup-workbench.py` elige entre 8180/8280/8380/8080 según cuál esté
@@ -1862,17 +1862,18 @@ PATH="$HOME/.cargo/bin:$PATH" CARGO_BUILD_JOBS=2 \
 `beforeBuildCommand` de Tauri reconstruye el shell antes de embeberlo, así que el
 `.deb` nunca sale con un `dist` viejo adentro.
 
-En Windows 11 el instalador se arma en Windows (Rust con el toolchain MSVC,
-Node con pnpm; WebView2 ya viene con el sistema):
+Los instaladores de Windows se arman en Windows, por partes que no dependen entre sí
+(`scripts/paquete/windows/compilar.ps1 {ventana|motor|oido}`, y con las tres listas `programa` e
+`instalador`). El programa queda con la misma forma que un clon, en `%LOCALAPPDATA%\daimon-app\programa`,
+y lo de la persona al lado:
 
-```powershell
-pnpm install
-pnpm --filter @daimon/desktop build --bundles nsis
-# deja apps/desktop/src-tauri/target/release/bundle/nsis/Daimon_<versión>_x64-setup.exe
-```
+| | Qué es | Cómo se prueba |
+|---|---|---|
+| `daimon-windows-x64.exe` | la app nativa (`daimon.iss`) | `probar.ps1`: la instala, la usa, la actualiza con su botón y la saca |
+| `daimon-windows-wsl.exe` | pone WSL, Ubuntu y el `.deb` (`wsl.iss`, `wsl.ps1`, `wsl.sh`) | `probar-wsl.ps1`, en un Windows sin WSL, uno sin Ubuntu y uno con un Ubuntu en uso |
 
-Antes de dar por bueno el `.exe`, mirar su fecha: si no cambió, el fix no está
-adentro (CONTRIBUTING §1).
+Las dos pruebas usan la app con `scripts/paquete/ensayo.py`, el mismo que prueba el `.deb`, y rompen el
+Windows donde corren: van en uno descartable (el flujo `windows` del repo público).
 
 Lo nativo del escritorio, por sistema:
 

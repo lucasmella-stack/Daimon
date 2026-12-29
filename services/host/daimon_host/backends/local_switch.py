@@ -18,10 +18,8 @@ from __future__ import annotations
 
 import logging
 import os
-import shutil
 import socket
 import subprocess
-import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -32,6 +30,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from ..procesos import launcher, quiet
 from .base import BackendResult, ChatMessage
 from .llama_server import LlamaServerBackend
 from .ollama import OllamaBackend, OllamaClient, daimon_id, is_ollama_id, tag_of
@@ -112,24 +111,20 @@ class LlamaServiceControl:
             argv,
             env=env,
             cwd=repo_root(),
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=600,
             check=False,
+            **quiet(),
         ).returncode
-
-    def _argv(self, action: str) -> list[str]:
-        if sys.platform == "win32":
-            shell = shutil.which("pwsh") or "powershell"
-            return [shell, "-NoProfile", "-File", str(repo_root() / "scripts" / "daimon.ps1"), action]
-        return ["bash", str(repo_root() / "scripts" / "daimon"), action]
 
     def _launcher(self, action: str, provider: str, config: Path | None = None) -> int:
         env = {**os.environ, "DAIMON_SERVICES": "llm", "DAIMON_LLM_PROVIDER": provider}
         if config is not None:
             # Otro perfil del mismo `llm` (el modelo de código, ver backends/code_engine.py).
             env["DAIMON_LOCAL_MODEL_CONFIG"] = str(config)
-        return self._run(self._argv(action), env)
+        return self._run(launcher(action, root=repo_root()), env)
 
     def running(self) -> bool:
         return _port_open(self.base_url)

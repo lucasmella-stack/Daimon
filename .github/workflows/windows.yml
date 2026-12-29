@@ -1,0 +1,174 @@
+# Compila los instaladores de Windows y los prueba en Windows recién hechos: los instala, los usa, los actualiza y los
+# saca. No publica nada: quedan como artefacto de la corrida.
+name: windows
+
+on:
+  push:
+    branches: [windows]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  piezas:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parte: ventana
+            carpeta: apps/desktop/src-tauri
+          - parte: motor
+            carpeta: services/host-rs
+          - parte: oido
+            carpeta: ""
+    env:
+      # Sin esto pedirían las bibliotecas de Visual C++, que un Windows recién instalado no trae.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lo ya compilado
+        if: matrix.carpeta != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ${{ matrix.carpeta }}/target
+          key: ${{ matrix.parte }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.carpeta)) }}-${{ github.run_id }}
+          restore-keys: ${{ matrix.parte }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.carpeta)) }}-
+      - name: Compilar
+        run: ./scripts/paquete/windows/compilar.ps1 ${{ matrix.parte }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pieza-${{ matrix.parte }}
+          path: piezas
+          retention-days: 3
+      - name: Pruebas
+        if: matrix.carpeta != ''
+        working-directory: ${{ matrix.carpeta }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo test --release --locked --bins
+
+  instalador:
+    needs: piezas
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pieza-*
+          path: piezas
+          merge-multiple: true
+      - name: Armar el programa
+        run: ./scripts/paquete/windows/compilar.ps1 programa
+      - name: Armar el instalador
+        run: ./scripts/paquete/windows/compilar.ps1 instalador
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: instalador
+          path: salida
+          retention-days: 7
+
+  probar:
+    needs: instalador
+    runs-on: windows-2025
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: administradora
+          # Con espacio y acento, y sin permisos: así son la mayoría de las cuentas de verdad.
+          - nombre: comun
+            usuario: María José
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: instalador
+          path: salida
+      - name: Usarlo
+        run: ./scripts/paquete/windows/probar.ps1 salida/daimon-windows-x64.exe "${{ matrix.usuario }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: prueba-${{ matrix.nombre }}
+          path: prueba
+          retention-days: 7
+
+  # El paquete de Ubuntu, que es lo que va adentro de WSL, y uno igual pero más viejo para probar el botón.
+  deb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Armar el paquete
+        run: |
+          DAIMON_PAQUETE_MEMORIA=14g scripts/paquete/armar-deb.sh nuevo
+          mv nuevo/*.deb nuevo/daimon-amd64.deb
+      - name: Uno anterior
+        run: |
+          mkdir anterior && dpkg-deb -R nuevo/daimon-amd64.deb suelto
+          sed -i 's/^Version: .*/Version: 0.0.1/' suelto/DEBIAN/control
+          echo '0.0.1 ensayo' > suelto/usr/lib/daimon/VERSION
+          dpkg-deb --root-owner-group -Zzstd -z1 -b suelto anterior/daimon-amd64.deb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deb
+          path: |
+            nuevo
+            anterior
+          retention-days: 7
+
+  # Daimon para Linux adentro de Windows: sin WSL, con WSL pero sin ningún Linux, y con un Ubuntu ya en uso.
+  wsl:
+    needs: [instalador, deb]
+    runs-on: windows-2025
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        caso: [nueva, pelada, conocida]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: instalador
+          path: salida
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: deb
+          path: deb
+      - name: Usarlo
+        run: ./scripts/paquete/windows/probar-wsl.ps1 salida/daimon-windows-wsl.exe ${{ matrix.caso }} deb/nuevo/daimon-amd64.deb deb/anterior/daimon-amd64.deb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: prueba-wsl-${{ matrix.caso }}
+          path: prueba
+          retention-days: 7

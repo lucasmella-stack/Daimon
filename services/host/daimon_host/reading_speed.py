@@ -23,6 +23,7 @@ from typing import Any
 
 from . import traje_velocidad
 from .hardware import _detect_gpu
+from .procesos import swap
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +81,7 @@ def note(model: str, timings: Any) -> None:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as out:
                 json.dump(speeds, out)
-            os.replace(tmp, path)
+            swap(tmp, path)
         except BaseException:
             with contextlib.suppress(OSError):
                 os.unlink(tmp)

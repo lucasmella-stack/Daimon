@@ -4,7 +4,7 @@ import type { Bot, BotChanges, BotDraft, BotModelCatalog, BotsListing, BotsSetti
 
 import { botsClient } from "./client";
 import { useBotNotices } from "./useBotNotices";
-import { repeat } from "../daimon/repeat";
+import { repeat } from "../relay/repeat";
 
 /** Cada cuánto se vuelve a mirar la lista: lo que pasó en el escritorio aparece solo. */
 const LIST_POLL_MS = 20_000;

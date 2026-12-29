@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import tempfile
 from functools import lru_cache
 from pathlib import Path
@@ -17,6 +16,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from .paths import DAIMON_RUNTIME
+from .procesos import swap
 
 
 @lru_cache(maxsize=256)
@@ -40,7 +40,7 @@ def _digest(path: str, size: int, mtime: int, ctime: int) -> str:
         with tempfile.NamedTemporaryFile(mode="w", dir=cache_path.parent, delete=False) as out:
             json.dump(cache, out)
             temporary = out.name
-        os.replace(temporary, cache_path)
+        swap(temporary, cache_path)
     except OSError:
         pass  # The computed digest remains valid even without a disk cache.
     return value

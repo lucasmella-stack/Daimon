@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-from daimon_host.backends import ChatMessage
+from daimon_host.backends import ChatMessage, subscription_cli
 from daimon_host.backends.subscription_cli import (
     SubscriptionCliBackend,
     parse_program_ref,
@@ -168,3 +169,28 @@ def test_la_escalada_con_tope_de_tokens_no_rompe_la_suscripcion(tmp_path):
     )
 
     assert reply.content == "Acá estoy."
+
+
+def test_en_windows_el_chat_abre_el_programa_y_si_no_puede_dice_por_que(tmp_path, monkeypatch):
+    monkeypatch.setattr(subscription_cli.shutil, "which", lambda _name: "agy")
+    say = "import sys; sys.stdout.buffer.write('¡Hola!'.encode())"
+    monkeypatch.setattr(subscription_cli, "runnable", lambda _args, _env: [sys.executable, "-c", say])
+    backend = SubscriptionCliBackend("antigravity", None, workdir=tmp_path)
+    question = [ChatMessage(role="user", content="hola")]
+    assert backend.generate(question).content == "¡Hola!"
+
+    def too_long(_args, _env):
+        raise ValueError("el pedido a agy es demasiado largo para Windows")
+
+    monkeypatch.setattr(subscription_cli, "runnable", too_long)
+    with pytest.raises(RuntimeError, match="agy: no arrancó .*demasiado largo"):
+        backend.generate(question)
+
+
+def test_un_byte_que_no_es_utf8_no_tira_la_respuesta(tmp_path, monkeypatch):
+    # En Windows un programa puede escribir en la página de códigos del país.
+    say = r"import sys; sys.stdout.buffer.write(b'\xa1Hola!')"
+    monkeypatch.setattr(subscription_cli.shutil, "which", lambda _name: "agy")
+    monkeypatch.setattr(subscription_cli, "runnable", lambda _args, _env: [sys.executable, "-c", say])
+    backend = SubscriptionCliBackend("antigravity", None, workdir=tmp_path)
+    assert backend.generate([ChatMessage(role="user", content="hola")]).content == "\ufffdHola!"

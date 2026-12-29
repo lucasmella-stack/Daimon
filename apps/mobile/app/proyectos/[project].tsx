@@ -27,7 +27,7 @@ import { KIND_LABEL, studyPlaceholder } from "../../src/projects/study";
 import { StudyMenu, StudyResultView } from "../../src/projects/StudyView";
 import { useStudy } from "../../src/projects/useStudy";
 import { colors, ICON_STROKE, radius } from "../../src/theme";
-import { repeat } from "../../src/daimon/repeat";
+import { repeat } from "../../src/relay/repeat";
 
 /** Mientras indexa, cada cuánto se relee el estado. */
 const POLL_MS = 3000;

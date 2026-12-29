@@ -454,7 +454,9 @@ def commit_worktree(worktree: Path, message: str) -> str:
         raise GitWorkflowError("No hay cambios para confirmar.")
     if staged.returncode not in {0, 1}:
         raise GitWorkflowError("No se pudo inspeccionar el staging de Git.")
-    _git(repo, "commit", "-m", message)
+    # El commit es de la persona; si nunca le dijo a git quién es, git se niega y va con la de Daimon.
+    known = _git(repo, "var", "GIT_COMMITTER_IDENT", check=False).returncode == 0
+    _git(repo, *(() if known else _DAIMON_IDENTITY), "commit", "-m", message)
     return _git(repo, "rev-parse", "HEAD").stdout.strip()
 
 

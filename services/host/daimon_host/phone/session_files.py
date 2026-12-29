@@ -13,6 +13,8 @@ import os
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from ..procesos import swap
+
 #: Lo que no se muestra: el repo de git y carpetas de dependencias que nadie edita a mano.
 SKIP_NAMES = frozenset({".git", "node_modules", ".venv", "__pycache__", ".daimon-runtime"})
 #: Hasta cuánto se lee o se guarda: un archivo de código, no un volcado.
@@ -119,5 +121,5 @@ def write_file(root: Path, rel: str, content: str, *, expected_sha256: str | Non
     # Primero a un temporal al lado y después se reemplaza: un corte no deja el archivo a medias.
     temporary = target.with_name(f".{target.name}.daimon-tmp")
     temporary.write_bytes(data)
-    os.replace(temporary, target)
+    swap(temporary, target)
     return {"path": _relative(root, target), "sha256": _sha256(data), "size": len(data)}

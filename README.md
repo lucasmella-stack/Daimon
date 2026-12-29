@@ -85,7 +85,7 @@ habla, ve la pantalla cuando se lo pedís, programa sobre tus carpetas y hace ta
 | **Código** | Dos agentes, Arquitecto y Peón, trabajan en una copia aparte: tu carpeta no cambia hasta que aceptás. | estable |
 | **Bots** | Agentes con nombre, misión y tareas programadas. Se crean hablándole a Mr. Bot Boss. | estable |
 | **Móvil** | La misma charla, los bots y el código desde Android, hablando con tu PC. | beta · iPhone, todavía no |
-| **Windows** | Los mismos servicios, con PowerShell. | **sin probar en esta beta** |
+| **Windows** | Lo mismo, con su instalador. Lo que corre un agente ahí [no va encerrado](docs/guides/beta.md#en-windows). | beta, recién salida |
 
 <p align="center">
   <img src="docs/images/codigo.webp" alt="El editor: a la izquierda el pedido, a la derecha el archivo" width="860">
@@ -107,11 +107,17 @@ El detalle está en [daimon.soy/privacidad](https://daimon.soy/privacidad/).
 
 ## Instalar
 
-**Ubuntu 24.04 o más nuevo**, en una PC de 64 bits.
+En una PC de 64 bits. Bajá el de tu sistema y abrilo con doble clic:
 
-1. Bajá [`daimon-amd64.deb`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-amd64.deb).
-2. Abrilo con doble clic e instalalo. O desde la terminal: `sudo apt install ./daimon-amd64.deb`.
-3. Abrí **Daimon** desde el menú y elegí con qué piensa: **Nube**, con tu clave, o **En mi PC**, y ahí se baja el modelo.
+| Tu sistema | Qué bajar | Para saber |
+|---|---|---|
+| **Linux** · Ubuntu 24.04 o más nuevo | [`daimon-amd64.deb`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-amd64.deb) | O desde la terminal: `sudo apt install ./daimon-amd64.deb` |
+| **Windows** 10 u 11 | [`daimon-windows-x64.exe`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-windows-x64.exe) | Windows todavía no lo conoce: **Más información → Ejecutar de todas formas** |
+| **Windows con WSL** | [`daimon-windows-wsl.exe`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-windows-wsl.exe) | Es el de Linux adentro de tu Windows. Si faltan WSL o Ubuntu, los pone |
+| **Android** | [`daimon-android.apk`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-android.apk) | [Habla con tu PC](#el-móvil) |
+| **Mac** | Pronto | |
+
+Al abrirlo, elegí con qué piensa: **Nube**, con tu clave, o **En mi PC**, y ahí se baja el modelo.
 
 | | Mínimo | Para el modelo local |
 |---|---|---|
@@ -190,8 +196,11 @@ Daimon is an AI companion that runs on your own computer: chat, voice, screen he
 Android app. It works with local models, even on a 4 GB GPU or none, and uses the cloud only when you choose a provider.
 Chats, projects and keys stay on your machine, and there is no telemetry.
 
-It is a public beta for **Ubuntu 24.04 or newer** (64-bit). Download
-[`daimon-amd64.deb`](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-amd64.deb) and open it.
+It is a public beta for 64-bit PCs. Download yours and open it:
+[Ubuntu 24.04 or newer](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-amd64.deb),
+[Windows 10 or 11](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-windows-x64.exe) (choose “More info”, then “Run anyway”: it
+isn't signed yet), or [the Linux one inside Windows](https://github.com/lucasmella-stack/Daimon/releases/latest/download/daimon-windows-wsl.exe),
+which adds WSL and Ubuntu if they are missing. A Mac version will come later.
 The interface and the documentation are in Spanish for now. Issues in English are welcome.
 
 ---

@@ -489,7 +489,9 @@ resolve_whisper_model() {
 # teclas y silencio en frases. Se usa el que viene con whisper.cpp si no hay uno junto a los modelos.
 resolve_whisper_vad() {
   local candidato
-  local lugares=("$HOME/models/daimon/whisper/ggml-silero-v6.2.0.bin"
+  # La app instalada lo trae junto a su Whisper.
+  local lugares=("$(dirname "$(scoped_env DAIMON_WHISPER_BIN "$HOME/.local/src/whisper.cpp/build/bin/whisper-server")")/detector.bin"
+    "$HOME/models/daimon/whisper/ggml-silero-v6.2.0.bin"
     "$HOME/.local/src/whisper.cpp/models/for-tests-silero-v6.2.0-ggml.bin")
   [ -z "${DAIMON_WHISPER_VAD_MODEL:-}" ] || lugares=("$DAIMON_WHISPER_VAD_MODEL")
   for candidato in "${lugares[@]}"; do
@@ -1183,7 +1185,7 @@ except Exception: pass" 2>/dev/null
   echo "  modelo de oído: $(resolve_whisper_model)"
   # Con el shell en manos de un proceso ajeno, la URL señalaría la web de otro
   # proyecto: no imprimirla.
-  if [ "$shell_ajeno" != 1 ]; then
+  if [ "$shell_ajeno" != 1 ] && [ "$PAQUETE" = 0 ]; then
     listening "$(port_of shell)" && { echo; echo "  la app: http://127.0.0.1:$(port_of shell)/"; }
   fi
   return $all

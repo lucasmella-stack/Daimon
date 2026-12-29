@@ -14,12 +14,12 @@ import shutil
 import stat
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
 
 from daimon_host.agent_runtime import claude_bash_hook
-from daimon_host.agent_runtime.cli_agents import _CLAUDE_ENCIERRO_BIN, _claude_confinement
+from daimon_host.agent_runtime.cli_agents import _CLAUDE_ENCIERRO_BIN, _claude_confinement, _rule_path
 from daimon_host.agents import sandbox
 from daimon_host.paths import data_dir
 
@@ -106,6 +106,17 @@ def test_el_encierro_tapa_la_carpeta_de_claude_y_la_clave_de_mismem(monkeypatch,
     assert settings["permissions"]["blockReadsOutsideWorkingDirectories"] is True
     assert f"Read(/{Path.home() / '.ssh'}/**)" in settings["permissions"]["deny"]
     assert f"Read(/{config}/**)" in settings["permissions"]["deny"]
+
+
+def test_la_regla_nombra_la_ruta_como_la_compara_claude_en_cada_sistema(monkeypatch, tmp_path):
+    # Con `Read(/C:\\Users\\ana\\.ssh)` la regla no era de nadie y en Windows las claves quedaban a la vista.
+    assert _rule_path(PureWindowsPath(r"C:\Users\Ana María\.ssh")) == "//c/Users/Ana María/.ssh"
+    assert _rule_path(PurePosixPath("/home/ana/.ssh")) == "//home/ana/.ssh"
+
+    monkeypatch.setattr("daimon_host.agent_runtime.cli_agents._rule_path", lambda _path: "//la/ruta")
+    args = _claude_confinement(tmp_path, {}, read_only=True)
+    negado = json.loads(args[args.index("--settings") + 1])["permissions"]["deny"]
+    assert set(negado) == {"Read(//la/ruta)", "Read(//la/ruta/**)"}
 
 
 def test_contestando_no_hay_consola_que_encerrar_pero_leer_sigue_limitado(monkeypatch, tmp_path):

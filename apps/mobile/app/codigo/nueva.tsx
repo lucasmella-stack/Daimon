@@ -5,7 +5,7 @@ import { IconMenu2 } from "@tabler/icons-react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { codeClient } from "../../src/bots/client";
+import { codeClient, fetchModelOfPc } from "../../src/bots/client";
 import { useDictation } from "../../src/bots/useDictation";
 import { PaneToggles } from "../../src/code/SessionPanes";
 import { attachmentErrorText, pickAttachment, type AttachmentSource } from "../../src/code/pickAttachment";
@@ -14,7 +14,7 @@ import { CodeComposer, type CodeAttachmentChip } from "../../src/components/Code
 import { KeyButton, T } from "../../src/components/ui";
 import { colors, editor, ICON_STROKE, radius } from "../../src/theme";
 
-/** Arranca como el modo que pregunta antes de cambiar, con el modelo local: lo demás se elige a la vista. */
+/** Arranca con el modo que pregunta antes de cambiar. El modelo es el de la PC apenas se sabe: lo demás se elige a la vista. */
 const FIRST_CHOICE: CodeChoice = { mode: "manual", model: { modelRef: "local" } };
 
 /**
@@ -30,6 +30,7 @@ export default function NewCodeSessionScreen() {
   const [workspace, setWorkspace] = useState<string | null>(typeof repo === "string" && repo ? repo : null);
   const [draft, setDraft] = useState("");
   const [choice, setChoice] = useState<CodeChoice>(FIRST_CHOICE);
+  const modelChosen = useRef(false);
   const [catalog, setCatalog] = useState<CodeModelCatalog | null>(null);
   const [attachments, setAttachments] = useState<CodeAttachmentChip[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -68,7 +69,12 @@ export default function NewCodeSessionScreen() {
   const refreshCatalog = useCallback(() => {
     codeClient
       .fetchModels()
-      .then(setCatalog)
+      .then(async (found) => {
+        setCatalog(found);
+        if (modelChosen.current) return;
+        const modelRef = await fetchModelOfPc(found);
+        if (!modelChosen.current) setChoice((current) => ({ ...current, model: { modelRef } }));
+      })
       .catch((cause: unknown) => setNotice(cause instanceof Error ? cause.message : String(cause)));
   }, []);
   useEffect(() => refreshCatalog(), [refreshCatalog]);
@@ -177,7 +183,10 @@ export default function NewCodeSessionScreen() {
             working={false}
             onStop={() => undefined}
             choice={choice}
-            onChoiceChange={setChoice}
+            onChoiceChange={(next) => {
+              if (next.model !== choice.model) modelChosen.current = true;
+              setChoice(next);
+            }}
             catalog={catalog}
             onOpenModels={refreshCatalog}
             folder={folderName}

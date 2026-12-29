@@ -104,6 +104,14 @@ Copyright (c) 2025 Taylor Wilsdon.
 - **Uso**: es el motor de la voz. No se copia código: se instala como paquete (`piper-tts`) y corre en su propio proceso.
   Las otras voces de Piper se bajan de su catálogo, cada una con su licencia.
 
+## Lo que traen adentro los instaladores
+
+- **Python** (PSF-2.0): cada biblioteca lleva su licencia en su carpeta de `site-packages`.
+- **[whisper.cpp](https://github.com/ggml-org/whisper.cpp) y ggml** (MIT): el oído. Con él va el detector de voz
+  **[Silero VAD](https://github.com/snakers4/silero-vad)** (MIT).
+- Sólo en Windows: **[Git for Windows](https://github.com/git-for-windows/git/releases/tag/v2.56.1.windows.2)** (MinGit,
+  GPL-2.0; en ese enlace está su código) y las bibliotecas de Visual C++ de Microsoft, redistribuibles según su licencia.
+
 ## Modelos de IA
 
 Daimon no redistribuye modelos de lenguaje: los baja del repositorio de cada autor. El modelo local, Daimon-O, reúne

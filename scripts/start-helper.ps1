@@ -67,7 +67,8 @@ $hilos = Get-Valor "DAIMON_HELPER_THREADS" "2"
 $capasGpu = Get-Valor "DAIMON_HELPER_GPU_LAYERS" "0"
 
 # No comparte slots con el modelo principal: --parallel 1 y su propio KV.
-# --chat-template-kwargs apaga el rumiado del Qwen auxiliar.
+# La plantilla, por el entorno como en start-llm.ps1, apaga el rumiado del Qwen auxiliar.
+$env:LLAMA_ARG_CHAT_TEMPLATE_KWARGS = '{"enable_thinking":false}'
 & $helperBin `
     --model $helperGguf `
     --alias daimon-helper `
@@ -77,7 +78,6 @@ $capasGpu = Get-Valor "DAIMON_HELPER_GPU_LAYERS" "0"
     --threads $hilos `
     --parallel 1 `
     --n-gpu-layers $capasGpu `
-    --jinja `
-    --chat-template-kwargs '{"enable_thinking":false}'
+    --jinja
 if ($null -eq $LASTEXITCODE) { exit 1 }
 exit $LASTEXITCODE

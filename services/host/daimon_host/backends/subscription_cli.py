@@ -20,6 +20,7 @@ from pathlib import Path
 
 from ..agent_runtime.cli_catalog import CLI_MODEL
 from ..child_env import sanitized_child_environment
+from ..procesos import quiet, runnable
 from .base import BackendResult, ChatMessage, message_text
 
 logger = logging.getLogger("daimon-host.subscription")
@@ -47,7 +48,16 @@ def _run(
     args: list[str], cwd: Path, env: dict[str, str], timeout: float, stdin: str | None = None
 ) -> tuple[int, str, str]:
     done = subprocess.run(
-        args, cwd=cwd, env=env, input=stdin, capture_output=True, text=True, timeout=timeout, check=False
+        runnable(args, env),
+        cwd=cwd,
+        env=env,
+        input=stdin,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+        check=False,
+        **quiet(),
     )
     return done.returncode, done.stdout, done.stderr
 
@@ -132,10 +142,11 @@ class SubscriptionCliBackend:
             except subprocess.TimeoutExpired as hung:
                 logger.warning("chat con %s no contestó en %.0f s", self.program, _TIMEOUT_S)
                 raise RuntimeError(f"{binary}: no contestó en {_TIMEOUT_S:.0f} s.") from hung
-            except OSError as broken:
+            except (OSError, ValueError) as broken:
                 # Sin esto la falla no dejaba rastro: el chat decía «nube falló» y contestaba el local.
-                logger.warning("chat con %s no arrancó: %s", self.program, broken.strerror or broken)
-                raise RuntimeError(f"{binary}: no arrancó ({broken.strerror or broken}).") from broken
+                why = getattr(broken, "strerror", None) or broken
+                logger.warning("chat con %s no arrancó: %s", self.program, why)
+                raise RuntimeError(f"{binary}: no arrancó ({why}).") from broken
         content, failure = self._read(stdout)
         if code != 0 or failure or not content:
             said = (failure or stderr or stdout).strip()[:400] or f"terminó con código {code}"

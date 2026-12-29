@@ -20,7 +20,7 @@ from daimon_host.agents import memory_guard
 from daimon_host.agents.memory_guard import DEFAULT_LIMIT_MB, limit_mb_from_env, tree_rss_bytes, wait_until_over
 from daimon_host.agents.workspace_tools import WorkspaceTools
 
-linux = pytest.mark.skipif(sys.platform != "linux", reason="el tope se mide leyendo /proc")
+measured = pytest.mark.skipif(sys.platform not in ("linux", "win32"), reason="ahí no se mide")
 MB = 1024 * 1024
 
 # Cada vuelta toca 10 MB de verdad (no páginas en cero) y deja un latido para saber si sigue viva.
@@ -72,7 +72,7 @@ def workspace(tmp_path: Path) -> Path:
     return root
 
 
-@linux
+@measured
 def test_a_command_that_keeps_eating_memory_is_stopped_and_explained(workspace: Path):
     tools = _tools(workspace, ("come.py", COME_MEMORIA), memory_limit_mb=150, timeout_s=25)
     empezo = time.monotonic()
@@ -85,7 +85,7 @@ def test_a_command_that_keeps_eating_memory_is_stopped_and_explained(workspace: 
     assert not _sigue_latiendo(workspace), "el proceso sobrevivió al tope"
 
 
-@linux
+@measured
 def test_the_memory_of_a_child_process_counts_too(workspace: Path):
     """Las pruebas corren en procesos hijos (pytest, vitest, sus workers): se mide el árbol entero."""
     tools = _tools(workspace, ("padre.py", COME_EL_HIJO), ("come.py", COME_MEMORIA), memory_limit_mb=150, timeout_s=25)
@@ -96,7 +96,7 @@ def test_the_memory_of_a_child_process_counts_too(workspace: Path):
     assert not _sigue_latiendo(workspace), "el nieto sobrevivió al tope"
 
 
-@linux
+@measured
 def test_a_command_under_the_limit_runs_as_always(workspace: Path):
     tools = _tools(workspace, ("moderado.py", MODERADO), memory_limit_mb=400)
 
@@ -105,7 +105,7 @@ def test_a_command_under_the_limit_runs_as_always(workspace: Path):
     assert result.startswith("exit=0") and "terminó con 40 MB" in result
 
 
-@linux
+@measured
 def test_without_a_limit_nothing_is_watched(workspace: Path, monkeypatch):
     async def nunca(*_args, **_kwargs):
         raise AssertionError("sin tope no se mide nada")
@@ -142,7 +142,7 @@ def test_the_default_leaves_room_for_real_work_and_for_the_machine():
     assert 2048 <= DEFAULT_LIMIT_MB <= 8192
 
 
-@linux
+@measured
 def test_the_tree_adds_up_the_process_and_its_descendants():
     hijo = subprocess.Popen([sys.executable, "-c", "import time; x = b'x' * 60_000_000; time.sleep(30)"])
     try:
@@ -156,14 +156,14 @@ def test_the_tree_adds_up_the_process_and_its_descendants():
         hijo.wait()
 
 
-@linux
+@measured
 def test_a_process_that_is_gone_weighs_nothing():
     hijo = subprocess.Popen([sys.executable, "-c", "pass"])
     hijo.wait()
     assert tree_rss_bytes(hijo.pid) == 0
 
 
-@linux
+@measured
 def test_waiting_returns_how_much_it_was_using_when_it_went_over():
     hijo = subprocess.Popen([sys.executable, "-c", "import time; x = b'x' * 80_000_000; time.sleep(30)"])
     try:
@@ -174,7 +174,7 @@ def test_waiting_returns_how_much_it_was_using_when_it_went_over():
         hijo.wait()
 
 
-@linux
+@measured
 def test_waiting_never_returns_while_under_the_limit():
     hijo = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     try:
@@ -185,7 +185,7 @@ def test_waiting_never_returns_while_under_the_limit():
         hijo.wait()
 
 
-@linux
+@measured
 def test_the_tree_lists_the_descendants_before_their_parent():
     from daimon_host.agents.memory_guard import tree_pids
 
@@ -200,7 +200,7 @@ def test_the_tree_lists_the_descendants_before_their_parent():
         hijo.wait()
 
 
-@linux
+@measured
 @pytest.mark.parametrize("encierro", ["off", "required"])
 def test_the_limit_holds_with_and_without_the_sandbox(workspace: Path, monkeypatch, encierro):
     import shutil
@@ -219,3 +219,23 @@ def test_the_limit_holds_with_and_without_the_sandbox(workspace: Path, monkeypat
 def test_the_scripts_of_these_tests_cannot_hurt_the_machine_that_runs_them():
     """Si alguien rompe el tope, estos tests fallan; no se comen la memoria de quien los corre."""
     assert TECHO_DEL_SCRIPT_MB <= 1024 and f"< {TECHO_DEL_SCRIPT_MB}" in COME_MEMORIA
+
+
+def test_on_windows_without_psutil_commands_still_run(monkeypatch):
+    """It comes with the installed app; a clone may lack it, and every command failed because of that."""
+    monkeypatch.setattr(memory_guard, "is_windows", lambda: True)
+    monkeypatch.setitem(sys.modules, "psutil", None)
+    assert tree_rss_bytes(os.getpid()) == 0
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="compara las dos maneras de medir")
+def test_the_way_windows_measures_gives_the_same_as_proc():
+    hijo = subprocess.Popen([sys.executable, "-c", "import time; x = b'x' * 60_000_000; time.sleep(30)"])
+    try:
+        time.sleep(1.0)
+        assert memory_guard._windows_rss(hijo.pid) == pytest.approx(tree_rss_bytes(hijo.pid), rel=0.05)
+        assert memory_guard._windows_rss(os.getpid()) == pytest.approx(tree_rss_bytes(os.getpid()), rel=0.05)
+    finally:
+        hijo.kill()
+        hijo.wait()
+    assert memory_guard._windows_rss(hijo.pid) == 0

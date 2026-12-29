@@ -1,4 +1,4 @@
-#!/usr/bin/env pwsh
+﻿#!/usr/bin/env pwsh
 # start-daimon-stack.ps1 -- bring up the full local Daimon stack:
 #   host-rs (:8180 decision) + host-Python (:8082 serving) + whisper STT (:8001)
 #   + voice server (:7869 XTTS/Piper) + vite frontend (:5173).

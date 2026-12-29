@@ -7,13 +7,15 @@ Daimon busca lo que se le pide y nada más.
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from daimon_host import work_folders
 from daimon_host.agent_runtime import cli_agents
-from daimon_host.work_folders import is_personal_folder, named_folder, personal_dirs
+from daimon_host.work_folders import is_personal_folder, named_folder, personal_dirs, windows_path
 
 
 def _git_init(folder: Path) -> None:
@@ -213,3 +215,56 @@ def test_reading_in_place_stays_under_the_allowed_roots(tmp_path, monkeypatch):
 
     with pytest.raises(RuntimeError):
         cli_agents._read_in_place(_context(afuera, read_in_place=True))
+
+
+# ── Windows: rutas con disco y espacios, y carpetas que OneDrive mudó ────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        (
+            r"está en C:\Users\María José\Documentos\clave groq.txt, conectate",
+            r"C:\Users\María José\Documentos\clave groq.txt",
+        ),
+        (r"mirá C:\Users\María José\Documentos y contame", r"C:\Users\María José\Documentos"),
+        (r'leé "D:\cosas\lista.txt".', r"D:\cosas\lista.txt"),
+        # Si nada de eso existe, vale lo escrito hasta el primer espacio: para decir cuál no está.
+        (r"abrí C:\no\esta.txt porfa", r"C:\no\esta.txt"),
+        ("probá con https://daimon.soy/x o con a:b", None),
+    ],
+)
+def test_a_windows_path_is_read_with_its_spaces(monkeypatch, text, found):
+    real = {r"C:\Users\María José\Documentos\clave groq.txt", r"C:\Users\María José\Documentos", r"D:\cosas\lista.txt"}
+    monkeypatch.setattr(Path, "exists", lambda self: str(self) in real)
+
+    assert windows_path(text) == (Path(found) if found else None)
+
+
+def test_a_personal_folder_answers_to_its_name_in_both_languages(tmp_path):
+    home = tmp_path / "home"
+    (home / "Documents").mkdir(parents=True)
+    personal = personal_dirs(home)
+
+    assert work_folders.own_folder("documentos", personal, home.resolve()) == (home / "Documents").resolve()
+    assert work_folders.own_folder("descargas", personal, home.resolve()) is None  # no está en el disco
+
+
+def test_on_windows_the_folders_are_where_the_system_says(tmp_path, monkeypatch):
+    # Con OneDrive, `~\Documents` sigue estando, vacía, y los documentos de la persona están en otra parte.
+    cloud = tmp_path / "OneDrive"
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(work_folders, "is_windows", lambda: True)
+    monkeypatch.setattr(work_folders, "_windows_dirs", lambda: [cloud / "Documents", cloud / "Desktop"])
+
+    dirs = personal_dirs()
+
+    assert (cloud / "Documents").resolve() in dirs and (tmp_path / "Documents").resolve() not in dirs
+    assert (tmp_path / "Downloads").resolve() in dirs  # de ésa el sistema no dijo nada
+
+
+@pytest.mark.skipif(os.name != "nt", reason="lee el registro de Windows")
+def test_the_real_registry_names_folders_that_exist():
+    found = work_folders._windows_dirs()
+    assert found and all("%" not in str(path) for path in found)
+    assert any(path.is_dir() for path in found), found

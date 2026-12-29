@@ -21,6 +21,8 @@ import shlex
 from collections.abc import Callable
 from pathlib import Path
 
+from ..procesos import is_windows
+
 # Tokens que sólo tienen sentido en una shell. `create_subprocess_exec` ya los
 # hace inertes, pero un comando que los trae es señal de que el modelo quiso
 # una shell: se rechaza con un motivo en vez de ejecutar algo distinto de lo
@@ -54,6 +56,8 @@ _WRITING_OPTIONS = frozenset(
 # Separadores internos de un argumento que igual pueden esconder una ruta:
 # `git show HEAD:src/x.py`, o un `--flag=a:/etc/passwd`.
 _ARGUMENT_SEPARATORS = re.compile(r"[:,]")
+#: `D:clave.txt` en Windows: un disco. Sin barra es «donde esté parado ese disco», nunca la raíz de la corrida.
+_DRIVE = re.compile(r"[A-Za-z]:")
 
 
 class WorkspaceToolError(RuntimeError):
@@ -105,12 +109,22 @@ def _tokenize(command: str) -> list[str]:
     if not text:
         raise WorkspaceToolError("`command` vacío")
     try:
-        tokens = shlex.split(text)
+        tokens = split_command(text)
     except ValueError as exc:
         raise WorkspaceToolError(f"comando mal formado: {exc}") from exc
     if not tokens:
         raise WorkspaceToolError("`command` vacío")
     return tokens
+
+
+def split_command(text: str) -> list[str]:
+    """`shlex.split`, salvo que en Windows la barra invertida separa carpetas: no escapa nada."""
+    lexer = shlex.shlex(text, posix=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    if is_windows():
+        lexer.escape = ""
+    return list(lexer)
 
 
 #: Entrada especial de la allowlist: `python <guion>.py [args]` con el guion dentro del workspace.
@@ -134,7 +148,7 @@ def _arguments_after_allowlisted_prefix(tokens: list[str], allowlist: tuple[str,
             if tokens[0] in ("python", "python3") and len(tokens) > 1 and _is_script(tokens[1]):
                 return tokens[1:]
             continue
-        expected = shlex.split(prefix)
+        expected = split_command(prefix)
         if expected and tokens[: len(expected)] == expected:
             return tokens[len(expected) :]
     hint = _blocked_hint(tokens)
@@ -191,11 +205,12 @@ def _path_candidates(token: str) -> list[str]:
     if token.startswith("-"):
         name, separator, value = token.partition("=")
         if not separator:
-            if "/" in name or "~" in name:
+            if "/" in name or "~" in name or (is_windows() and "\\" in name):
                 raise WorkspaceToolError(f"opción con forma de ruta que no se puede separar del valor: {token!r}")
             return []
         token = value
-    return [piece for piece in _ARGUMENT_SEPARATORS.split(token) if piece]
+    pieces = [piece for piece in _ARGUMENT_SEPARATORS.split(token) if piece]
+    return [token, *pieces] if is_windows() and _DRIVE.match(token) else pieces
 
 
 def _require_inside_root(candidate: str, resolve: Callable[[str], Path]) -> None:

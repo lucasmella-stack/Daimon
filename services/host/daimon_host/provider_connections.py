@@ -33,6 +33,7 @@ from .config import CloudConfig, default_config_path
 from .model_tags import DEFAULT_LOCAL_TAGS, LOCAL_TARGET, MODEL_TAGS, TAG_MODES, TagTarget
 from .presets import _PROVIDER_PRESETS, speech_models
 from .private_files import private_json_write as _private_json_write
+from .procesos import swap
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ def _read_object(path: Path) -> dict[str, Any]:
         # pedido) y no hay un momento en que una copia de las claves quede legible para otros.
         aside = path.with_name(f"{path.name}.ilegible-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}")
         try:
-            os.replace(path, aside)
+            swap(path, aside)
             os.chmod(aside, 0o600)
         except OSError:
             logger.exception("conexiones: %s no se pudo leer ni apartar", path)

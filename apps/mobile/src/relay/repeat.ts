@@ -7,21 +7,21 @@ export const LOST_MS = 60_000;
  * llegan en orden: uno viejo no pisa a otro más nuevo. Devuelve cómo pararlo.
  */
 export function repeat(ask: () => Promise<unknown>, everyMs: number): () => void {
-  let waiting: symbol | null = null;
+  /** El reloj del que está en camino: mientras exista, no sale otro. */
+  let waiting: ReturnType<typeof setTimeout> | null = null;
   const timer = setInterval(() => {
     if (waiting) return;
-    const mine = Symbol();
-    waiting = mine;
-    const free = () => {
-      if (waiting === mine) waiting = null;
-    };
-    const lost = setTimeout(free, LOST_MS);
+    const lost = setTimeout(() => (waiting = null), LOST_MS);
+    waiting = lost;
     void ask()
       .catch((cause: unknown) => console.warn("Daimon: falló una consulta que se repite:", cause))
       .finally(() => {
         clearTimeout(lost);
-        free();
+        if (waiting === lost) waiting = null;
       });
   }, everyMs);
-  return () => clearInterval(timer);
+  return () => {
+    clearInterval(timer);
+    if (waiting) clearTimeout(waiting);
+  };
 }

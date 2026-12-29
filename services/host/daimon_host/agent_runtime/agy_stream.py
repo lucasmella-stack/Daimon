@@ -33,7 +33,7 @@ def _relative(raw: Any, workspace: Path) -> str:
     if not text or not Path(text).is_absolute():
         return text
     try:
-        return str(Path(text).resolve().relative_to(workspace.resolve()))
+        return Path(text).resolve().relative_to(workspace.resolve()).as_posix()
     except (ValueError, OSError):
         return text
 

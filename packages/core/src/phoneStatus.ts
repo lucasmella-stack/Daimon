@@ -5,9 +5,10 @@
  * teléfono no llega a esos puertos). Acá viven los textos, así dicen lo mismo en los dos.
  */
 
-import { failure, type BotsClientOptions } from "./bots";
+import { failure, type BotModelCatalog, type BotsClientOptions } from "./bots";
 import type { LocalTeam } from "./kernel";
 import { localModelName } from "./localModels";
+import { whisperMissing, type WhisperState } from "./senses";
 
 /** Quién contesta el chat: la política de ruteo del host. */
 export type ChatRoute = "local_only" | "cloud_always" | "ask";
@@ -95,6 +96,29 @@ export function cloudLine(cloud: { configured: boolean; provider?: string | null
 /** El modelo local: su nombre si contesta, si no cómo está. */
 export function localValue(status: ServiceState, model: string | null): string {
   return status === "up" ? (model ? localModelName(model) : SERVICE_LABEL.up) : SERVICE_LABEL[status];
+}
+
+/** Una línea de «Conectado»: el color del punto y lo que dice. `off` es apagado, que no es una falla. */
+export interface StatusLine {
+  dot: ServiceState | "off";
+  value: string;
+}
+
+/** El modelo local. Quien charla siempre con la nube no tiene por qué tener uno prendido. */
+export function localLine(local: PhoneStatus["local"], route: ChatRoute | null): StatusLine {
+  if (local.status === "down" && route === "cloud_always") return { dot: "off", value: "apagado" };
+  return { dot: local.status, value: localValue(local.status, local.model) };
+}
+
+/** El oído de la PC: sin ningún modelo bajado, falta instalarlo. */
+export function hearingLine(status: PhoneStatus["stt"], whisper: WhisperState | null): StatusLine {
+  if (status === "down" && whisper && whisperMissing(whisper)) return { dot: "off", value: "sin instalar" };
+  return { dot: status, value: SERVICE_LABEL[status] };
+}
+
+/** Sin nada elegido en el teléfono, el modelo de la PC: el de la nube si ahí contesta siempre la nube; si no, el local. */
+export function modelOfPc(route: ChatRoute | null, catalog: BotModelCatalog): string {
+  return (route === "cloud_always" ? catalog.cloud_default : null) ?? catalog.local.ref;
 }
 
 function base(options: BotsClientOptions): string {

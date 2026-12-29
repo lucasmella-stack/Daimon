@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import shlex
 import shutil
 import sys
@@ -34,6 +33,7 @@ from ..agent_kernel import progress
 from ..agents.redact import redact
 from ..agents.sandbox import sandbox_prefix, secret_paths
 from ..paths import data_dir
+from ..procesos import swap
 from . import agy_hook
 from ._base import AgentExecutionResult
 from .agy_stream import AgyStream
@@ -86,7 +86,7 @@ def ensure_agy_hook(hooks_file: Path | None = None) -> bool:
         target.parent.mkdir(parents=True, exist_ok=True)
         temp = target.with_suffix(".daimon.tmp")
         temp.write_text(json.dumps({**current, _AGY_HOOK_NAME: entry}, indent=2), encoding="utf-8")
-        os.replace(temp, target)
+        swap(temp, target)
     except OSError as exc:
         logger.warning("agy: no se pudo poner el gancho (%s); Gemini corre sin consola", type(exc).__name__)
         return False
@@ -142,7 +142,7 @@ def _save_conversation(session: str, conversation: str) -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         temp = target.with_suffix(".tmp")
         temp.write_text(json.dumps({**saved, session: conversation}), encoding="utf-8")
-        os.replace(temp, target)
+        swap(temp, target)
     except (OSError, ValueError) as exc:
         logger.warning("agy: no se pudo guardar la conversación (%s)", type(exc).__name__)
 

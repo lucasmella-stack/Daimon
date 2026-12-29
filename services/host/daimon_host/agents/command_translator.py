@@ -18,6 +18,8 @@ import shlex
 from dataclasses import dataclass, field
 from typing import Any
 
+from .workspace_policy import split_command
+
 
 @dataclass(frozen=True)
 class Rewrite:
@@ -114,7 +116,7 @@ def _find(tokens: list[str]) -> Translation | None:
 def translate(command: str) -> Translation | None:
     """La traducción de `command`, o None si no hay ninguna regla para él."""
     try:
-        tokens = shlex.split(command.strip())
+        tokens = split_command(command.strip())
     except ValueError:
         return None
     if not tokens:

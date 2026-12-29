@@ -29,7 +29,7 @@ import { PaneToggles, SessionPaneView, type SessionPane } from "../../src/code/S
 import { Markup } from "../../src/components/Markup";
 import { KeyButton, T } from "../../src/components/ui";
 import { colors, editor, font, ICON_STROKE, radius } from "../../src/theme";
-import { repeat } from "../../src/daimon/repeat";
+import { repeat } from "../../src/relay/repeat";
 
 /** Mientras trabaja o espera, cada cuánto se relee la sesión. */
 const POLL_MS = 4000;

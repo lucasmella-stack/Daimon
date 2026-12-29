@@ -275,6 +275,16 @@ def test_la_configuracion_en_otra_carpeta_tambien_es_secreta(tmp_path, monkeypat
     assert Path.home() / ".local/share/soy.daimon.app" in rutas
 
 
+def test_en_windows_tambien_se_tapa_la_sesion_de_la_ventana_y_la_de_github(tmp_path, monkeypatch):
+    monkeypatch.setattr(sandbox, "is_windows", lambda: True)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
+
+    rutas = sandbox.secret_paths()
+
+    assert tmp_path / "Local/soy.daimon.app" in rutas and tmp_path / "Roaming/GitHub CLI" in rutas
+
+
 def test_con_los_datos_en_el_clon_no_se_tapa_la_carpeta_de_las_copias_de_trabajo(monkeypatch):
     from daimon_host.paths import DAIMON_ROOT, DAIMON_RUNTIME
 

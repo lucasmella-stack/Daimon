@@ -11,9 +11,6 @@ recibe `AgentTaskExecutor`. Es la raíz de la cadena de herencia
 from __future__ import annotations
 
 import asyncio
-import contextlib
-import os
-import signal
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,6 +19,7 @@ from typing import Any
 from ..agent_context import AgentContextStore
 from ..app_state import AppState
 from ..chat_support import _MISMEM
+from ..procesos import kill_tree, runnable
 
 
 @dataclass(frozen=True)
@@ -45,7 +43,7 @@ CliRunner = Callable[
 async def _default_cli_runner(args: list[str], cwd: Path, env: dict[str, str], timeout: float) -> tuple[int, str, str]:
     try:
         process = await asyncio.create_subprocess_exec(
-            *args,
+            *runnable(args, env),
             cwd=cwd,
             env=env,
             # Sin entrada: Claude Code espera 3 s por si le llega algo por ahí antes de arrancar
@@ -57,14 +55,12 @@ async def _default_cli_runner(args: list[str], cwd: Path, env: dict[str, str], t
         )
     except FileNotFoundError as exc:
         raise RuntimeError(f"{args[0]} CLI is not installed") from exc
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from exc
     try:
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
     except (TimeoutError, asyncio.CancelledError):
-        if os.name == "nt":
-            process.kill()
-        else:
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(process.pid, signal.SIGKILL)
+        await asyncio.to_thread(kill_tree, process.pid)  # en Windows es otro programa, y tarda
         await process.wait()
         raise
     return (
@@ -96,7 +92,7 @@ async def _default_cli_line_runner(
     """
     try:
         process = await asyncio.create_subprocess_exec(
-            *args,
+            *runnable(args, env),
             cwd=cwd,
             env=env,
             # Sin entrada: Claude Code espera 3 s por si le llega algo por ahí antes de arrancar
@@ -109,6 +105,8 @@ async def _default_cli_line_runner(
         )
     except FileNotFoundError as exc:
         raise RuntimeError(f"{args[0]} CLI is not installed") from exc
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from exc
     assert process.stdout is not None and process.stderr is not None
 
     async def read_lines() -> None:
@@ -129,11 +127,7 @@ async def _default_cli_line_runner(
         _, stderr = await asyncio.wait_for(asyncio.gather(read_lines(), read_errors()), timeout=timeout)
         await asyncio.wait_for(process.wait(), timeout=10)
     except (TimeoutError, asyncio.CancelledError):
-        if os.name == "nt":
-            process.kill()
-        else:
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(process.pid, signal.SIGKILL)
+        await asyncio.to_thread(kill_tree, process.pid)  # en Windows es otro programa, y tarda
         await process.wait()
         raise
     return process.returncode or 0, stderr

@@ -22,7 +22,7 @@ describe("repeat", () => {
     expect(ask).toHaveBeenCalledTimes(3);
   });
 
-  // Android abre cinco conexiones por servidor: con un bot trabajando y poca señal, a los 10 s «Detener» hacía cola.
+  // Android abre cinco conexiones por servidor: con algo trabajando y poca señal, a los 10 s un mensaje hacía cola.
   it("mientras el anterior no volvió no sale otro", async () => {
     let answer = () => {};
     const ask = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));
@@ -45,6 +45,13 @@ describe("repeat", () => {
     await vi.advanceTimersByTimeAsync(EVERY * 5);
     stop();
     expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it("al cerrar la pantalla con uno en camino no queda ningún reloj andando", async () => {
+    const stop = repeat(() => new Promise<void>(() => {}), EVERY);
+    await vi.advanceTimersByTimeAsync(EVERY);
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("si uno falla, lo anota y sigue", async () => {
