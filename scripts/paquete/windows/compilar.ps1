@@ -110,8 +110,8 @@ function Armar-Programa {
     & $python/python.exe -X utf8 $repo/scripts/paquete/comprobar.py $arbol/voice-packs
     Pop-Location
     & $arbol/git/cmd/git.exe --version
-    Set-Content -NoNewline (Join-Path $arbol "VERSION") "$version $(git rev-parse --short HEAD)`n"
-    Set-Content -NoNewline (Join-Path $arbol "PAQUETE") ""
+    Set-Content (Join-Path $arbol "VERSION") "$version $(git rev-parse --short HEAD)`n" -NoNewline
+    Set-Content (Join-Path $arbol "PAQUETE") "" -NoNewline
     $larga = Get-ChildItem $arbol -Recurse -File | ForEach-Object { $_.FullName.Substring($arbol.Length + 1) } | Sort-Object Length | Select-Object -Last 1
     Write-Host "la ruta más larga: $($larga.Length) de $LARGO · $larga"
     if ($larga.Length -gt $LARGO) { throw "hay una ruta que Windows no va a poder abrir" }
