@@ -38,9 +38,12 @@ ni tus charlas. Los atajos Alt+Z, Alt+X y Alt+C no andan ahí. Para volver a abr
 
 Lo que Daimon va a hacer sobre tus archivos te lo pregunta antes. Una aprobación cubre una sola acción.
 
-**Con tu suscripción de Claude, Codex o Gemini**: Daimon usa el programa de cada uno, que se instala aparte. Instalalo,
-entrá con tu cuenta desde la terminal y elegilo en el selector de modelos de **Código**. Los conectores que tengas en
-Claude Code se prenden en **Cerebro → Conexiones**; los que arrancan con `npx` necesitan [Node](https://nodejs.org).
+**Con tu suscripción de Claude, Codex o Gemini**: Daimon usa el programa de cada uno. En **Cerebro → Modelos → Por
+suscripción**, **Instalar** te deja el comando escrito en la terminal: apretá Enter, abrilo ahí mismo y entrá con tu
+cuenta. Después elegilo en el selector de modelos de **Código**.
+
+Los conectores que tengas en Claude Code se prenden en **Cerebro → Conexiones**. Codex, y los conectores que arrancan con
+`npx`, necesitan [Node](https://nodejs.org).
 
 ## El móvil
 
