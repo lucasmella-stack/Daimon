@@ -111,6 +111,8 @@ _BOT_SERVERS = "/v1/bot-servers"
 _PHONE_HELP = "/v1/phone/help"
 # Nombre y correo de quien usa la PC, para el pie del panel: sólo lectura.
 _PHONE_ACCOUNT = "/v1/phone/account"
+# Si hay una versión más nueva de la app del móvil: sólo lectura. Actualizar la PC no se abre.
+_PHONE_APP_UPDATE = "/v1/phone/app-update"
 # Los modelos que ofrece la caja de Código del teléfono: sólo lectura.
 _PHONE_CODE_MODELS = "/v1/phone/code-models"
 # Detener una corrida de Código (no escribe nada en el repo) y subir un adjunto para el pedido.
@@ -240,6 +242,7 @@ def allowed(method: str, path: str) -> bool:
     if path in (
         _PHONE_STATUS,
         _PHONE_ACCOUNT,
+        _PHONE_APP_UPDATE,
         _PHONE_CODE_MODELS,
         _CODE_ACTIVITY,
         _SYSTEM_HEALTH,

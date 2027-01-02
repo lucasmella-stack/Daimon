@@ -190,7 +190,7 @@ def build_editor_router(state: AppState) -> APIRouter:
                 await websocket.send_json({"type": "stderr", "text": f"Error al abrir la consola: {str(e)}\n"})
                 await websocket.close()
             except Exception:
-                pass
+                logger.warning("La terminal del Editor no abrió y no hubo a quién decírselo", exc_info=True)
             return
 
         async def read_stream(stream, stream_type):
@@ -216,7 +216,7 @@ def build_editor_router(state: AppState) -> APIRouter:
                         proc.stdin.write(cmd.encode("utf-8"))
                         await proc.stdin.drain()
         except WebSocketDisconnect:
-            pass
+            pass  # cerraron la terminal: es la forma normal de terminar
         except Exception:
             logger.warning("La terminal del Editor se cortó", exc_info=True)
         finally:
@@ -225,8 +225,10 @@ def build_editor_router(state: AppState) -> APIRouter:
             try:
                 proc.terminate()
                 await proc.wait()
-            except (ProcessLookupError, PermissionError):
-                pass
+            except ProcessLookupError:
+                pass  # ya había terminado sola
+            except PermissionError:
+                logger.warning("La consola del Editor quedó abierta: el sistema no dejó cerrarla", exc_info=True)
 
     @router.get("/v1/tools")
     def list_tools() -> list[dict]:

@@ -7,6 +7,7 @@ import {
   listProjectConversations,
   type ProjectConversation,
 } from './projectsApi';
+import { logger } from './logger';
 
 /**
  * Los chats de Proyectos para Recientes, y qué chat debe abrir la vista de
@@ -59,7 +60,7 @@ export function clearProjectChatTarget(): void {
 export function refreshProjectConversations(): Promise<void> {
   loading ??= listProjectConversations()
     .then(({ conversations }) => set({ conversations }))
-    .catch(() => undefined)
+    .catch((cause: unknown) => logger.warn('No se pudieron leer los chats de los proyectos:', cause))
     .finally(() => { loading = null; });
   return loading;
 }

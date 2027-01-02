@@ -13,6 +13,7 @@ endpoint so nothing touches the system without the user opting in per type.
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 import stat
@@ -21,6 +22,8 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 PROPOSAL_TYPES = ("cleanup", "repos", "system", "drivers")
 
@@ -99,6 +102,7 @@ def _cleanup_roots() -> list[_CleanupRoot]:
         try:
             directory = root.path.resolve()
         except OSError:
+            logger.warning("propuestas: no se pudo mirar la carpeta %s", root.path, exc_info=True)
             continue
         if directory in seen or not directory.is_dir():
             continue
@@ -123,7 +127,7 @@ def _stale_files(root: _CleanupRoot, now: float) -> Iterator[tuple[Path, int]]:
                 try:
                     info = file_path.lstat()
                 except OSError:
-                    continue
+                    continue  # en una carpeta temporal los archivos se van solos entre que se listan y se miran
                 if not stat.S_ISREG(info.st_mode) or info.st_mtime > cutoff:
                     continue
                 if own_uid is not None and info.st_uid != own_uid:
@@ -210,6 +214,7 @@ def _run_git(repo: Path, args: list[str]) -> str | None:
         )
         return out.stdout.decode("utf-8", "replace") if out.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired):
+        logger.warning("propuestas: no corrió git en %s", repo, exc_info=True)
         return None
 
 
@@ -291,7 +296,7 @@ def scan_system() -> list[Proposal]:
                 )
             )
     except OSError:
-        pass
+        logger.warning("propuestas: no se pudo mirar cuánto queda libre en el disco", exc_info=True)
     return proposals
 
 
@@ -308,6 +313,7 @@ def scan_drivers() -> list[Proposal]:
         )
         text = out.stdout.decode("utf-8", "replace") if out.returncode == 0 else ""
     except (OSError, subprocess.TimeoutExpired):
+        logger.warning("propuestas: no se pudo leer la lista de controladores", exc_info=True)
         return []
     # Count third-party (oemNN.inf) published drivers as a rough signal.
     oem = sum(1 for ln in text.splitlines() if ln.strip().lower().startswith("published name"))

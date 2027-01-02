@@ -85,7 +85,7 @@ def _saved_on(created_at: object) -> str | None:
         if isinstance(created_at, str):
             return datetime.fromisoformat(created_at.replace("Z", "+00:00")).date().isoformat()
     except (ValueError, OverflowError, OSError):
-        pass
+        pass  # una fecha con otra forma: el recuerdo se muestra igual, sin fecha
     return None
 
 

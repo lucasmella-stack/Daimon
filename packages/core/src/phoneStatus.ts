@@ -153,6 +153,16 @@ export async function fetchPhoneAccount(options: BotsClientOptions): Promise<Pho
   return body.account ?? null;
 }
 
+/** La versión publicada más nueva que la `current` del móvil, o `null` si está al día. */
+export async function fetchPhoneUpdate(options: BotsClientOptions, current: string): Promise<string | null> {
+  const url = `${base(options)}/v1/phone/app-update?current=${encodeURIComponent(current)}`;
+  const res = await options.fetch(url, { headers: { ...(options.headers?.() ?? {}) } });
+  // Una PC con un Daimon anterior, o el servidor que atiende sin ella, no tienen la ruta.
+  if (res.status === 404) return null;
+  if (!res.ok) throw await failure(res, "No se pudo mirar si hay una versión nueva");
+  return ((await res.json()) as { version?: string | null }).version ?? null;
+}
+
 /**
  * Un pase de un solo uso para abrir la interfaz de misMEM en el teléfono (`POST /v1/phone/mismem-pass`,
  * sólo en la puerta del teléfono): `path` se abre en la WebView y la puerta lo canjea por una cookie

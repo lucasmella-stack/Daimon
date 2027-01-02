@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 import type { Bot, BotChanges, BotDraft, BotModelCatalog, BotsListing, BotsSettings } from "@daimon/core";
+import { savedSetting } from "@daimon/core";
 
 import { botsClient } from "./client";
 import { useBotNotices } from "./useBotNotices";
@@ -58,6 +59,9 @@ export function BotsProvider({ children }: { children: ReactNode }) {
   const [available, setAvailable] = useState<boolean | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [settings, setSettingsState] = useState<BotsSettings | null>(null);
+  const [generalSetting] = useState(() => savedSetting<BotsSettings>(setSettingsState));
+  /** El último cambio de cada bot: la respuesta de uno anterior, si llega después, no lo pisa. */
+  const lastChange = useRef(new Map<string, number>());
   const [catalog, setCatalog] = useState<BotModelCatalog | null>(null);
 
   // El modelo de los bots: si su primera lectura falla (la PC todavía no contestaba), se vuelve a pedir al
@@ -71,14 +75,13 @@ export function BotsProvider({ children }: { children: ReactNode }) {
   const loadModel = useCallback(() => {
     if (modelLoading.current) return;
     modelLoading.current = true;
-    botsClient
-      .fetchModel()
-      .then(setSettingsState)
+    generalSetting
+      .read(() => botsClient.fetchModel())
       .catch((cause: unknown) => console.warn("Daimon: no se pudo leer el modelo de los bots:", cause))
       .finally(() => {
         modelLoading.current = false;
       });
-  }, []);
+  }, [generalSetting]);
 
   const refreshCatalog = useCallback(() => {
     if (settingsRef.current === null) loadModel();
@@ -153,11 +156,15 @@ export function BotsProvider({ children }: { children: ReactNode }) {
         const apply = (next: Bot) =>
           setListing((current) => current && { ...current, bots: current.bots.map((b) => (b.id === next.id ? next : b)) });
         if (previous) apply({ ...previous, ...changes });
+        const change = (lastChange.current.get(botId) ?? 0) + 1;
+        lastChange.current.set(botId, change);
+        const latest = () => lastChange.current.get(botId) === change;
         try {
-          apply(await botsClient.updateBot(botId, changes));
+          const saved = await botsClient.updateBot(botId, changes);
+          if (latest()) apply(saved);
           return null;
         } catch (error) {
-          if (previous) apply(previous);
+          if (previous && latest()) apply(previous);
           return messageOf(error);
         }
       },
@@ -183,14 +190,10 @@ export function BotsProvider({ children }: { children: ReactNode }) {
       restore: async (botId) => void (await run(() => botsClient.restoreBot(botId))),
       remove: async (botId) => (await run(() => botsClient.deleteBot(botId, { computer: true }))) !== null,
       setSettings: async (next) => {
-        const previous = settings;
-        setSettingsState(next);
-        try {
-          setSettingsState(await botsClient.saveModel(next.model, next.effort));
-        } catch (error) {
-          setSettingsState(previous);
-          setListError(messageOf(error));
-        }
+        const { error, replaced } = await generalSetting.save(next, () => botsClient.saveModel(next.model, next.effort));
+        if (error === null) return;
+        if (replaced) console.warn("Daimon: no se guardó un modelo de los bots que ya se había cambiado por otro:", error);
+        else setListError(messageOf(error));
       },
       applyBot: (bot) =>
         setListing((current) => current && { ...current, bots: current.bots.map((b) => (b.id === bot.id ? bot : b)) }),
@@ -201,7 +204,7 @@ export function BotsProvider({ children }: { children: ReactNode }) {
             : current,
         ),
     };
-  }, [available, catalog, listError, listing, refresh, refreshCatalog, run, settings]);
+  }, [available, catalog, generalSetting, listError, listing, refresh, refreshCatalog, run, settings]);
 
   return <BotsContext.Provider value={value}>{children}</BotsContext.Provider>;
 }

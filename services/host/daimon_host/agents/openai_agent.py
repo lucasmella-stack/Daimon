@@ -620,7 +620,7 @@ def retry_after_seconds(headers: Any) -> float | None:
     try:
         return max(0.0, float(value))
     except ValueError:
-        pass
+        pass  # no son segundos: es una fecha
     try:
         from email.utils import parsedate_to_datetime
 
@@ -884,6 +884,8 @@ async def _post_stream(
                 try:
                     chunk = json.loads(data)
                 except ValueError:
+                    # Sin copiarlo: puede ser texto de la charla.
+                    logger.warning("la respuesta del modelo trajo un pedazo que no es JSON (%s letras)", len(data))
                     continue
                 if not isinstance(chunk, dict):
                     continue

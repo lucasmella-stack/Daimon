@@ -17,7 +17,7 @@ import threading
 from pathlib import Path
 
 import pytest
-from stubs import needs_bwrap, needs_home_layer
+from stubs import HAS_HOME_LAYER, needs_bwrap
 
 from daimon_host.agents import sandbox
 from daimon_host.agents.workspace_tools import WorkspaceTools
@@ -146,51 +146,92 @@ def test_apagado_a_propósito_corre_como_antes(workspace, monkeypatch):
 # --- Los tests escriben en la carpeta personal sin dejar nada, y el paso de preparar tiene red. ---
 
 
-@needs_home_layer
-def test_un_test_puede_escribir_en_la_carpeta_personal_pero_no_queda_nada(workspace, monkeypatch):
-    """Visto con WCP (23/10): su test_api crea `~/.wcp`, y con la carpeta personal de sólo
-    lectura la colección entera fallaba. Ahora escribe en una capa que se tira al salir."""
+@pytest.fixture(params=["con capa", "sin capa"])
+def home_layer(request, monkeypatch):
+    """Con la capa descartable de bubblewrap 0.11, y como en Ubuntu 24.04, que trae el 0.9 y no la tiene."""
+    if request.param == "sin capa":
+        monkeypatch.setattr(sandbox, "_supports_tmp_overlay", lambda _bwrap: False)
+    elif not HAS_HOME_LAYER:
+        pytest.skip("este bubblewrap no tiene --tmp-overlay")
     monkeypatch.setenv("DAIMON_AGENT_SANDBOX", "auto")
-    marca = Path.home() / f".daimon-encierro-{os.getpid()}"
-    (workspace / "test_home.py").write_text(
-        f"from pathlib import Path\ndef test_escribe_en_home():\n    Path({str(marca)!r}).write_text('x')\n",
-        encoding="utf-8",
-    )
 
-    out = call(
+
+def correr(workspace: Path, cuerpo: str) -> str:
+    (workspace / "test_home.py").write_text(f"from pathlib import Path\ndef test_home():\n{cuerpo}", encoding="utf-8")
+    return call(
         WorkspaceTools(root=workspace),
         "run_command",
-        {"command": "python -m pytest -q -p no:cacheprovider test_home.py"},
+        {"command": "python -m pytest -q -s -p no:cacheprovider test_home.py"},
     )
-
-    assert "1 passed" in out, out
-    assert not marca.exists(), "lo que escribió en la carpeta personal no puede quedar afuera"
 
 
 @needs_bwrap
-def test_la_capa_de_la_carpeta_personal_no_destapa_las_claves(workspace, tmp_path, monkeypatch):
-    monkeypatch.setenv("DAIMON_AGENT_SANDBOX", "auto")
-    secrets = Path.home() / f".daimon-claves-de-prueba-{os.getpid()}"
-    secrets.mkdir()
-    try:
-        (secrets / "clave").write_text("sk-secreta", encoding="utf-8")
-        monkeypatch.setattr(sandbox, "secret_paths", lambda: [secrets])
-        (workspace / "test_leer.py").write_text(
-            "from pathlib import Path\n"
-            f"def test_lee():\n    print(sorted(p.name for p in Path({str(secrets)!r}).iterdir()))\n",
-            encoding="utf-8",
-        )
+def test_un_test_puede_escribir_en_la_carpeta_personal_pero_no_queda_nada(workspace, home_layer):
+    """Visto con WCP (23/10): su test_api crea `~/.wcp`, y con la carpeta personal de sólo
+    lectura la colección entera fallaba. Ahora escribe en una capa que se tira al salir."""
+    nombre = f".daimon-encierro-{os.getpid()}"
+    marcas = [Path.home() / nombre / "datos", *(Path.home() / padre / nombre for padre in (".config", ".local/share"))]
 
-        out = call(
-            WorkspaceTools(root=workspace),
-            "run_command",
-            {"command": "python -m pytest -q -s -p no:cacheprovider test_leer.py"},
+    out = correr(
+        workspace,
+        f"    for p in map(Path, {[str(m) for m in marcas]!r}):\n        p.parent.mkdir(parents=True, exist_ok=True)\n        p.write_text('x')\n",
+    )
+
+    assert "1 passed" in out, out
+    assert not [m for m in marcas if m.exists()], "lo que escribió en la carpeta personal no puede quedar afuera"
+
+
+@needs_bwrap
+def test_la_capa_de_la_carpeta_personal_no_destapa_las_claves(workspace, home_layer, monkeypatch):
+    secrets = [
+        Path.home() / f".daimon-claves-de-prueba-{os.getpid()}",
+        Path.home() / ".config" / f"daimon-claves-{os.getpid()}",
+    ]
+    creadas = [s for s in (Path.home() / ".config",) if not s.exists()]
+    for carpeta in secrets:
+        carpeta.mkdir(parents=True)
+        (carpeta / "clave").write_text("sk-secreta", encoding="utf-8")
+    monkeypatch.setattr(sandbox, "secret_paths", lambda: secrets)
+    try:
+        out = correr(
+            workspace,
+            f"    for p in map(Path, {[str(s) for s in secrets]!r}):\n        print('VE', sorted(f.name for f in p.iterdir()))\n",
         )
     finally:
-        (secrets / "clave").unlink()
-        secrets.rmdir()
+        for carpeta in secrets:
+            (carpeta / "clave").unlink()
+            carpeta.rmdir()
+        for carpeta in creadas:
+            carpeta.rmdir()
 
-    assert "[]" in out and "clave" not in out.replace("claves-de-prueba", ""), out
+    assert out.count("VE []") == 2, out
+
+
+@needs_bwrap
+def test_lo_que_ya_habia_en_la_carpeta_personal_se_lee_y_no_se_toca(workspace, home_layer):
+    """Lo de la persona sigue a la vista (sus herramientas están ahí), enlaces incluidos."""
+    base = Path.home() / f".daimon-de-antes-{os.getpid()}"
+    enlace = base.with_name(base.name + "-enlace")
+    roto = base.with_name(base.name + "-roto")
+    base.mkdir()
+    (base / "nota").write_text("hola", encoding="utf-8")
+    enlace.symlink_to(base)
+    roto.symlink_to(base / "no-esta")
+    try:
+        out = correr(
+            workspace,
+            f"    print('LEE', Path({str(enlace)!r}, 'nota').read_text(), Path({str(enlace)!r}).is_symlink(), Path({str(roto)!r}).is_symlink())\n"
+            f"    try:\n        Path({str(base)!r}, 'nota').write_text('pisada')\n    except OSError:\n        pass\n",
+        )
+        quedo = (base / "nota").read_text(encoding="utf-8")
+    finally:
+        enlace.unlink()
+        roto.unlink()
+        (base / "nota").unlink()
+        base.rmdir()
+
+    assert "LEE hola True True" in out, out
+    assert quedo == "hola"
 
 
 def test_el_paso_de_preparar_tiene_red_y_escribe_sólo_donde_se_le_dice(workspace, tmp_path, monkeypatch):
@@ -367,3 +408,15 @@ def test_encerrado_corre_desde_la_subcarpeta_y_sigue_escribiendo_sólo_en_el_wor
     ligaduras = [prefijo[i : i + 3] for i, arg in enumerate(prefijo) if arg == "--bind"]
     assert ["--bind", raiz, raiz] in ligaduras  # se escribe en el worktree entero, como siempre
     assert str(sub.resolve()) not in prefijo[: prefijo.index("--chdir")]  # la subcarpeta no se liga aparte
+
+
+def test_una_carpeta_compartida_que_es_un_enlace_se_deja_como_enlace(tmp_path):
+    """`~/.local` llevado a otro disco: se recrea el enlace y no se monta nada a través de él."""
+    (tmp_path / "otro" / "share" / "app").mkdir(parents=True)
+    home = tmp_path / "casa"
+    home.mkdir()
+    (home / ".local").symlink_to(tmp_path / "otro")
+
+    args = sandbox._disposable_home(home)
+
+    assert args == ["--tmpfs", str(home), "--symlink", str(tmp_path / "otro"), str(home / ".local")]

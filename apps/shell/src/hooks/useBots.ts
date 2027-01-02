@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { replyOrder } from "@daimon/core";
+import { replyOrder, savedSetting } from "@daimon/core";
 
 import {
   approveBotProposal,
@@ -599,35 +599,27 @@ export function useBots(): BotsApi {
 
   const [catalog, setCatalog] = useState<BotModelCatalog | null>(null);
   const [settings, setSettingsState] = useState<BotsSettings | null>(null);
-  const [settingsOrder] = useState(replyOrder);
+  const [generalSetting] = useState(() => savedSetting<BotsSettings>(setSettingsState));
   const refreshModels = useCallback(() => {
     fetchBotModels()
       .then(setCatalog)
-      .catch(() => undefined);
-    const turn = settingsOrder.start();
-    fetchBotsModel()
-      .then((read) => {
-        if (settingsOrder.accept(turn)) setSettingsState(read);
-      })
-      .catch(() => undefined);
-  }, [settingsOrder]);
+      .catch((cause: unknown) => logger.warn("No se pudo leer qué modelos hay para los bots:", cause));
+    generalSetting
+      .read(fetchBotsModel)
+      .catch((cause: unknown) => logger.warn("No se pudo leer el modelo general de los bots:", cause));
+  }, [generalSetting]);
   useEffect(refreshModels, [refreshModels]);
   const setSettings = useCallback(
     async (next: BotsSettings) => {
-      const previous = settings;
-      settingsOrder.discardPending();
-      setSettingsState(next);
-      try {
-        const saved = await saveBotsSettings(next);
-        settingsOrder.discardPending();
-        setSettingsState(saved);
-      } catch (error) {
-        setSettingsState(previous);
-        setListError(messageOf(error));
-      }
+      const { error, replaced } = await generalSetting.save(next, () => saveBotsSettings(next));
+      if (error === null) return;
+      if (replaced) logger.warn("No se guardó un modelo de los bots que ya se había cambiado por otro:", error);
+      else setListError(messageOf(error));
     },
-    [settings, settingsOrder],
+    [generalSetting],
   );
+  /** El último cambio de cada bot: la respuesta de uno anterior, si llega después, no lo pisa. */
+  const lastChangeRef = useRef(new Map<string, number>());
   const updateBot = useCallback(
     async (botId: string, changes: BotChanges): Promise<string | null> => {
       // Optimista: dos cambios seguidos (otro esfuerzo tras otro modelo) parten de lo elegido.
@@ -638,11 +630,15 @@ export function useBots(): BotsApi {
         );
       const before = listing?.bots.find((b) => b.id === botId);
       apply({ id: botId, ...changes });
+      const change = (lastChangeRef.current.get(botId) ?? 0) + 1;
+      lastChangeRef.current.set(botId, change);
+      const latest = () => lastChangeRef.current.get(botId) === change;
       try {
-        apply(await patchBot(botId, changes));
+        const saved = await patchBot(botId, changes);
+        if (latest()) apply(saved);
         return null;
       } catch (error) {
-        if (before) apply(before);
+        if (before && latest()) apply(before);
         return messageOf(error);
       }
     },

@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -12,15 +14,47 @@ import pytest
 from daimon_host.browser_session import BrowserSession, _slug
 
 
-def test_navigate_and_frame() -> None:
+@pytest.fixture
+def pagina():
+    """Una página en esta máquina: las pruebas no necesitan internet."""
+
+    class Pagina(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(b"<title>De prueba</title><h1>Hola</h1>")
+
+        def log_message(self, *_args: object) -> None: ...
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Pagina) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield f"http://127.0.0.1:{server.server_port}/"
+        server.shutdown()
+
+
+def test_navigate_and_frame(pagina: str) -> None:
     async def run() -> None:
         s = BrowserSession(width=800, height=600)
         assert s.url() == ""
         assert await s.frame() is None  # no frame before the first navigation
-        await s.navigate("example.com")  # scheme auto-added
-        assert "example.com" in s.url()
+        await s.navigate(pagina)
+        assert s.url() == pagina
         png = await s.frame()
         assert png is not None and png[:2] == b"\xff\xd8"  # JPEG magic bytes
+        await s.close()
+
+    asyncio.run(run())
+
+
+def test_una_direccion_sin_http_se_abre_por_https() -> None:
+    async def run() -> None:
+        s = BrowserSession(width=800, height=600)
+        page = await s._ensure()
+        # El navegador de verdad, sin salir a la red: el pedido se contesta acá.
+        await page.route("**/*", lambda route: route.fulfill(content_type="text/html", body="<h1>Hola</h1>"))
+        await s.navigate("daimon.test/inicio")
+        assert s.url() == "https://daimon.test/inicio"
         await s.close()
 
     asyncio.run(run())
@@ -37,16 +71,16 @@ def test_list_pins_reads_meta(tmp_path: Path) -> None:
     assert len(pins) == 1 and pins[0]["slug"] == "a"
 
 
-def test_pin_save_and_resume(tmp_path: Path) -> None:
+def test_pin_save_and_resume(tmp_path: Path, pagina: str) -> None:
     async def run() -> None:
         s = BrowserSession(pins_dir=tmp_path)
-        await s.navigate("example.com")
+        await s.navigate(pagina)
         meta = await s.save_pin("Example")
-        assert meta["slug"] == "example" and "example.com" in meta["url"]
+        assert meta["slug"] == "example" and meta["url"] == pagina
         assert (tmp_path / "example.json").exists()  # storage_state persisted
         assert any(p["slug"] == "example" for p in s.list_pins())
         resumed = await s.resume_pin("example")
-        assert "example.com" in resumed["url"]
+        assert resumed["url"] == pagina
         await s.close()
 
     asyncio.run(run())

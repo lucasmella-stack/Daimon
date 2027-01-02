@@ -39,3 +39,4 @@ export * from "./hablationx";
 export * from "./canvas";
 export * from "./report";
 export * from "./replyOrder";
+export * from "./savedSetting";

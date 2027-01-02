@@ -61,7 +61,10 @@ def read_selection(path: Path | None = None) -> dict[str, str]:
     target = path or selection_file()
     try:
         lines = target.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return {}  # todavía no se eligió ninguno
     except OSError:
+        log.warning("no se pudo leer qué modelo local estaba elegido (%s)", target, exc_info=True)
         return {}
     values = {}
     for line in lines:
@@ -154,7 +157,7 @@ class LlamaServiceControl:
                 if httpx.get(health, timeout=2.0).status_code == 200:
                     return None
             except httpx.HTTPError:
-                pass
+                pass  # todavía está cargando; si no llega a tiempo, lo dice el final
             time.sleep(1.0)
         return f"llama-server no quedó listo en {int(timeout)} s (ver .daimon-runtime/llm.log)"
 

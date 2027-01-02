@@ -22,6 +22,7 @@ import type { ChatRoutingMode } from "../app/chat/payload";
 import { DEFAULT_CHAT_MODEL } from "./useChat";
 import type { HostState } from "./useHost";
 import { readProgramSelected, saveProgramSelected } from "../app/programChoice";
+import { logger } from '../app/logger';
 
 function policyToModelMode(mode: string | undefined): ChatRoutingMode | null {
   if (mode === "cloud_always") return "cloud";
@@ -258,7 +259,7 @@ export function useModelSelection({ settings, setSettings, host }: UseModelSelec
       model: selectedCloudModelId,
     })
       .then(() => refreshHost())
-      .catch(() => undefined)
+      .catch((cause: unknown) => logger.warn('No se pudo pasarle al host el modelo de la nube elegido:', cause))
       .finally(() => {
         manualCloudSelectionRef.current = false;
       });

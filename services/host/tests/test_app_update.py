@@ -259,3 +259,79 @@ def test_las_rutas_dicen_el_motivo_cuando_no_hay_nada_nuevo():
     assert client.get("/v1/app-update").json()["available"] is False
     answer = client.post("/v1/app-update")
     assert answer.status_code == 409 and answer.json()["detail"] == "Ya tenés la última versión."
+
+
+APKS = f"{SUM}  daimon-amd64.deb\n{SUM}  daimon-android.apk\n"
+
+
+VIEJA = "0.1.1-beta.1"
+
+
+def test_el_movil_se_entera_de_una_version_mas_nueva_que_la_suya():
+    updater, *_ = _updater(GitHub(sums=APKS))
+    assert updater.phone_version(VIEJA) == "0.1.1-beta.2"
+
+
+@pytest.mark.parametrize("suya", ["0.1.1-beta.2", "0.1.1", "", "cualquier cosa"])
+def test_el_movil_al_dia_no_ve_nada(suya):
+    updater, *_ = _updater(GitHub(sums=APKS))
+    assert updater.phone_version(suya) is None
+
+
+def test_el_movil_no_se_entera_de_una_version_sin_apk():
+    """La de escritorio puede salir antes: ahí no hay qué instalar en el móvil."""
+    updater, *_ = _updater(GitHub())
+    assert updater.phone_version(VIEJA) is None
+
+
+def test_el_movil_tambien_se_entera_si_la_pc_corre_desde_el_clon():
+    updater, *_ = _updater(GitHub(sums=APKS), current=None)
+    assert updater.phone_version(VIEJA) == "0.1.1-beta.2"
+
+
+@pytest.mark.parametrize("sums", [APKS, None])
+def test_el_apk_se_busca_una_vez_y_no_en_cada_pregunta(sums):
+    github = GitHub(sums=sums)
+    updater, *_ = _updater(github)
+    for _ in range(3):
+        updater.phone_version(VIEJA)
+    assert len(github.asked) == 2  # cuál es la última, y qué trae
+
+
+def test_el_apk_que_se_sube_despues_aparece_al_volver_a_mirar(monkeypatch):
+    github = GitHub()
+    updater, *_ = _updater(github)
+    assert updater.phone_version(VIEJA) is None
+    github.sums = APKS
+    monkeypatch.setattr(app_update.time, "monotonic", lambda: 10**9)
+    assert updater.phone_version(VIEJA) == "0.1.1-beta.2"
+
+
+def test_si_no_se_pudo_ver_que_trae_la_version_no_se_ofrece_y_queda_en_el_registro(caplog):
+    class SinLista(GitHub):
+        def _answer(self, request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith("SUMS"):
+                raise httpx.ConnectError("sin red")
+            return super()._answer(request)
+
+    updater, *_ = _updater(SinLista())
+    with caplog.at_level("INFO"):
+        assert updater.phone_version(VIEJA) is None
+    assert "app del móvil" in caplog.text
+
+
+def test_la_ruta_del_movil_contesta_la_version():
+    updater, *_ = _updater(GitHub(sums=APKS))
+    app = FastAPI()
+    app.include_router(build_app_update_router(updater))
+    client = TestClient(app)
+    assert client.get("/v1/phone/app-update", params={"current": VIEJA}).json() == {"version": "0.1.1-beta.2"}
+    assert client.get("/v1/phone/app-update", params={"current": "0.1.1-beta.2"}).json() == {"version": None}
+
+
+def test_la_puerta_deja_leer_la_version_y_nada_mas():
+    from daimon_host.phone.door import allowed
+
+    assert allowed("GET", "/v1/phone/app-update")
+    assert not allowed("POST", "/v1/phone/app-update")
+    assert not allowed("GET", "/v1/app-update") and not allowed("POST", "/v1/app-update")

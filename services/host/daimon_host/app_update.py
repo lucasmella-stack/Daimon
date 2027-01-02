@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 REPO_URL = "https://github.com/lucasmella-stack/Daimon"
 PACKAGE = "daimon-amd64.deb"
 WINDOWS_PACKAGE = "daimon-windows-x64.exe"
+ANDROID_PACKAGE = "daimon-android.apk"
 LAUNCHER = "/usr/bin/daimon"
 CHECK_EVERY_SECS = 30 * 60.0
 #: Sin red (la compu recién prendida) se vuelve a mirar antes.
@@ -65,6 +66,16 @@ def version_key(version: str) -> tuple[Any, ...] | None:
 def is_newer(candidate: str, current: str) -> bool:
     new, old = version_key(candidate), version_key(current)
     return new is not None and old is not None and new > old
+
+
+def _files_url(version: str) -> str:
+    return f"{REPO_URL}/releases/download/v{version}"
+
+
+def _published_sums(client: httpx.Client, version: str) -> dict[str, str]:
+    """Los archivos de una versión publicada, cada uno con su suma."""
+    text = client.get(f"{_files_url(version)}/SHA256SUMS", follow_redirects=True).raise_for_status().text
+    return {parts[1]: parts[0] for parts in map(str.split, text.splitlines()) if len(parts) == 2}
 
 
 def installed_version(root: Path = DAIMON_ROOT) -> str | None:
@@ -131,6 +142,9 @@ class AppUpdater:
         self._lock = threading.Lock()
         self._latest: str | None = None
         self._check_at = 0.0
+        #: La última versión que trae la app del móvil, y cuándo se vuelve a mirar.
+        self._android: str | None = None
+        self._android_at = 0.0
         self._state = "quieta"
         self._progress = 0
         self._error: str | None = None
@@ -176,6 +190,34 @@ class AppUpdater:
                 "error": self._error,
                 "command": self._command,
             }
+
+    def phone_version(self, current: str) -> str | None:
+        """La versión que el móvil puede instalar, si es más nueva que la `current` que tiene."""
+        self._check()
+        latest = self._latest
+        if latest is None or not is_newer(latest, current) or not self._has_android(latest):
+            return None
+        return latest
+
+    def _has_android(self, version: str) -> bool:
+        """La del escritorio puede salir antes que la del móvil: ahí todavía no hay qué ofrecer."""
+        with self._lock:
+            if self._android == version:
+                return True
+            now = time.monotonic()
+            if now < self._android_at:
+                return False
+            self._android_at = now + RETRY_SECS
+        try:
+            with self._client() as client:
+                sums = _published_sums(client, version)
+        except httpx.HTTPError as exc:
+            logger.info("actualizar: no se pudo ver si salió la app del móvil (%s)", type(exc).__name__)
+            return False
+        if ANDROID_PACKAGE not in sums:
+            return False
+        self._android = version
+        return True
 
     def start(self) -> None:
         """Empieza. Si no hay nada nuevo o hay una tarea en marcha, dice por qué no."""
@@ -225,18 +267,19 @@ class AppUpdater:
         raise UpdateError("La versión nueva ya está instalada: cerrá Daimon y volvé a abrirlo.")
 
     def _download(self, version: str) -> Path:
-        base = f"{REPO_URL}/releases/download/v{version}"
         shutil.rmtree(self._folder, ignore_errors=True)
         self._folder.mkdir(parents=True, mode=0o700)
         name = WINDOWS_PACKAGE if is_windows() else PACKAGE
         target = self._folder / name
         with self._client() as client:
-            sums = client.get(f"{base}/SHA256SUMS", follow_redirects=True).raise_for_status().text
-            expected = next((line.split()[0] for line in sums.splitlines() if line.split()[1:] == [name]), None)
+            expected = _published_sums(client, version).get(name)
             if expected is None:
                 raise UpdateError("La versión nueva todavía se está publicando. Probá en un rato.")
             digest, done = hashlib.sha256(), 0
-            with client.stream("GET", f"{base}/{name}", follow_redirects=True) as answer, target.open("wb") as out:
+            with (
+                client.stream("GET", f"{_files_url(version)}/{name}", follow_redirects=True) as answer,
+                target.open("wb") as out,
+            ):
                 answer.raise_for_status()
                 total = int(answer.headers.get("content-length") or 0)
                 for chunk in answer.iter_bytes(1024 * 1024):
@@ -288,13 +331,18 @@ class AppUpdater:
 
 
 def build_app_update_router(updater: AppUpdater) -> APIRouter:
-    router = APIRouter(prefix="/v1/app-update", tags=["app-update"])
+    router = APIRouter(prefix="/v1", tags=["app-update"])
 
-    @router.get("")
+    @router.get("/phone/app-update")
+    def phone(current: str = "") -> dict[str, str | None]:
+        """El móvil dice qué versión tiene; sólo se le contesta otra si es más nueva."""
+        return {"version": updater.phone_version(current)}
+
+    @router.get("/app-update")
     def status() -> dict[str, Any]:
         return updater.status()
 
-    @router.post("")
+    @router.post("/app-update")
     def start() -> dict[str, Any]:
         try:
             updater.start()

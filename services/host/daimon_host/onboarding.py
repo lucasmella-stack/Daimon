@@ -13,6 +13,7 @@ actually compiled); a real shared registry replaces it later.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import tomllib
 from dataclasses import dataclass
@@ -20,6 +21,8 @@ from pathlib import Path
 from typing import Literal
 
 from .recommender import ModelRecommendation
+
+logger = logging.getLogger(__name__)
 
 PlanAction = Literal["use_prebuilt", "compile_local", "compile_remote", "skip"]
 
@@ -74,7 +77,7 @@ def scan_python_deps(project_dir: Path) -> set[str]:
                 if name:
                     deps.add(name)
         except (tomllib.TOMLDecodeError, OSError):
-            pass
+            logger.warning("proyecto: no se pudieron leer las dependencias de %s", pyproject, exc_info=True)
 
     for req in project_dir.glob("requirements*.txt"):
         try:
@@ -83,7 +86,7 @@ def scan_python_deps(project_dir: Path) -> set[str]:
                 if name:
                     deps.add(name)
         except OSError:
-            pass
+            logger.warning("proyecto: no se pudieron leer las dependencias de %s", req, exc_info=True)
 
     return deps
 

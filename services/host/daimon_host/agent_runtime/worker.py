@@ -465,7 +465,7 @@ class AgentKernelWorker:
                 await asyncio.wait_for(done.wait(), timeout=interval)
                 return
             except TimeoutError:
-                pass
+                pass  # pasó el rato y la tarea sigue: toca avisar que está viva
             try:
                 await asyncio.to_thread(
                     self.store.heartbeat_task,

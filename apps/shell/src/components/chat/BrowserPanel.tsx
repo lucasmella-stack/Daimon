@@ -9,6 +9,7 @@ import {
 } from "@tabler/icons-react";
 
 import { hostHeaders, jsonHostHeaders } from "../../app/http";
+import { logger } from "../../app/logger";
 import { LOCAL_HOST_BASE_URL } from "../../voice/endpoints";
 import { Popover } from "../ui/Popover";
 import { Menu } from "../ui/Menu";
@@ -23,6 +24,12 @@ const AGENT_URL = `${LOCAL_HOST_BASE_URL}/v1/browser/agent`;
 const PIN_URL = `${LOCAL_HOST_BASE_URL}/v1/browser/pin`;
 const PINS_URL = `${LOCAL_HOST_BASE_URL}/v1/browser/pins`;
 const RESUME_URL = `${LOCAL_HOST_BASE_URL}/v1/browser/resume`;
+
+/** Lo que contestó el host; si contestó mal, es un error como no contestar. */
+async function answerOf<T>(response: Response): Promise<T> {
+  if (!response.ok) throw new Error(`El host contestó ${response.status}`);
+  return (await response.json()) as T;
+}
 
 interface Pin {
   slug: string;
@@ -67,13 +74,11 @@ export function BrowserPanel({ initialUrl, goal, model = "local", onAnswer, onCl
       headers: jsonHostHeaders(),
       body: JSON.stringify(body),
     })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => answerOf<{ url?: string }>(r))
       .then((d) => {
-        if (d?.url) setAddr(d.url);
+        if (d.url) setAddr(d.url);
       })
-      .catch(() => {
-        /* backend not ready */
-      });
+      .catch((cause: unknown) => logger.warn("El navegador no hizo lo que se le pidió:", cause));
 
   // Open the initial URL once (a propósito no depende de `act`, que se
   // redefine en cada render: sólo queremos navegar cuando cambia la URL).
@@ -114,9 +119,9 @@ export function BrowserPanel({ initialUrl, goal, model = "local", onAnswer, onCl
   // Pins: persist + restore a session (cookies/localStorage) so logged-in state survives.
   const fetchPins = () =>
     fetch(PINS_URL, { headers: hostHeaders() })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { pins?: Pin[] } | null) => setPins(d?.pins ?? []))
-      .catch(() => {});
+      .then((r) => answerOf<{ pins?: Pin[] }>(r))
+      .then((d) => setPins(d.pins ?? []))
+      .catch((cause: unknown) => logger.warn("No se pudieron leer las páginas guardadas del navegador:", cause));
 
   useEffect(() => {
     void fetchPins();
@@ -128,9 +133,9 @@ export function BrowserPanel({ initialUrl, goal, model = "local", onAnswer, onCl
       headers: jsonHostHeaders(),
       body: JSON.stringify({ name: addr.trim() || "pin" }),
     })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => answerOf<unknown>(r))
       .then(() => fetchPins())
-      .catch(() => {});
+      .catch((cause: unknown) => logger.warn("No se pudo guardar la página del navegador:", cause));
 
   const resumePin = (slug: string) => {
     setPinsOpen(false);
@@ -139,11 +144,11 @@ export function BrowserPanel({ initialUrl, goal, model = "local", onAnswer, onCl
       headers: jsonHostHeaders(),
       body: JSON.stringify({ slug }),
     })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { url?: string } | null) => {
-        if (d?.url) setAddr(d.url);
+      .then((r) => answerOf<{ url?: string }>(r))
+      .then((d) => {
+        if (d.url) setAddr(d.url);
       })
-      .catch(() => {});
+      .catch((cause: unknown) => logger.warn("No se pudo abrir la página guardada del navegador:", cause));
   };
 
   const mapCoords = (e: React.MouseEvent) => {
@@ -173,13 +178,14 @@ export function BrowserPanel({ initialUrl, goal, model = "local", onAnswer, onCl
       // Con el freno de bucles en el host, 12 pasos alcanzan para un cartel, buscar y leer.
       body: JSON.stringify({ goal: g, max_steps: 12, model }),
     })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: BrowserAgentResult | null) => {
+      .then((r) => answerOf<BrowserAgentResult>(r))
+      .then((d) => {
         const answer = browserAgentAnswer(d);
         setAgentAnswer(answer);
-        onAnswer?.(answer, d?.model ?? null);
+        onAnswer?.(answer, d.model ?? null);
       })
-      .catch(() => {
+      .catch((cause: unknown) => {
+        logger.warn("No se pudo hacer la tarea del navegador:", cause);
         setAgentAnswer("No pude completar la tarea.");
         onAnswer?.("No pude completar la tarea.", null);
       })

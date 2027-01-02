@@ -25,9 +25,8 @@ def _encloses(*, home_layer: bool = False) -> bool:
 #: Ubuntu 24.04 trae bubblewrap y no lo deja encerrar hasta que se habilita: ahí tampoco hay encierro que probar.
 ENCLOSES = _encloses()
 needs_bwrap = pytest.mark.skipif(not ENCLOSES, reason="hace falta bubblewrap, y que el sistema lo deje encerrar")
-needs_home_layer = pytest.mark.skipif(
-    not _encloses(home_layer=True), reason="la capa sobre la carpeta personal pide bubblewrap 0.11 o más nuevo"
-)
+#: La capa descartable sobre la carpeta personal llegó en bubblewrap 0.11.
+HAS_HOME_LAYER = _encloses(home_layer=True)
 
 
 class _CloudStub:

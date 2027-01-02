@@ -4,9 +4,15 @@
 
 - **Un agente ve el resultado de lo que acaba de corregir.** Si cambiaba un archivo de Python dos veces en el mismo segundo,
   sus pruebas corrían la versión anterior y seguían en rojo.
+- **En Ubuntu 24.04, las pruebas que corre un agente ya pueden escribir en tu carpeta personal**, en una copia que se tira al
+  terminar. Antes fallaban: ese bubblewrap no tiene la capa que usábamos. Lo que ya tenías sigue sin poder tocarse.
+- **El monitorcito muestra un solo número** para los mensajes y los avisos. El dibujito de mensaje estaba de más.
+- Si cambiás dos veces seguidas el modelo de un bot, queda el último. Si no se pudo guardar, vuelve el que estaba.
+- Lo que falla por dentro y no corta nada ahora queda en el registro. Antes se perdía.
 
 En la app del móvil:
 
+- **Avisa cuando hay una versión nueva**, con el botón «Actualizar Daimon» arriba de tu cuenta.
 - **Con poca señal, un mensaje o «Detener» ya no hacen cola.** Las pantallas preguntaban de nuevo sin esperar la respuesta
   anterior y tapaban la conexión. Y Cerebro quedaba en «…» para siempre.
 - **Arranca con el modelo que usa tu PC.** Recién emparejado pedía el modelo local aunque no lo tuvieras, y contestaba que

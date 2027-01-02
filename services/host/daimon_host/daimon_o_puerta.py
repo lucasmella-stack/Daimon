@@ -424,7 +424,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        pass
+        pass  # Ctrl+C: así se cierra
     finally:
         server.server_close()
     return 0
