@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { logger } from './logger';
 import { __resetNotifyForTests, useNotices } from './notify';
 import {
   openProjectChat,
@@ -82,4 +83,12 @@ it('borrado bien, no avisa nada', async () => {
   const notices = renderHook(() => useNotices());
   await act(async () => removeProjectConversation('p1', 'c1'));
   expect(notices.result.current).toEqual([]);
+});
+
+it('si no se pudo leer la lista, la deja como estaba y queda en el registro', async () => {
+  const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+  const cause = new Error('el host no respondió');
+  vi.mocked(listProjectConversations).mockRejectedValue(cause);
+  await refreshProjectConversations();
+  expect(warn).toHaveBeenCalledWith(expect.any(String), cause);
 });

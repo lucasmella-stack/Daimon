@@ -162,6 +162,10 @@ media hora, sin mandar nada de la persona; al tocar el botón la baja, la compar
 `pkexec apt-get` y `daimon reabrir` cierra la ventana vieja y abre la nueva. Con una tarea en marcha no arranca.
 Corrido desde el clon no se ofrece.
 
+La app del móvil pregunta con su versión (`GET /v1/phone/app-update?current=…`, lo único de esto que pasa por su
+puerta) y el host contesta otra sólo si es más nueva y trae su APK. El botón abre las dos descargas; la versión del
+móvil (`apps/mobile/app.json`) es la misma que la del escritorio y lo cuida `src/version.test.ts`.
+
 Para que aparezca, la versión de GitHub tiene que ser la última, con la etiqueta `v<versión>`, y traer
 `daimon-amd64.deb` y un `SHA256SUMS` que lo nombre (`sha256sum daimon-amd64.deb daimon-android*.apk > SHA256SUMS`).
 La suma detecta una bajada rota, no una cuenta de GitHub tomada: el paquete no va firmado.
@@ -651,7 +655,10 @@ llegaba al host por el 127.0.0.1 (que acepta sin clave a los procesos locales si
 encierro le da una red propia y vacía, su propio espacio de procesos (si se lo
 corta, muere todo lo de adentro), el sistema de sólo lectura con las carpetas de
 claves tapadas, y el worktree como única carpeta escribible (ninguna para el
-revisor). `DAIMON_AGENT_SANDBOX`: `auto` (por defecto; sin `bwrap` corre como
+revisor). Lo que escriba en la carpeta personal va a una capa que se tira al salir
+(`--tmp-overlay`, bubblewrap 0.11); con uno anterior, como el 0.9 de Ubuntu 24.04,
+`_disposable_home` arma esa carpeta en memoria con lo de la persona montado de sólo
+lectura: crear anda igual, pero pisar algo que ya existía falla. `DAIMON_AGENT_SANDBOX`: `auto` (por defecto; sin `bwrap` corre como
 antes y lo avisa), `required` u `off`. En un monorepo, `run_command` acepta `cwd`
 (una carpeta del worktree): el comando arranca ahí, sus rutas se leen desde ahí y
 siguen sin poder salir del worktree, que sigue siendo lo único escribible. El

@@ -17,6 +17,7 @@ import {
   fetchDControlStatus,
   fetchMismemPass,
   fetchPhoneAccount,
+  fetchPhoneUpdate,
   fetchPhoneStatus,
   fetchSystemHealth,
   modelOfPc,
@@ -159,6 +160,8 @@ export const fetchSystemHealthOfPc = (signal?: AbortSignal) =>
   fetchSystemHealth({ baseUrl: hostUrl, headers: hostHeaders, fetch: hostFetch }, signal);
 /** Quién usa Daimon en la PC, para el pie del panel. */
 export const fetchAccount = () => fetchPhoneAccount({ baseUrl: hostUrl, headers: hostHeaders, fetch: hostFetch });
+/** Si hay una versión de la app más nueva que `current`. */
+export const fetchUpdate = (current: string) => fetchPhoneUpdate({ baseUrl: hostUrl, headers: hostHeaders, fetch: hostFetch }, current);
 
 /** Los proyectos documentales (el RAG): ver, crear, subir archivos y preguntar (§7 bis). */
 export const projectsClient = createProjectsClient({

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { logger } from "../app/logger";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -59,7 +60,10 @@ export function usePwa(): PwaApi {
 
   useEffect(() => {
     if (!navigator.storage?.persisted) return;
-    navigator.storage.persisted().then(setStoragePersisted).catch(() => undefined);
+    navigator.storage
+      .persisted()
+      .then(setStoragePersisted)
+      .catch((cause: unknown) => logger.warn("No se pudo saber si el guardado del navegador es permanente:", cause));
   }, []);
 
   const promptInstall = useCallback(async (): Promise<"accepted" | "dismissed" | "unavailable"> => {
@@ -85,7 +89,8 @@ export function usePwa(): PwaApi {
       next.addEventListener("release", () => setSentinel(null));
       setSentinel(next);
       return true;
-    } catch {
+    } catch (cause) {
+      logger.warn("No se pudo dejar la pantalla prendida:", cause);
       return false;
     }
   }, []);
@@ -95,7 +100,7 @@ export function usePwa(): PwaApi {
       setSentinel(null);
       return;
     }
-    await sentinel.release().catch(() => undefined);
+    await sentinel.release().catch((cause: unknown) => logger.warn("No se pudo soltar la pantalla prendida:", cause));
     setSentinel(null);
   }, [sentinel]);
 

@@ -5,14 +5,18 @@ import { NumeroAvisos } from "../bubble/NumeroAvisos";
 import type { AvisoPantallita } from "../../hooks/useExternalScreenAvisos";
 
 /**
- * Cuántos avisos esperan, sobre el monitor: la pantallita aparece con el número y
- * no abre nada sola. La misma marca que lo proactivo dentro de la app: el número amarillo, solo.
+ * Cuánto espera, sobre el monitor: la pantallita aparece con el número y no abre nada
+ * sola. La misma marca que lo proactivo dentro de la app: el número amarillo, solo. Una respuesta sin
+ * leer suma uno: el globito de mensaje que llevaba aparte estaba de más.
  */
-export function ScreenAvisosBadge({ cuantos }: { cuantos: number }) {
+export function ScreenAvisosBadge({ avisos, respuesta = false }: { avisos: number; respuesta?: boolean }) {
+  const cuantos = avisos + (respuesta ? 1 : 0);
+  if (cuantos === 0) return null;
+  const esperan = avisos === 1 ? "1 aviso" : `${avisos} avisos`;
   return (
     <NumeroAvisos
       cuantos={cuantos}
-      etiqueta={cuantos === 1 ? "1 aviso" : `${cuantos} avisos`}
+      etiqueta={!respuesta ? esperan : avisos === 0 ? "Daimon te contestó" : `Daimon te contestó y hay ${esperan}`}
       style={{ left: "50%", top: "50%", transform: "translate(calc(-50% + 36px), calc(-50% - 36px))" }}
       className="crt-led pointer-events-none absolute z-20"
     />

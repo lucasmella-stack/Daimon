@@ -37,8 +37,10 @@ def carpeta_descargas(home: Path | None = None) -> Path:
         for linea in (casa / ".config" / "user-dirs.dirs").read_text(encoding="utf-8").splitlines():
             if hallada := _CARPETA_XDG.match(linea):
                 return Path(hallada.group(1).replace("$HOME", str(casa)))
+    except FileNotFoundError:
+        pass  # no todos los escritorios lo tienen
     except OSError:
-        pass
+        logger.warning("no se pudo leer user-dirs.dirs; se usa la carpeta de descargas de siempre", exc_info=True)
     return casa / "Descargas" if (casa / "Descargas").is_dir() else casa / "Downloads"
 
 

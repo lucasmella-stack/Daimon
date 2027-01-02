@@ -6,6 +6,7 @@ import {
   cpuValue,
   fetchPhoneAccount,
   fetchPhoneStatus,
+  fetchPhoneUpdate,
   fetchSystemHealth,
   gpuValue,
   hearingLine,
@@ -126,6 +127,25 @@ describe("fetchPhoneAccount", () => {
 
   it("una falla de verdad se avisa", async () => {
     await expect(fetchPhoneAccount(options(async () => new Response("", { status: 500 })))).rejects.toThrow();
+  });
+});
+
+describe("fetchPhoneUpdate", () => {
+  const options = (fetch: (url: string) => Promise<Response>) => ({ baseUrl: "http://pc:8190", headers: () => ({ Authorization: "Bearer t" }), fetch });
+
+  it("pregunta con la versión que tiene el móvil y devuelve la nueva", async () => {
+    const fetch = vi.fn(async (_url: string) => Response.json({ version: "0.1.1-beta.8" }));
+    await expect(fetchPhoneUpdate(options(fetch), "0.1.1-beta.7+a b")).resolves.toBe("0.1.1-beta.8");
+    expect(fetch).toHaveBeenCalledWith("http://pc:8190/v1/phone/app-update?current=0.1.1-beta.7%2Ba%20b", { headers: { Authorization: "Bearer t" } });
+  });
+
+  it("al día, o con una PC vieja o apagada que no tiene la ruta, no hay nada que mostrar", async () => {
+    await expect(fetchPhoneUpdate(options(async () => Response.json({ version: null })), "1")).resolves.toBeNull();
+    await expect(fetchPhoneUpdate(options(async () => new Response("", { status: 404 })), "1")).resolves.toBeNull();
+  });
+
+  it("una falla de verdad se avisa", async () => {
+    await expect(fetchPhoneUpdate(options(async () => new Response("", { status: 500 })), "1")).rejects.toThrow();
   });
 });
 

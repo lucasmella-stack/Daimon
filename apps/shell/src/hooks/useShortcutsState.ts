@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
 import { isTauriRuntime } from "../app/embeddedBrowser";
+import { logger } from "../app/logger";
 
 /** Lo que el sistema aprobó de los atajos del acompañante (`shortcuts.rs`). */
 export interface ShortcutsStatus {
@@ -70,12 +71,13 @@ export function useShortcutsState(): ApprovedKeys {
       .then((value) => {
         if (alive) setStatus(value);
       })
-      .catch(() => undefined);
+      .catch((cause: unknown) => logger.warn("No se pudo preguntar qué atajos aprobó el sistema:", cause));
     const onState = (event: Event) => {
       try {
         setStatus(JSON.parse((event as CustomEvent<string>).detail) as ShortcutsStatus);
-      } catch {
-        // Un aviso mal formado no rompe Ajustes.
+      } catch (cause) {
+        // No rompe Ajustes: quedan las teclas que se sabían.
+        logger.warn("Llegó un aviso de atajos que no se entiende:", cause);
       }
     };
     window.addEventListener("daimon-shortcuts-state", onState);

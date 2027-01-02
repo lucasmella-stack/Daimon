@@ -9,6 +9,7 @@ para que ninguna necesite conocer a las otras.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sqlite3
 import threading
@@ -18,6 +19,10 @@ from pathlib import Path
 from typing import Any
 
 from ..paths import data_dir
+
+logger = logging.getLogger(__name__)
+#: Las bases de las que ya se avisó que no se les pudo cerrar el permiso.
+_permisos_avisados: set[Path] = set()
 
 
 def _now() -> str:
@@ -95,8 +100,13 @@ class _KernelBase:
             try:
                 if archivo.exists():
                     os.chmod(archivo, 0o600)
+            except FileNotFoundError:
+                pass  # SQLite borra la WAL al cerrar: se fue entre que se miró y se tocó
             except OSError:
-                pass
+                # Corre en cada conexión: se dice una vez por archivo.
+                if os.name != "nt" and archivo not in _permisos_avisados:
+                    _permisos_avisados.add(archivo)
+                    logger.warning("la base %s puede quedar a la vista de otros usuarios", archivo, exc_info=True)
 
     def _initialize(self) -> None:
         with self._lock, self._connect() as conn:

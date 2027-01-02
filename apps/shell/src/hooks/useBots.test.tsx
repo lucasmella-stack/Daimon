@@ -1202,6 +1202,33 @@ describe("useBots: cuando el host falla a mitad", () => {
 });
 
 describe("useBots: modelo de cada bot y ajuste general (escritorio)", () => {
+  it("dos cambios seguidos y la respuesta del primero llega después", async () => {
+    const host = new FakeHost();
+    vi.stubGlobal("fetch", host.fetch);
+    const { result } = renderHook(() => useBots());
+    await waitFor(() => expect(result.current.settings?.model).toBe("local"));
+    let first = (_: Response) => {};
+    host.fetch.mockImplementationOnce(() => new Promise<Response>((resolve) => (first = resolve)));
+    act(() => void result.current.setSettings({ model: "cloud", effort: "" }));
+    await act(async () => result.current.setSettings({ model: "cloud", effort: "low" }));
+    await act(async () => first(new Response(JSON.stringify({ model: "cloud", effort: "" }))));
+    expect(result.current.settings).toEqual({ model: "cloud", effort: "low" });
+  });
+
+  it("lo mismo en un bot: la respuesta vieja no pisa lo último que se eligió", async () => {
+    const host = new FakeHost();
+    vi.stubGlobal("fetch", host.fetch);
+    const { result } = renderHook(() => useBots());
+    await waitFor(() => expect(result.current.bots).toHaveLength(1));
+    let first = (_: Response) => {};
+    host.fetch.mockImplementationOnce(() => new Promise<Response>((resolve) => (first = resolve)));
+    const viejo = { ...host.listing.bots[0]!, effort: "low" };
+    act(() => void result.current.updateBot("bot_1", { effort: "low" }));
+    await act(async () => void (await result.current.updateBot("bot_1", { effort: "high" })));
+    await act(async () => first(new Response(JSON.stringify(viejo))));
+    expect(result.current.bots[0]!.effort).toBe("high");
+  });
+
   it("cambiar el modelo de un bot es optimista y se queda con lo del host", async () => {
     const host = new FakeHost();
     vi.stubGlobal("fetch", host.fetch);

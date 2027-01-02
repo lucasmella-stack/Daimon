@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 372" width="880" height="372" role="img" aria-labelledby="t d">
+<title id="t">Arquitectura de Daimon</title>
+<desc id="d">El móvil, por casa o por el relevo y cifrado, y el escritorio entran por la puerta (host-rs), que autentica y reenvía al host. El host usa los modelos locales de tu PC o, si la elegís, la nube. El escritorio habla con la voz.</desc>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Ubuntu,"Noto Sans",Helvetica,Arial,sans-serif;text-anchor:middle;fill:#ece7db}
+.b{font-size:16px;font-weight:600}.s{font-size:12.5px;fill:#aaa395}
+.t rect{fill:#29261f;stroke:#454034}.p rect{fill:#cdbfa9;stroke:#cdbfa9}.p text{fill:#1a1917}.p .s{fill:#4b4538}
+.n rect{fill:none;stroke:#6b6452;stroke-dasharray:5 5}
+.i{fill:none;stroke:#cdbfa9;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.p .i{stroke:#1a1917}
+.l{fill:none;stroke:#8f8774;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.d{stroke-dasharray:5 5}
+</style>
+<rect width="880" height="372" rx="18" fill="#1a1917"/>
+<rect x="186" y="20" width="516" height="332" rx="16" fill="#201e1a" stroke="#353127"/>
+<text x="202" y="49" class="s" style="text-anchor:start">Tu PC</text>
+<g class="t"><rect x="20" y="74" width="140" height="100" rx="12"/><g class="i" transform="translate(78.0 88)"><path d="M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-14"/><path d="M11 4h2"/><path d="M12 17v.01"/></g><text x="90.0" y="137" class="b">Móvil</text><text x="90.0" y="157" class="s">Expo</text></g>
+<g class="t p"><rect x="374" y="74" width="140" height="100" rx="12"/><g class="i" transform="translate(432.0 88)"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M11 11a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 12l0 2.5"/></g><text x="444.0" y="137" class="b">La puerta</text><text x="444.0" y="157" class="s">host-rs · Rust</text></g>
+<g class="t"><rect x="546" y="74" width="140" height="100" rx="12"/><g class="i" transform="translate(604.0 88)"><path d="M8 9h8"/><path d="M8 13h6"/><path d="M11.012 19.193l-3.012 1.807v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v6"/><path d="M20 21l2 -2l-2 -2"/><path d="M17 17l-2 2l2 2"/></g><text x="616.0" y="137" class="b">El host</text><text x="616.0" y="157" class="s">charla, código y bots</text></g>
+<g class="t n"><rect x="742" y="74" width="118" height="100" rx="12"/><g class="i" transform="translate(789.0 88)"><path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878"/></g><text x="801.0" y="137" class="b">Nube</text><text x="801.0" y="157" class="s">si la elegís</text></g>
+<g class="t"><rect x="202" y="234" width="140" height="100" rx="12"/><g class="i" transform="translate(260.0 248)"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/></g><text x="272.0" y="297" class="b">Voz</text><text x="272.0" y="317" class="s">Piper</text></g>
+<g class="t"><rect x="374" y="234" width="140" height="100" rx="12"/><g class="i" transform="translate(432.0 248)"><path d="M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10"/><path d="M7 20h10"/><path d="M9 16v4"/><path d="M15 16v4"/></g><text x="444.0" y="297" class="b">Escritorio</text><text x="444.0" y="317" class="s">React · Tauri</text></g>
+<g class="t"><rect x="546" y="234" width="140" height="100" rx="12"/><g class="i" transform="translate(604.0 248)"><path d="M5 6a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1l0 -12"/><path d="M9 9h6v6h-6l0 -6"/><path d="M3 10h2"/><path d="M3 14h2"/><path d="M10 3v2"/><path d="M14 3v2"/><path d="M21 10h-2"/><path d="M21 14h-2"/><path d="M14 21v-2"/><path d="M10 21v-2"/></g><text x="616.0" y="297" class="b">Modelos locales</text><text x="616.0" y="317" class="s">llama.cpp</text></g>
+<path class="l" d="M164 124L369 124"/><path class="l" d="M363 118L369 124L363 130"/>
+<path class="l" d="M518 124L541 124"/><path class="l" d="M535 118L541 124L535 130"/>
+<path class="l d" d="M690 124L737 124"/><path class="l" d="M731 118L737 124L731 130"/>
+<path class="l" d="M444 230L444 179"/><path class="l" d="M450 185L444 179L438 185"/>
+<path class="l" d="M616 178L616 229"/><path class="l" d="M610 223L616 229L622 223"/>
+<path class="l" d="M370 284L347 284"/><path class="l" d="M353 290L347 284L353 278"/>
+<text x="280" y="113" class="s">casa o relevo, cifrado</text></svg>

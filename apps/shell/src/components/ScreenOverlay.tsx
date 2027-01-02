@@ -5,7 +5,6 @@ import { DialogBubble } from "./bubble/DialogBubble.js";
 import { CHAT_ORB_BLOCK, PRESENCE_MONITOR_SIZE } from "./bubble/presence";
 import { ScreenActionNarration } from "./screenoverlay/ScreenActionNarration.js";
 import { ScreenChatPanel } from "./screenoverlay/ScreenChatPanel.js";
-import { ScreenUnreadBadge } from "./screenoverlay/ScreenIndicators.js";
 import { ScreenAvisosBadge, ScreenAvisosLista } from "./screenoverlay/ScreenAvisos.js";
 import { IconX } from "@tabler/icons-react";
 import { ScreenSideButtons } from "./screenoverlay/ScreenSideButtons.js";
@@ -98,12 +97,17 @@ export function ScreenOverlay() {
   // Mientras el globo escribe, el monitor mueve los ojos como si hablara.
   const talk = useDialogVoice();
   // Con el panel abierto la respuesta se lee en el globo: no hace falta el aviso.
-  const { answer, markRead } = chat;
+  const { answer, markRead, unread } = chat;
   useEffect(() => {
     if (chatOpen && answer) markRead();
   }, [answer, chatOpen, markRead]);
-  // Con avisos esperando, tocarlo abre (o cierra) la lista en lugar de la caja de escribir.
-  const onTap = () => (hayAvisos && !chatOpen && !voiceActive ? pantallita.tocarMonitor() : void overlay.tap());
+  // Con avisos esperando, tocarlo abre (o cierra) la lista en lugar de la caja de escribir. Si además
+  // hay una respuesta sin leer, primero la respuesta: al leerla, el número queda sólo con los avisos.
+  const onTap = () => {
+    if (!hayAvisos || chatOpen || voiceActive) void overlay.tap();
+    else if (unread) void overlay.write();
+    else pantallita.tocarMonitor();
+  };
   const drag = useScreenDrag({ disabled: false, onTap });
   const tapHint = tapLabel(reply, voiceActive, chatOpen);
   // La cruz, en los botones del costado o suelta con la caja abierta. A mitad de una corrida la
@@ -212,8 +216,7 @@ export function ScreenOverlay() {
           />
         </button>
 
-        {chat.unread && !chatOpen && <ScreenUnreadBadge izquierda={hayAvisos && !wide} />}
-        {hayAvisos && !wide && <ScreenAvisosBadge cuantos={pantallita.avisos.length} />}
+        <ScreenAvisosBadge avisos={wide ? 0 : pantallita.avisos.length} respuesta={unread && !chatOpen} />
 
       </div>
 

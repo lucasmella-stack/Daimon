@@ -78,6 +78,7 @@ class LocalTeamBackend:
         self.helper = helper
         self._health_until = 0.0
         self._ready = False
+        self._down_logged = False
 
     # El principal puede cambiar de modelo (ver `local_switch`): se lee en cada uso.
     @property
@@ -127,8 +128,12 @@ class LocalTeamBackend:
                     ):
                         raise ValueError("Configured local model is not loaded")
                 self._ready = True
-            except (httpx.HTTPError, ValueError, TypeError):
-                pass
+                self._down_logged = False
+            except (httpx.HTTPError, ValueError, TypeError) as exc:
+                # Se mira cada 5 s: se dice cuando deja de contestar, no cada vez.
+                if not self._down_logged:
+                    log.warning("el equipo local no está listo: %s", exc)
+                    self._down_logged = True
             self._health_until = time.monotonic() + 5
         return {
             "ready": self._ready,

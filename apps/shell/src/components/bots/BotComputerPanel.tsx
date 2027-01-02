@@ -18,6 +18,7 @@ import { BotComputerSessions } from './BotComputerSessions';
 import { BotComputerSnapshots } from './BotComputerSnapshots';
 import { BotComputerVault } from './BotComputerVault';
 import { messageOf } from '../../app/errorText';
+import { logger } from '../../app/logger';
 
 /** Mientras se arma o arranca, el estado se relee cada 3 s. */
 const SONDEO_MS = 3_000;
@@ -65,7 +66,10 @@ export function BotComputerPanel({
       const next = await fetchComputer(botId);
       setStatus(next);
       if (next.state === 'encendida' || next.state === 'arrancando') {
-        const visor = await fetchViewer(botId).catch(() => null);
+        const visor = await fetchViewer(botId).catch((cause: unknown) => {
+          logger.warn('No se pudo pedir el visor de la computadora del bot:', cause);
+          return null;
+        });
         setViewer((actual) => (visor && actual !== visor.url ? visor.url : actual));
       } else {
         setViewer(null);
@@ -93,7 +97,10 @@ export function BotComputerPanel({
         setPlaces(next);
         setPlace(next.local ? null : (next.servers[0]?.id ?? null));
       })
-      .catch(() => setPlaces({ local: true, servers: [] }));
+      .catch((cause: unknown) => {
+        logger.warn('No se pudo leer dónde puede ir la computadora del bot; queda en esta PC:', cause);
+        setPlaces({ local: true, servers: [] });
+      });
   }, [sinCrear]);
 
   useEffect(() => {

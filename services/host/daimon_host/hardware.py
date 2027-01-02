@@ -8,10 +8,13 @@ monkeypatchable to keep `probe()` testable without real hardware.
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 import subprocess
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -95,13 +98,16 @@ def _detect_ram_gb() -> float:
         import psutil  # optional dependency
 
         return round(psutil.virtual_memory().total / 1024**3, 1)
+    except ImportError:
+        pass  # es opcional: se le pregunta al sistema
     except Exception:
-        pass
+        logger.warning("equipo: psutil no pudo medir la memoria; se le pregunta al sistema", exc_info=True)
 
     if os.name == "nt":
         try:
             return _windows_ram_gb()
         except Exception:
+            logger.warning("equipo: Windows no dijo cuánta memoria hay", exc_info=True)
             return 0.0
 
     try:

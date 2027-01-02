@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../hooks/useScreenSignals', () => ({
   useScreenSignals: () => ({ bubble: { state: 'idle', amplitude: 0 } }),
 }));
-vi.mock('../hooks/useScreenChatDraft', () => ({ useScreenChatDraft: () => ({ unread: false, draft: '' }) }));
+const charla = vi.hoisted(() => ({ unread: false }));
+vi.mock('../hooks/useScreenChatDraft', () => ({ useScreenChatDraft: () => ({ unread: charla.unread, draft: '' }) }));
 vi.mock('../hooks/useScreenDrag', () => ({
   useScreenDrag: ({ onTap }: { onTap: () => void }) => ({ onClick: () => onTap(), onPointerDown: vi.fn(), onPointerMove: vi.fn() }),
 }));
@@ -85,6 +86,7 @@ afterEach(() => {
   cleanup();
   action.run = { active: false, line: null, confirming: false, cloud: null, answer: vi.fn(), stop: vi.fn() };
   avisoPantallita.hook = nuevoHook();
+  charla.unread = false;
   hablationx.hook = nuevoHx();
   overlayWin.tap = vi.fn(async () => {});
   overlayWin.close = vi.fn(async () => {});
@@ -349,6 +351,35 @@ describe('ScreenOverlay: los avisos con la app atrás', () => {
     fireEvent.click(monitor());
     expect(overlayWin.tap).toHaveBeenCalledTimes(1);
     expect(screen.queryByLabelText(/avisos?$/)).toBeNull();
+  });
+});
+
+// Lucas (2/1): el globito de mensaje al lado del número estaba de más; alcanza con el número.
+describe('ScreenOverlay: una respuesta sin leer cuenta en el mismo número', () => {
+  const marcas = () => [...document.querySelectorAll('.crt-led')];
+
+  it('sola, es un 1, sin ícono', () => {
+    charla.unread = true;
+    render(<ScreenOverlay />);
+    expect(marcas().map((m) => m.textContent)).toEqual(['1']);
+    expect(marcas()[0]!.querySelector('svg')).toBeNull();
+    expect(screen.getByLabelText('Daimon te contestó')).toBe(marcas()[0]);
+  });
+
+  it('con avisos, se suma: una marca sola', () => {
+    charla.unread = true;
+    avisoPantallita.hook.avisos = tres;
+    render(<ScreenOverlay />);
+    expect(marcas().map((m) => m.textContent)).toEqual(['4']);
+  });
+
+  it('con avisos, tocar el monitor muestra primero la respuesta', () => {
+    charla.unread = true;
+    avisoPantallita.hook.avisos = tres;
+    render(<ScreenOverlay />);
+    fireEvent.click(monitor());
+    expect(overlayWin.write).toHaveBeenCalledTimes(1);
+    expect(avisoPantallita.hook.tocarMonitor).not.toHaveBeenCalled();
   });
 });
 

@@ -220,9 +220,12 @@ def sandbox_prefix(
     ]
     if not network:
         args.insert(1, "--unshare-net")  # una red propia, vacía: ni el host ni internet
-    if home.is_dir() and _supports_tmp_overlay(bwrap):
+    if home.is_dir():
         # Lo que escriba en la carpeta personal va a una capa que se tira al salir.
-        args += ["--overlay-src", str(home), "--tmp-overlay", str(home)]
+        if _supports_tmp_overlay(bwrap):
+            args += ["--overlay-src", str(home), "--tmp-overlay", str(home)]
+        else:
+            args += _disposable_home(home)
     if (home / ".cache").is_dir():
         args += ["--tmpfs", str(home / ".cache")]
     masks: list[str] = []
@@ -244,6 +247,38 @@ def sandbox_prefix(
     args += ["--bind" if allow_writes else "--ro-bind", workdir, workdir]
     args += masks
     args += ["--chdir", str(chdir.resolve()) if chdir is not None else workdir, "--"]
+    return args
+
+
+#: Donde los programas crean su carpeta: se arman de nuevo, con lo que ya había adentro.
+_SHARED_DIRS = (".config", ".local", ".local/share", ".local/state")
+
+
+def _disposable_home(home: Path) -> list[str]:
+    """La carpeta personal descartable sin `--tmp-overlay` (el bubblewrap 0.9 de Ubuntu 24.04).
+
+    Una carpeta vacía en memoria con lo de la persona montado encima, de sólo lectura. Lo nuevo se
+    puede crear y se tira al salir. A diferencia de la capa, lo que ya existía no se puede pisar.
+    """
+    real = home.resolve()
+    shared = [home / name for name in _SHARED_DIRS if (home / name).is_dir()]
+    # Una llevada a otro lado con un enlace se deja como enlace: no se monta a través de él.
+    rebuilt = [home, *(folder for folder in shared if folder.resolve() == real / folder.relative_to(home))]
+    args = ["--tmpfs", str(home)]
+    for folder in rebuilt:
+        try:
+            entries = sorted(folder.iterdir())
+        except OSError:
+            logger.warning("encierro: no se pudo leer %s; los comandos del agente la ven vacía", folder, exc_info=True)
+            continue
+        for entry in entries:
+            if entry.is_symlink():
+                args += ["--symlink", os.readlink(entry), str(entry)]
+            elif entry not in rebuilt:
+                # `-try`: puede irse entre que se lista y se monta.
+                args += ["--ro-bind-try", str(entry), str(entry)]
+            else:
+                args += ["--dir", str(entry)]
     return args
 
 
@@ -281,7 +316,7 @@ _overlay_support: dict[str, bool] = {}
 
 
 def _supports_tmp_overlay(bwrap: str) -> bool:
-    """`--tmp-overlay` llegó en bubblewrap 0.11; sin él, la carpeta personal queda de sólo lectura."""
+    """`--tmp-overlay` llegó en bubblewrap 0.11; sin él, la arma `_disposable_home`."""
     if bwrap not in _overlay_support:
         try:
             help_text = subprocess.run([bwrap, "--help"], capture_output=True, text=True, timeout=5).stdout

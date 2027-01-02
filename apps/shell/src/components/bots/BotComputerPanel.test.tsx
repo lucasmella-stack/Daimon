@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
+import { logger } from '../../app/logger';
 import { BotComputerPanel } from './BotComputerPanel';
 
 type Estado = { exists: boolean; state: string; control: 'bot' | 'persona'; request: string | null; error: string | null; docker: boolean; server: string | null; outdated?: boolean };
@@ -171,5 +172,21 @@ describe('BotComputerPanel', () => {
     host({ server: 'Hetzner' });
     panel();
     expect(await screen.findByText(/en Hetzner/)).toBeTruthy();
+  });
+});
+
+describe('BotComputerPanel: lo que falla queda en el registro', () => {
+  it.each([
+    ['/viewer', 'encendida'],
+    ['/v1/bot-servers', 'sin_crear'],
+  ])('%s', async (ruta, state) => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    host({ state });
+    const bien = fetch;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url.endsWith(ruta) ? Promise.reject(new TypeError('sin conexión')) : bien(url, init));
+    panel();
+    await waitFor(() => expect(warn).toHaveBeenCalledWith(expect.any(String), expect.any(Error)));
+    warn.mockRestore();
   });
 });

@@ -49,6 +49,7 @@ import { PanelBots } from "./PanelBots";
 import { usePanelTab, type PanelTab } from "./panelTab";
 import { WorkingIcon } from "./WorkingIcon";
 import { useCodeSessionState } from "../code/CodeActivityProvider";
+import { UpdateButton } from "./UpdateButton";
 import { T } from "./ui";
 
 
@@ -224,6 +225,7 @@ export function DaimonPanel({
               )}
             />
           )}
+          <UpdateButton />
           <View style={styles.footer}>
             <Pressable
               accessibilityRole="button"

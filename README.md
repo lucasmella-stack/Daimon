@@ -158,22 +158,18 @@ Tu PC tiene que estar prendida: el móvil es una ventana a ella.
 
 ## Arquitectura
 
-```mermaid
-graph LR
-    Shell["Escritorio y navegador<br/>React · Tauri"] --> Rust
-    Movil["Móvil<br/>Expo"] -- "casa o relevo, cifrado" --> Rust
-    Rust["host-rs<br/>la puerta: autentica y reenvía"] --> Python
-    Python["host<br/>charla, código y bots"] --> Local["Modelos locales<br/>llama.cpp"]
-    Python -. "si la elegís" .-> Nube["Nube"]
-    Shell --> Voz["Voz<br/>Piper"]
-```
+<p align="center"><img src="docs/images/arquitectura.svg" alt="El móvil y el escritorio entran por la puerta, host-rs, que autentica y reenvía al host. El host usa los modelos locales de tu PC o, si la elegís, la nube." width="880"></p>
 
-```text
-apps/shell      la interfaz (React)              services/host      la charla, los agentes y los bots (Python)
-apps/desktop    la app de escritorio (Tauri)     services/host-rs   la puerta y el relevo (Rust)
-apps/mobile     la app móvil (Expo)              packages/core      lo que comparten la interfaz y el móvil
-corpora         los módulos de conocimiento      voice-packs        las voces
-```
+| Carpeta | Qué hay |
+|---|---|
+| [`apps/shell`](apps/shell) | La interfaz (React) |
+| [`apps/desktop`](apps/desktop) | La app de escritorio (Tauri) |
+| [`apps/mobile`](apps/mobile) | La app móvil (Expo) |
+| [`services/host`](services/host) | La charla, los agentes y los bots (Python) |
+| [`services/host-rs`](services/host-rs) | La puerta y el relevo (Rust) |
+| [`packages/core`](packages/core) | Lo que comparten la interfaz y el móvil |
+| [`corpora`](corpora) | Los módulos de conocimiento |
+| [`voice-packs`](voice-packs) | Las voces |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describe cómo funciona hoy: servicios, puertos y el recorrido de un turno.
 

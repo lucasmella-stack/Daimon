@@ -15,7 +15,7 @@ describe("NumeroAvisos: los avisos se marcan sólo con el número amarillo", () 
   });
 
   it("la pantallita de afuera usa la misma marca que lo proactivo de adentro", () => {
-    const { container } = render(<ScreenAvisosBadge cuantos={3} />);
+    const { container } = render(<ScreenAvisosBadge avisos={3} />);
     const marca = screen.getByLabelText("3 avisos");
     expect(marca.textContent).toBe("3");
     expect(container.querySelector("svg")).toBeNull();
